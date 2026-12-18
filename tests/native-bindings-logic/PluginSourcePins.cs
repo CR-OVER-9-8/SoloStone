@@ -137,6 +137,7 @@ internal static class PluginSourcePins
             failures.Add("the idle-kick guard must stay trivial and off (InactivePlayerKicker.Update calls it every frame, #185 review)");
         DeckImportPins(root, failures);
         RunModePins(root, failures);
+        EnchantmentCreatorDbidPins(root, failures);
         CollectionUiPins(root, failures);
         ArenaV02Pins(root, failures);
         FeatsDrawerPins(root, failures);
@@ -429,5 +430,26 @@ internal static class PluginSourcePins
             failures.Add("the copy observer must keep and log only a deck code, never other clipboard text");
         foreach (string forbidden in new[] { "systemCopyBuffer =", "CopyToClipboard" })
             if (hooks.Contains(forbidden, StringComparison.Ordinal)) failures.Add("the share observer must never write the clipboard: " + forbidden);
+    }
+
+    private static void EnchantmentCreatorDbidPins(string root, List<string> failures)
+    {
+        string matchSource = File.ReadAllText(Path.Combine(root, "plugin/NativeMatch.cs"));
+        int start = matchSource.IndexOf("private PegasusGame.PowerHistoryEntity ToNativeHistoryEntity(", StringComparison.Ordinal);
+        int end = start < 0 ? -1 : matchSource.IndexOf("\n    }", start, StringComparison.Ordinal);
+        string body = start < 0 || end < 0 ? "" : matchSource.Substring(start, end - start);
+        if (body.Length == 0)
+        {
+            failures.Add("ToNativeHistoryEntity not found in plugin/NativeMatch.cs");
+            return;
+        }
+        foreach (string required in new[] {
+            "!hidden && TagValue(entity.Tags, GameTag.CARDTYPE) == (int)CardType.ENCHANTMENT",
+            "!tags.Any(tag => tag.Name == (int)GameTag.CREATOR_DBID)",
+            "!IsHiddenFromHuman(creatorId, null, resetEntities)",
+            "Game?.IdEntityDic != null && Game.IdEntityDic.TryGetValue(creatorId, out var creatorEntity)",
+            "Name = (int)GameTag.CREATOR_DBID, Value = creatorEntity.Card.AssetId" })
+            if (!body.Contains(required, StringComparison.Ordinal))
+                failures.Add("enchantment CREATOR_DBID wire emission lost guard or field: " + required);
     }
 }

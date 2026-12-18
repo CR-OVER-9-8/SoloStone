@@ -7776,6 +7776,15 @@ public sealed class NativeMatch
         foreach (var tag in tags.Where(tag => (tag.Name == (int)SummonSourceTag
             || tag.Name == (int)GameTag.CREATOR && IsWireOnlySummonCreator(entity.Id, tag.Value, entity.Tags)) && tag.Value != 0))
             if (IsHiddenFromHuman(tag.Value, null, resetEntities)) tag.Value = 0;
+        if (!hidden && TagValue(entity.Tags, GameTag.CARDTYPE) == (int)CardType.ENCHANTMENT
+            && !tags.Any(tag => tag.Name == (int)GameTag.CREATOR_DBID))
+        {
+            int creatorId = TagValue(entity.Tags, GameTag.CREATOR);
+            if (creatorId > 0 && !IsHiddenFromHuman(creatorId, null, resetEntities)
+                && Game?.IdEntityDic != null && Game.IdEntityDic.TryGetValue(creatorId, out var creatorEntity)
+                && creatorEntity?.Card?.AssetId > 0)
+                tags.Add(new NativeTag { Name = (int)GameTag.CREATOR_DBID, Value = creatorEntity.Card.AssetId });
+        }
         if (!hidden && (!completeSnapshot || temporaryDiscardVisuals.Contains(entity.Id)))
         {
             historicalTemporaryVisuals.TryGetValue(entity.Id, out var visual);
