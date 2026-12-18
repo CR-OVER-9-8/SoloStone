@@ -44,6 +44,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Legacy
             ex1085.SetPrintedCost(5);
             ex1085.Text = "<b>Battlecry:</b> If your opponent has 4 or more minions, take control of one.";
 
+            // Catrina Muerte
+            var dal721 = cards["DAL_721"];
+            dal721.SetPrintedCost(7);
+            dal721.SetPrintedRaces(Race.UNDEAD);
+
             // Defender of Argus
             var ex1093 = cards["EX1_093"];
             ex1093.SetPrintedStats(3, ex1093.Health);

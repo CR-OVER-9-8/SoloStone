@@ -156,6 +156,7 @@ if (args.Contains("--untouchable-only"))
 if (args.Contains("--history-display-only")) { HistoryDisplayFairViewProof.Run(); return; }
 if (args.Contains("--reprint-identity-only")) { ReprintIdentityProof.Run(); ReprintIdentitySourceCheck.Run(); return; }
 if (args.Contains("--floop-taunt-only")) { FloopTauntProof.Run(); return; }
+if (args.Contains("--catrina-only")) { CatrinaMuerteProof.Run(); return; }
 if (args.Contains("--weapon-keywords-only")) { WeaponKeywordProof.Run(); return; }
 if (args.Contains("--weapon-damage-only")) { DamageWeaponTaskProof.Run(); return; }
 
@@ -686,6 +687,7 @@ SilenceValueProof.Run();
 SilenceKeywordsProof.Run();
 SilenceCantAttackProof.Run();
 FloopTauntProof.Run();
+CatrinaMuerteProof.Run();
 CloneProof.Run();
 EventTraceProof.Run();
 EventDispatchProof.Run();

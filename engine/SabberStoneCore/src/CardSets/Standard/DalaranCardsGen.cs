@@ -1200,7 +1200,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("DAL_721", new CardDef(new Power
 			{
 				Trigger = TriggerBuilder.Type(TriggerType.TURN_END)
-					.SetTask(ComplexTask.SummonRandomMinionThatDied())
+					.SetTask(ComplexTask.SummonRandomMinionThatDied(Race.UNDEAD))
 			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ---------------------------------------- MINION - PRIEST
