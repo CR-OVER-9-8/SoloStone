@@ -717,6 +717,10 @@ namespace SabberStoneCore.Auras
 				case AuraType.BOARD:
 					Owner.Controller.BoardZone.ForEach(Renew);
 					break;
+                case AuraType.BOARD_EXCEPT_SOURCE:
+                    foreach (var minion in Owner.Controller.BoardZone.Interactable)
+                        if (minion != Owner) Renew(minion);
+                    break;
                 case AuraType.OP_BOARD:
                     Owner.Controller.Opponent.BoardZone.ForEach(Renew);
                     break;

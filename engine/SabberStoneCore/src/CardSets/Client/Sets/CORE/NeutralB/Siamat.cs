@@ -16,7 +16,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
-            card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/CORE_ULD_178/v1",
+            card.Power = SharedPower;
+        }
+
+        // Both printings resume through the same recipe keys. Register the continuation graph once.
+        private static readonly Power SharedPower = new Power { PowerTask = new DecisionBattlecryTask("client/CORE_ULD_178/v1",
                 new DiscoverThenContinueTask("ULD_178a", "ULD_178a2", "ULD_178a3", "ULD_178a4"),
                 new CustomTask((g, c, s, t, stack) => {
                     Grant(g, c, s, t, stack);
@@ -27,7 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 SecondChoice(54150, "ULD_178a", "ULD_178a3", "ULD_178a4"),
                 SecondChoice(54151, "ULD_178a", "ULD_178a2", "ULD_178a4"),
                 SecondChoice(54152, "ULD_178a", "ULD_178a2", "ULD_178a3")) };
-        }
 
         // Fixed registered branches retain the first pick in the serializable task stack.
         private static SuspendableTask SecondChoice(int first, params string[] remaining) =>

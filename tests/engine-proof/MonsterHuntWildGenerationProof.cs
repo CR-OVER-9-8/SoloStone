@@ -78,6 +78,24 @@ internal static partial class MonsterHuntHeroesProof
         Console.WriteLine("PASS M7 mechanic LOOT_539: exact spell reveal and rehide, four-mana summon, no deck spell, and full board");
     }
 
+    // Arcane Flow can split on entering hand. Validate the actual pair (or single remaining slot)
+    // and check the parent against the generation pool, which never contains Shattered tokens.
+    private static IPlayable[] GeneratedSpellRoots(IPlayable[] cards, bool crowded)
+    {
+        var groups = cards.GroupBy(c => c.Card.Shatter is { } family && c.Card.Id != family.ParentId
+            ? c.Game.IdEntityDic[c[GameTag.DISPLAYED_CREATOR]] : c).ToArray();
+        foreach (var group in groups.Where(group => !group.Contains(group.Key)))
+        {
+            var family = group.Key.Card.Shatter;
+            Check(family != null && group.Key.Card.Id == family.ParentId
+                && group.All(c => c.Controller == group.Key.Controller)
+                && group.Count() == (crowded ? 1 : 2)
+                && group.Any(c => c.Card.Id == family.FirstHalfId)
+                && (crowded || group.Any(c => c.Card.Id == family.SecondHalfId)), "generated complementary Shatter halves");
+        }
+        return groups.Select(group => group.Key).ToArray();
+    }
+
     private static void RandomSpellRecipients()
     {
         foreach ((string id, int expected, bool anyClass) in
@@ -98,8 +116,8 @@ internal static partial class MonsterHuntHeroesProof
                 : pool.All(card => card.Class == CardClass.MAGE || card[GameTag.MULTIPLE_CLASSES] != 0)),
                 "generation pool contains the intended class scope");
             PlayCard(game, player, source);
-            var own = player.HandZone.Where(card => !before.Contains(card.Id)).ToArray();
-            var opposing = enemy.HandZone.Where(card => !enemyBefore.Contains(card.Id)).ToArray();
+            var own = GeneratedSpellRoots(player.HandZone.Where(card => !before.Contains(card.Id)).ToArray(), crowded);
+            var opposing = GeneratedSpellRoots(enemy.HandZone.Where(card => !enemyBefore.Contains(card.Id)).ToArray(), false);
             Check(own.Length == (crowded ? 1 : expected) && opposing.Length == (anyClass ? 1 : 0),
                 id + " fills the remaining slots and gives the opposing spell only for Spellslinger");
             Check(own.All(card => card.Controller == player) && opposing.All(card => card.Controller == enemy) &&

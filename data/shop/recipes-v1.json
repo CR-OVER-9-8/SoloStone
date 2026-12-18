@@ -14598,6 +14598,1498 @@
         "deckCode": "curated:npc-wild-casual-cagehead-deathrattle-dk",
         "changes": ""
       }
+    },
+    {
+      "id": "wild-outland-tempo-dh",
+      "name": "Wild Outland Tempo Demon Hunter",
+      "format": "Wild",
+      "class": "DEMONHUNTER",
+      "hero": "HERO_10",
+      "archetype": "Wild Outland Tempo Demon Hunter",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "tempo",
+      "research": null,
+      "preview": "Aggressive Ashes of Outland Demon Hunter powered by Twin Slice, Altruis the Outcast, Skull of Gul'dan, Warglaives of Azzinoth, and Kayn Sunfury.",
+      "guide": {
+        "strategy": "Push early with Battlefiend and Umberwing, discount your hand via Skull of Gul'dan for Altruis the Outcast turns, and close with Kayn Sunfury.",
+        "strategyCards": [
+          "BT_351",
+          "BT_922",
+          "BT_601",
+          "BT_937",
+          "BT_187"
+        ],
+        "mulligan": "Keep Battlefiend, Twin Slice, Crimson Sigil Runner, and Umberwing.",
+        "keepCards": [
+          "BT_351",
+          "BT_175",
+          "BT_480",
+          "BT_922"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BT_351",
+          "count": 2
+        },
+        {
+          "id": "BT_175",
+          "count": 2
+        },
+        {
+          "id": "BT_480",
+          "count": 2
+        },
+        {
+          "id": "BT_491",
+          "count": 2
+        },
+        {
+          "id": "BT_753",
+          "count": 2
+        },
+        {
+          "id": "BT_801",
+          "count": 2
+        },
+        {
+          "id": "BT_922",
+          "count": 2
+        },
+        {
+          "id": "BT_490",
+          "count": 2
+        },
+        {
+          "id": "BT_937",
+          "count": 1
+        },
+        {
+          "id": "BT_187",
+          "count": 1
+        },
+        {
+          "id": "BT_493",
+          "count": 2
+        },
+        {
+          "id": "BT_934",
+          "count": 1
+        },
+        {
+          "id": "BT_429",
+          "count": 1
+        },
+        {
+          "id": "BT_430",
+          "count": 2
+        },
+        {
+          "id": "BT_601",
+          "count": 2
+        },
+        {
+          "id": "BT_486",
+          "count": 2
+        },
+        {
+          "id": "BT_496",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-14",
+        "patch": "37.2.0.258741 (Wild Wave 7 - Ashes of Outland)",
+        "deckCode": "curated:npc-wild-outland-tempo-dh",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-pure-libram-paladin",
+      "name": "Wild Pure Libram Paladin",
+      "format": "Wild",
+      "class": "PALADIN",
+      "hero": "HERO_04",
+      "archetype": "Wild Pure Libram Paladin",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Discount Libram of Wisdom, Justice, and Hope with Aldor Attendant and Truthseeker, then refill your hand with Lady Liadrin and Murgurgle Prime.",
+      "guide": {
+        "strategy": "Discount Librams with Aldor Attendant and Aldor Truthseeker, stick recurring Libram of Wisdom buffs, stabilize with Libram of Hope, and reload with Lady Liadrin.",
+        "strategyCards": [
+          "BT_020",
+          "BT_026",
+          "BT_025",
+          "BT_024",
+          "BT_334"
+        ],
+        "mulligan": "Keep Aldor Attendant, Hand of A'dal, and Murgur Murgurgle.",
+        "keepCards": [
+          "BT_020",
+          "BT_292",
+          "BT_019"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BT_020",
+          "count": 2
+        },
+        {
+          "id": "BT_292",
+          "count": 2
+        },
+        {
+          "id": "BT_019",
+          "count": 1
+        },
+        {
+          "id": "BT_025",
+          "count": 2
+        },
+        {
+          "id": "BT_026",
+          "count": 2
+        },
+        {
+          "id": "BT_011",
+          "count": 2
+        },
+        {
+          "id": "BT_024",
+          "count": 2
+        },
+        {
+          "id": "BT_334",
+          "count": 1
+        },
+        {
+          "id": "BT_018",
+          "count": 2
+        },
+        {
+          "id": "BT_009",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_093",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_362",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_383",
+          "count": 1
+        },
+        {
+          "id": "CORE_GVG_061",
+          "count": 2
+        },
+        {
+          "id": "CORE_ICC_038",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_619",
+          "count": 2
+        },
+        {
+          "id": "CORE_UNG_952",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-14",
+        "patch": "37.2.0.258741 (Wild Wave 7 - Ashes of Outland)",
+        "deckCode": "curated:npc-wild-pure-libram-paladin",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-kaelthas-spell-druid",
+      "name": "Wild Kael'thas Spell Druid",
+      "format": "Wild",
+      "class": "DRUID",
+      "hero": "HERO_06",
+      "archetype": "Wild Kael'thas Spell Druid",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "combo",
+      "research": null,
+      "preview": "Ramp with Overgrowth and Nourish, draw with Fungal Fortunes, flood with Glowfly Swarm, and chain massive spells via Kael'thas Sunstrider and Ysiel Windsinger.",
+      "guide": {
+        "strategy": "Ramp with Overgrowth, draw with Fungal Fortunes, flood with Glowfly Swarm, and chain huge spells with Kael'thas Sunstrider and Ysiel Windsinger.",
+        "strategyCards": [
+          "BT_255",
+          "BT_130",
+          "BT_135",
+          "BT_128",
+          "BT_131"
+        ],
+        "mulligan": "Keep Innervate, Fungal Fortunes, and Overgrowth.",
+        "keepCards": [
+          "CORE_EX1_169",
+          "BT_128",
+          "BT_130"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BT_132",
+          "count": 2
+        },
+        {
+          "id": "BT_128",
+          "count": 2
+        },
+        {
+          "id": "BT_130",
+          "count": 2
+        },
+        {
+          "id": "BT_134",
+          "count": 2
+        },
+        {
+          "id": "BT_135",
+          "count": 2
+        },
+        {
+          "id": "BT_127",
+          "count": 2
+        },
+        {
+          "id": "BT_136",
+          "count": 1
+        },
+        {
+          "id": "BT_255",
+          "count": 1
+        },
+        {
+          "id": "BT_131",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_169",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_154",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_160",
+          "count": 2
+        },
+        {
+          "id": "CORE_AT_037",
+          "count": 2
+        },
+        {
+          "id": "EX1_158",
+          "count": 2
+        },
+        {
+          "id": "EX1_164",
+          "count": 2
+        },
+        {
+          "id": "CORE_LOOT_309",
+          "count": 2
+        },
+        {
+          "id": "LOOT_054",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-14",
+        "patch": "37.2.0.258741 (Wild Wave 7 - Ashes of Outland)",
+        "deckCode": "curated:npc-wild-kaelthas-spell-druid",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-hanar-secret-rogue",
+      "name": "Wild Hanar Secret Tempo Rogue",
+      "format": "Wild",
+      "class": "ROGUE",
+      "hero": "HERO_03",
+      "archetype": "Wild Hanar Secret Tempo Rogue",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "tempo",
+      "research": null,
+      "preview": "Chain cross-class Secrets with Shadowjeweler Hanar, bounce threats with Blackjack Stunner, and close games with Akama Prime and Maiev Shadowsong.",
+      "guide": {
+        "strategy": "Protect Shadowjeweler Hanar behind Bamboozle, Ambush, and Dirty Tricks to snowball cross-class Secrets, then swing tempo with Blackjack Stunner.",
+        "strategyCards": [
+          "BT_188",
+          "BT_042",
+          "BT_707",
+          "BT_709",
+          "BT_711"
+        ],
+        "mulligan": "Keep Blackjack Stunner, Shadowjeweler Hanar, and Dirty Tricks.",
+        "keepCards": [
+          "BT_711",
+          "BT_188",
+          "BT_709"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BT_711",
+          "count": 2
+        },
+        {
+          "id": "BT_707",
+          "count": 2
+        },
+        {
+          "id": "BT_709",
+          "count": 2
+        },
+        {
+          "id": "BT_042",
+          "count": 2
+        },
+        {
+          "id": "BT_188",
+          "count": 1
+        },
+        {
+          "id": "BT_702",
+          "count": 2
+        },
+        {
+          "id": "BT_703",
+          "count": 2
+        },
+        {
+          "id": "BT_710",
+          "count": 2
+        },
+        {
+          "id": "BT_713",
+          "count": 1
+        },
+        {
+          "id": "BT_737",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_072",
+          "count": 2
+        },
+        {
+          "id": "CS2_073",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_145",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_129",
+          "count": 2
+        },
+        {
+          "id": "EX1_124",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_134",
+          "count": 2
+        },
+        {
+          "id": "EX1_613",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-14",
+        "patch": "37.2.0.258741 (Wild Wave 7 - Ashes of Outland)",
+        "deckCode": "curated:npc-wild-hanar-secret-rogue",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-bomb-warrior",
+      "name": "Wild Bomb Warrior",
+      "format": "Wild",
+      "class": "WARRIOR",
+      "hero": "HERO_01",
+      "archetype": "Wild Bomb Warrior",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "control",
+      "research": null,
+      "preview": "Shuffle explosive Bombs with Wrenchcalibur and Clockwork Goblin, tutor your weapon via Corsair Cache, survive with Bulwark and Bladestorm, and finish with Blastmaster Boom.",
+      "guide": {
+        "strategy": "Tutor Wrenchcalibur with Corsair Cache and shuffle Bombs with Clockwork Goblin. Control boards with Bladestorm and Brawl, then finish with Blastmaster Boom.",
+        "strategyCards": [
+          "DAL_063",
+          "BT_124",
+          "DAL_060",
+          "BT_117",
+          "DAL_064"
+        ],
+        "mulligan": "Keep Corsair Cache, Clockwork Goblin, and Wrenchcalibur.",
+        "keepCards": [
+          "BT_124",
+          "DAL_060",
+          "DAL_063"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EX1_410",
+          "count": 2
+        },
+        {
+          "id": "BT_124",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_108",
+          "count": 2
+        },
+        {
+          "id": "BT_117",
+          "count": 2
+        },
+        {
+          "id": "BT_120",
+          "count": 2
+        },
+        {
+          "id": "BT_781",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_606",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_007",
+          "count": 2
+        },
+        {
+          "id": "DAL_060",
+          "count": 2
+        },
+        {
+          "id": "DAL_063",
+          "count": 2
+        },
+        {
+          "id": "BT_123",
+          "count": 1
+        },
+        {
+          "id": "EX1_407",
+          "count": 2
+        },
+        {
+          "id": "BOT_104",
+          "count": 2
+        },
+        {
+          "id": "BOT_218",
+          "count": 2
+        },
+        {
+          "id": "BT_138",
+          "count": 2
+        },
+        {
+          "id": "DAL_064",
+          "count": 1
+        },
+        {
+          "id": "BOT_238",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-14",
+        "patch": "37.2.0.258741 (Wild Wave 7 - Ashes of Outland)",
+        "deckCode": "curated:npc-wild-bomb-warrior",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-outland-spell-mage",
+      "name": "Wild Outland Spell Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Outland Spell Mage",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "combo",
+      "research": null,
+      "preview": "Zero-minion Ashes of Outland Spell Mage: discount your whole deck with Incanter's Flow, generate threats via Font of Power and Apexis Blast, and close with Deep Freeze.",
+      "guide": {
+        "strategy": "Discount your spell deck with Incanter's Flow, generate minions via Font of Power and Apexis Blast, reload with Evocation, and lock boards with Deep Freeze.",
+        "strategyCards": [
+          "BT_002",
+          "BT_021",
+          "BT_291",
+          "BT_006",
+          "BT_072"
+        ],
+        "mulligan": "Keep Incanter's Flow, Font of Power, and Arcane Intellect.",
+        "keepCards": [
+          "BT_002",
+          "BT_021",
+          "CORE_CS2_023"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BT_006",
+          "count": 1
+        },
+        {
+          "id": "BT_021",
+          "count": 2
+        },
+        {
+          "id": "DAL_577",
+          "count": 2
+        },
+        {
+          "id": "BT_002",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 2
+        },
+        {
+          "id": "UNG_941",
+          "count": 2
+        },
+        {
+          "id": "BT_003",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 2
+        },
+        {
+          "id": "CORE_LOOT_101",
+          "count": 2
+        },
+        {
+          "id": "EX1_295",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_029",
+          "count": 2
+        },
+        {
+          "id": "BT_291",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_028",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_032",
+          "count": 2
+        },
+        {
+          "id": "BT_072",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-14",
+        "patch": "37.2.0.258741 (Wild Wave 7 - Ashes of Outland)",
+        "deckCode": "curated:npc-wild-outland-spell-mage",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-uldum-druid",
+      "name": "Wild Uldum Quest Druid",
+      "format": "Wild",
+      "class": "DRUID",
+      "hero": "HERO_06",
+      "archetype": "Wild Uldum Quest Druid",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Leave one mana unspent on four turns for Untapped Potential.",
+      "guide": {
+        "strategy": "Leave one mana unspent on four turns for Untapped Potential. Once the reward is active, Oasis Surger gives you two buffed attackers and Hidden Oasis rebuilds your board and Health.",
+        "strategyCards": [
+          "ULD_131",
+          "ULD_292",
+          "ULD_135"
+        ],
+        "mulligan": "Keep Untapped Potential, Crystal Merchant and Questing Explorer.",
+        "keepCards": [
+          "ULD_131",
+          "ULD_133",
+          "ULD_157"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ULD_131",
+          "count": 1
+        },
+        {
+          "id": "CORE_OG_044",
+          "count": 1
+        },
+        {
+          "id": "ULD_133",
+          "count": 2
+        },
+        {
+          "id": "ULD_134",
+          "count": 2
+        },
+        {
+          "id": "ULD_135",
+          "count": 2
+        },
+        {
+          "id": "ULD_136",
+          "count": 2
+        },
+        {
+          "id": "ULD_137",
+          "count": 2
+        },
+        {
+          "id": "ULD_138",
+          "count": 2
+        },
+        {
+          "id": "ULD_157",
+          "count": 2
+        },
+        {
+          "id": "ULD_273",
+          "count": 2
+        },
+        {
+          "id": "ULD_292",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_154",
+          "count": 2
+        },
+        {
+          "id": "CORE_AT_037",
+          "count": 2
+        },
+        {
+          "id": "CORE_OG_047",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_160",
+          "count": 2
+        },
+        {
+          "id": "ICC_051",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-15",
+        "patch": "37.0.0.254477 (Saviors of Uldum)",
+        "deckCode": "curated:npc-wild-uldum-druid",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-uldum-hunter",
+      "name": "Wild Uldum Highlander Hunter",
+      "format": "Wild",
+      "class": "HUNTER",
+      "hero": "HERO_05",
+      "archetype": "Wild Uldum Highlander Hunter",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Use Desert Spear to set up trades and Pressure Plate to protect your lead.",
+      "guide": {
+        "strategy": "Use Desert Spear to trade and Pressure Plate to protect your lead. Save Dinotamer Brann or Zephrys the Great for the finishing blow.",
+        "strategyCards": [
+          "ULD_430",
+          "ULD_152",
+          "ULD_156",
+          "ULD_003"
+        ],
+        "mulligan": "Keep Desert Spear, Pressure Plate and Zephrys the Great.",
+        "keepCards": [
+          "ULD_430",
+          "ULD_152",
+          "ULD_003"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "ULD_151",
+          "count": 1
+        },
+        {
+          "id": "ULD_152",
+          "count": 1
+        },
+        {
+          "id": "ULD_154",
+          "count": 1
+        },
+        {
+          "id": "ULD_156",
+          "count": 1
+        },
+        {
+          "id": "ULD_212",
+          "count": 1
+        },
+        {
+          "id": "ULD_410",
+          "count": 1
+        },
+        {
+          "id": "ULD_429",
+          "count": 1
+        },
+        {
+          "id": "ULD_430",
+          "count": 1
+        },
+        {
+          "id": "ULD_713",
+          "count": 1
+        },
+        {
+          "id": "CFM_315",
+          "count": 1
+        },
+        {
+          "id": "OG_179",
+          "count": 1
+        },
+        {
+          "id": "CORE_UNG_912",
+          "count": 1
+        },
+        {
+          "id": "FP1_002",
+          "count": 1
+        },
+        {
+          "id": "KAR_005",
+          "count": 1
+        },
+        {
+          "id": "UNG_915",
+          "count": 1
+        },
+        {
+          "id": "EX1_531",
+          "count": 1
+        },
+        {
+          "id": "CORE_BRM_013",
+          "count": 1
+        },
+        {
+          "id": "CORE_NEW1_031",
+          "count": 1
+        },
+        {
+          "id": "EX1_538",
+          "count": 1
+        },
+        {
+          "id": "CFM_316",
+          "count": 1
+        },
+        {
+          "id": "LOOT_077",
+          "count": 1
+        },
+        {
+          "id": "OG_216",
+          "count": 1
+        },
+        {
+          "id": "CORE_OG_211",
+          "count": 1
+        },
+        {
+          "id": "FP1_004",
+          "count": 1
+        },
+        {
+          "id": "CORE_DS1_184",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_610",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_611",
+          "count": 1
+        },
+        {
+          "id": "EX1_536",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-15",
+        "patch": "37.0.0.254477 (Saviors of Uldum)",
+        "deckCode": "curated:npc-wild-uldum-hunter",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-uldum-paladin",
+      "name": "Wild Uldum Reborn Paladin",
+      "format": "Wild",
+      "class": "PALADIN",
+      "hero": "HERO_04",
+      "archetype": "Wild Uldum Reborn Paladin",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Play five Reborn minions for Making Mummies.",
+      "guide": {
+        "strategy": "Play five Reborn minions for Making Mummies. Copy Mechano-Egg for a second large threat or Khartut Defender for more healing. Keep an empty board slot for the copy.",
+        "strategyCards": [
+          "ULD_431",
+          "BOT_537",
+          "ULD_208"
+        ],
+        "mulligan": "Keep Making Mummies, Murmy and Micro Mummy.",
+        "keepCards": [
+          "ULD_431",
+          "ULD_723",
+          "ULD_217"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ULD_431",
+          "count": 1
+        },
+        {
+          "id": "OG_133",
+          "count": 1
+        },
+        {
+          "id": "ULD_723",
+          "count": 2
+        },
+        {
+          "id": "ULD_217",
+          "count": 2
+        },
+        {
+          "id": "ULD_185",
+          "count": 2
+        },
+        {
+          "id": "ULD_205",
+          "count": 2
+        },
+        {
+          "id": "ULD_207",
+          "count": 2
+        },
+        {
+          "id": "ULD_208",
+          "count": 2
+        },
+        {
+          "id": "ULD_214",
+          "count": 2
+        },
+        {
+          "id": "ULD_275",
+          "count": 2
+        },
+        {
+          "id": "ULD_274",
+          "count": 2
+        },
+        {
+          "id": "ULD_157",
+          "count": 2
+        },
+        {
+          "id": "ULD_174",
+          "count": 2
+        },
+        {
+          "id": "BOT_537",
+          "count": 2
+        },
+        {
+          "id": "BOT_312",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_093",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-15",
+        "patch": "37.0.0.254477 (Saviors of Uldum)",
+        "deckCode": "curated:npc-wild-uldum-paladin",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-uldum-priest",
+      "name": "Wild Uldum Obelisk Priest",
+      "format": "Wild",
+      "class": "PRIEST",
+      "hero": "HERO_09",
+      "archetype": "Wild Uldum Obelisk Priest",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Injured Tol'vir gives you a healing target for Activate the Obelisk.",
+      "guide": {
+        "strategy": "Injured Tol'vir gives you a healing target for Activate the Obelisk. Trade before using Holy Ripple, then use the upgraded power to turn a surviving minion into a threat.",
+        "strategyCards": [
+          "ULD_271",
+          "ULD_724",
+          "ULD_272"
+        ],
+        "mulligan": "Keep Activate the Obelisk, Injured Tol'vir and Penance.",
+        "keepCards": [
+          "ULD_724",
+          "ULD_271",
+          "ULD_714"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ULD_724",
+          "count": 1
+        },
+        {
+          "id": "ULD_262",
+          "count": 1
+        },
+        {
+          "id": "ULD_157",
+          "count": 2
+        },
+        {
+          "id": "ULD_265",
+          "count": 2
+        },
+        {
+          "id": "ULD_266",
+          "count": 2
+        },
+        {
+          "id": "ULD_268",
+          "count": 2
+        },
+        {
+          "id": "ULD_269",
+          "count": 2
+        },
+        {
+          "id": "ULD_270",
+          "count": 2
+        },
+        {
+          "id": "ULD_272",
+          "count": 2
+        },
+        {
+          "id": "ULD_714",
+          "count": 2
+        },
+        {
+          "id": "ULD_718",
+          "count": 2
+        },
+        {
+          "id": "ULD_208",
+          "count": 2
+        },
+        {
+          "id": "ULD_271",
+          "count": 2
+        },
+        {
+          "id": "ICC_802",
+          "count": 2
+        },
+        {
+          "id": "CORE_CFM_604",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_004",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-15",
+        "patch": "37.0.0.254477 (Saviors of Uldum)",
+        "deckCode": "curated:npc-wild-uldum-priest",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-uldum-shaman",
+      "name": "Wild Uldum Battlecry Shaman",
+      "format": "Wild",
+      "class": "SHAMAN",
+      "hero": "HERO_02",
+      "archetype": "Wild Uldum Battlecry Shaman",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Play cheap Battlecry cards for Corrupt the Waters.",
+      "guide": {
+        "strategy": "Play cheap Battlecry cards for Corrupt the Waters. Use EVIL Totem to enable Weaponized Wasp. Activate the reward before playing Pit Crocolisk to finish the game.",
+        "strategyCards": [
+          "ULD_291",
+          "ULD_276",
+          "ULD_170",
+          "ULD_190"
+        ],
+        "mulligan": "Keep Corrupt the Waters, EVIL Totem and Questing Explorer.",
+        "keepCards": [
+          "ULD_291",
+          "ULD_276",
+          "ULD_157"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ULD_291",
+          "count": 1
+        },
+        {
+          "id": "GIL_820",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "ULD_157",
+          "count": 2
+        },
+        {
+          "id": "ULD_158",
+          "count": 2
+        },
+        {
+          "id": "ULD_170",
+          "count": 2
+        },
+        {
+          "id": "ULD_276",
+          "count": 2
+        },
+        {
+          "id": "ULD_209",
+          "count": 2
+        },
+        {
+          "id": "ULD_191",
+          "count": 2
+        },
+        {
+          "id": "ULD_188",
+          "count": 2
+        },
+        {
+          "id": "ULD_190",
+          "count": 2
+        },
+        {
+          "id": "CFM_717",
+          "count": 2
+        },
+        {
+          "id": "CFM_061",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_042",
+          "count": 2
+        },
+        {
+          "id": "KAR_073",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_246",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-15",
+        "patch": "37.0.0.254477 (Saviors of Uldum)",
+        "deckCode": "curated:npc-wild-uldum-shaman",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-uldum-warlock",
+      "name": "Wild Uldum Lackey Zoo Warlock",
+      "format": "Wild",
+      "class": "WARLOCK",
+      "hero": "HERO_07",
+      "archetype": "Wild Uldum Lackey Zoo Warlock",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "aggro",
+      "research": null,
+      "preview": "Flood the board with Lackeys and eggs, then swing with EVIL Recruiter and Dark Pharaoh Tekahn.",
+      "guide": {
+        "strategy": "Generate Lackeys with Sinister Deal and EVIL Genius, then turn them into threats with EVIL Recruiter and Dark Pharaoh Tekahn.",
+        "strategyCards": [
+          "ULD_160",
+          "DAL_606",
+          "ULD_162",
+          "ULD_168"
+        ],
+        "mulligan": "Keep Flame Imp, Sinister Deal and EVIL Genius.",
+        "keepCards": [
+          "CORE_EX1_319",
+          "ULD_160",
+          "DAL_606"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ULD_168",
+          "count": 1
+        },
+        {
+          "id": "ULD_165",
+          "count": 1
+        },
+        {
+          "id": "ULD_160",
+          "count": 2
+        },
+        {
+          "id": "ULD_717",
+          "count": 2
+        },
+        {
+          "id": "ULD_163",
+          "count": 2
+        },
+        {
+          "id": "ULD_162",
+          "count": 2
+        },
+        {
+          "id": "ULD_161",
+          "count": 2
+        },
+        {
+          "id": "ULD_167",
+          "count": 2
+        },
+        {
+          "id": "ULD_191",
+          "count": 2
+        },
+        {
+          "id": "ULD_174",
+          "count": 2
+        },
+        {
+          "id": "DAL_606",
+          "count": 2
+        },
+        {
+          "id": "DAL_400",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_319",
+          "count": 2
+        },
+        {
+          "id": "LOOT_014",
+          "count": 2
+        },
+        {
+          "id": "FP1_007",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_310",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-15",
+        "patch": "37.0.0.254477 (Saviors of Uldum)",
+        "deckCode": "curated:npc-wild-uldum-warlock",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-uldum-mage",
+      "name": "Wild Uldum Highlander Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Uldum Highlander Mage",
+      "role": "fun",
+      "difficulty": "hard",
+      "tag": "fan",
+      "style": "control",
+      "research": null,
+      "preview": "Stabilize with Zephrys the Great and Reno the Relicologist, then take over with Tortollan Pilgrim and Puzzle Box of Yogg-Saron.",
+      "guide": {
+        "strategy": "Stabilize with Zephrys the Great and Reno the Relicologist, then overwhelm slower decks with Tortollan Pilgrim and Puzzle Box of Yogg-Saron.",
+        "strategyCards": [
+          "ULD_003",
+          "ULD_238",
+          "ULD_236",
+          "ULD_216"
+        ],
+        "mulligan": "Keep Zephrys the Great, Ancient Mysteries and Flame Ward.",
+        "keepCards": [
+          "ULD_003",
+          "ULD_726",
+          "ULD_239"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "ULD_238",
+          "count": 1
+        },
+        {
+          "id": "ULD_216",
+          "count": 1
+        },
+        {
+          "id": "ULD_236",
+          "count": 1
+        },
+        {
+          "id": "ULD_239",
+          "count": 1
+        },
+        {
+          "id": "ULD_240",
+          "count": 1
+        },
+        {
+          "id": "ULD_293",
+          "count": 1
+        },
+        {
+          "id": "ULD_329",
+          "count": 1
+        },
+        {
+          "id": "ULD_435",
+          "count": 1
+        },
+        {
+          "id": "ULD_726",
+          "count": 1
+        },
+        {
+          "id": "ULD_178",
+          "count": 1
+        },
+        {
+          "id": "ULD_209",
+          "count": 1
+        },
+        {
+          "id": "ULD_208",
+          "count": 1
+        },
+        {
+          "id": "ULD_271",
+          "count": 1
+        },
+        {
+          "id": "DAL_577",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 1
+        },
+        {
+          "id": "CORE_NEW1_021",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 1
+        },
+        {
+          "id": "CORE_LOOT_101",
+          "count": 1
+        },
+        {
+          "id": "EX1_295",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_029",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_028",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "BOT_257",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_032",
+          "count": 1
+        },
+        {
+          "id": "DAL_609",
+          "count": 1
+        },
+        {
+          "id": "ICC_833",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-15",
+        "patch": "37.0.0.254477 (Saviors of Uldum)",
+        "deckCode": "curated:npc-wild-uldum-mage",
+        "changes": ""
+      }
     }
   ]
 }

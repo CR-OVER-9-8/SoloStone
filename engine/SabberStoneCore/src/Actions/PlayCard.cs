@@ -567,6 +567,7 @@ namespace SabberStoneCore.Actions
                 CompositeLocationRules.ApplyNextSpell(spell);
                 var handProgress = HandProgressRules.CaptureCast(spell);
 				using var historyCast = game.Facts.Cast(spell, HistoryCastKind.Player);
+                int playIndex = c.PlayHistory.Count - 1;
 				Trigger.ValidateTriggers(game, spell, SequenceType.PlaySpell);
 				game.Resolution.CaptureValidation(SequenceType.PlaySpell);
 
@@ -625,6 +626,9 @@ namespace SabberStoneCore.Actions
 						if (target.Id != spell.CardTarget)
 						{
 							target = (ICharacter)spell.Game.IdEntityDic[spell.CardTarget];
+                            // Keep the original hand position and mode, but credit the resolved target.
+                            if (playIndex >= 0 && c.PlayHistory[playIndex].SourceId == spell.Id)
+                                c.PlayHistory[playIndex] = new PlayHistoryEntry(c.PlayHistory[playIndex], target);
 							game.Log(LogLevel.DEBUG, BlockType.ACTION, "PlaySpell", !game.Logging ? "" : $"trigger Spellbender Phase. Target of {spell} is changed to {target}.");
 						}
 					}

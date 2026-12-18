@@ -129,6 +129,14 @@ namespace SabberStoneCore.Enchants
 
         internal int SetValue(GameTag tag) => SetValue(_setEffects, tag);
 
+        internal bool HasSet(GameTag tag)
+        {
+            if (_setEffects != null)
+                foreach (var effect in _setEffects)
+                    if (effect.Tag == tag) return true;
+            return false;
+        }
+
         internal void Set(GameTag tag, int value, int source, bool remove = false)
         {
             if (Type == CardType.LOCATION && tag != GameTag.CARD_COSTS_HEALTH && tag != GameTag.ECHO) return;

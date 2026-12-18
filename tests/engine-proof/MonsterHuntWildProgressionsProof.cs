@@ -46,9 +46,10 @@ internal static partial class MonsterHuntHeroesProof
             var hand = player.HandZone.Select(card => card.Id).ToHashSet();
             PlayCard(game, player, Spellstone());
             var created = player.HandZone.Where(card => !hand.Contains(card.Id)).ToArray();
-            Check(created.Length == level + 1 && created.All(card => card.Card.Type == CardType.SPELL &&
+            var spells = GeneratedSpellRoots(created, false);
+            Check(spells.Length == level + 1 && spells.All(card => card.Card.Type == CardType.SPELL &&
                 (card.Card.Class == CardClass.MAGE || card.Card[GameTag.MULTIPLE_CLASSES] != 0)),
-                "each Ruby level adds the correct number of Mage spells");
+                $"Ruby level {level} expected {level + 1} Mage spells, got " + string.Join(", ", created.Select(c => c.Card.Id)));
         }
         Console.WriteLine("PASS M7 mechanic LOOT_103 LOOT_103t1 LOOT_103t2: two friendly Elemental plays per rank, opposing control, retained actor and spell counts");
     }

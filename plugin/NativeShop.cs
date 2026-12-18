@@ -62,7 +62,7 @@ internal sealed class NativeShopPurchase
     internal const long ProductId = 1900000001;
     // Standard already occupies Classic booster 1's slot. Its unused booster 713 slot is reserved for the Classic offer.
     internal const long ClassicPackProductId = 1900000713;
-    internal const int MaxDeckNativeId = 128; // Equals LocalShop.MaxDeckNativeId (ShopTests pin it); test control links this file alone.
+    internal const int MaxDeckNativeId = 134; // Equals LocalShop.MaxDeckNativeId (ShopTests pin it); test control links this file alone.
     // Reserved local PMT ranges; PmtId refuses anything else, and test control allows exactly these product ids.
     internal static bool IsLocalPmtId(long id) =>
         id > 1900000000L && id < 1901000000L // packs: Standard 1900000001, expansions 1900000000 + booster id

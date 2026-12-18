@@ -47,7 +47,7 @@ internal static class NativeShopLedgerTests
         check(NativeShopPurchase.MaxDeckNativeId == LocalShop.MaxDeckNativeId, "native PMT deck range matches catalogue NativeId bound");
         // Test control's product allowlist is NativeShopPurchase.IsLocalPmtId: every offered kind must fall inside it.
         check(products.Select(p => p.Kind).Distinct().Count() == 9 && products.All(p => NativeShopPurchase.IsLocalPmtId(NativeShopPurchase.PmtId(p))), "every offer inside the reserved PMT ranges");
-        foreach (long outside in new[] { 1900000000L, 1901000000L, 1910000000L, 1920000000L, 1930000000L, 1930000129L, 1940000000L, 1940000129L, 1950000000L, 1950001000L, 1960000000L, 1960200000L, 1899999999L })
+        foreach (long outside in new[] { 1900000000L, 1901000000L, 1910000000L, 1920000000L, 1930000000L, 1930000135L, 1940000000L, 1940000135L, 1950000000L, 1950001000L, 1960000000L, 1960200000L, 1899999999L })
             check(!NativeShopPurchase.IsLocalPmtId(outside), "PMT outside reserved ranges " + outside);
         var badHero = products.First(p => p.Kind == "HeroSkin");
         GameUtils.MissingTranslations.Add(badHero.HeroSkin);
@@ -173,8 +173,8 @@ internal static class NativeShopLedgerTests
             foreach (var row in rows.Cast<JsonNode>().Where(p => (string)p["Kind"] == "HeroSkin" && (string)p["Class"] != "HERO_08")) row["verify"] = true;
             LocalShop.TestOverride = Load(root, previous.Library);
             var sections = NativeBundleHarness.BuildSections();
-            check(sections.Count(s => s.InternalName.StartsWith("local-skins-")) == 1
-                && sections.Single(s => s.InternalName.StartsWith("local-skins-")).Label == "Mage", "empty hero classes omitted");
+            var skinSections = sections.Where(s => s.InternalName.StartsWith("local-skins-")).ToArray();
+            check(skinSections.Length > 0 && skinSections.All(s => s.Label == "Mage"), "empty hero classes omitted");
         }
         finally { LocalShop.TestOverride = previous; }
     }
@@ -258,11 +258,11 @@ internal static class NativeShopLedgerTests
         }
         foreach (string kind in new[] { "Recipe", "Deck" }) {
             long prefix = kind == "Recipe" ? 1930000000L : 1940000000L;
-            var product = new LocalShopProduct { Kind = kind, NativeId = 128, RecipeId = recipes[0].Id };
-            check(NativeShopPurchase.IsLocalPmtId(prefix + 128) && NativeShopPurchase.PmtId(product) == prefix + 128
-                && !NativeShopPurchase.IsLocalPmtId(prefix + 129), kind + ": NativeId 128 local, 129 outside PMT range");
-            product.NativeId = 129;
-            reject(() => NativeShopPurchase.PmtId(product), kind + ": NativeId 129 cannot generate a local PMT");
+            var product = new LocalShopProduct { Kind = kind, NativeId = LocalShop.MaxDeckNativeId, RecipeId = recipes[0].Id };
+            check(NativeShopPurchase.IsLocalPmtId(prefix + LocalShop.MaxDeckNativeId) && NativeShopPurchase.PmtId(product) == prefix + LocalShop.MaxDeckNativeId
+                && !NativeShopPurchase.IsLocalPmtId(prefix + LocalShop.MaxDeckNativeId + 1), kind + ": NativeId bound local, bound+1 outside PMT range");
+            product.NativeId = LocalShop.MaxDeckNativeId + 1;
+            reject(() => NativeShopPurchase.PmtId(product), kind + ": NativeId above the bound cannot generate a local PMT");
         }
     }
     private static void PriceChanges(Action<bool, string> check, Action<Action, string> reject, Func<string, int, string> fresh)

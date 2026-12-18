@@ -63,8 +63,9 @@ namespace SabberStoneCore.Model.Entities
 		/// </summary>
 		/// <param name="source"></param>
 		/// <param name="damage"></param>
+		/// <param name="waveArtificers">Mo'arg count at the start of a simultaneous spell damage wave.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false);
+		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null);
 
 		/// <summary>
 		/// This character gets healed by a certain other entity.
@@ -347,8 +348,9 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="damage"></param>
 		/// <param name="combat">Only the two direct hits resolved by Attack.</param>
 		/// <param name="outgoingApplied">Redirected damage already passed the source modifiers.</param>
+		/// <param name="waveArtificers">Mo'arg count at the start of a simultaneous spell damage wave.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false)
+		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null)
 		{
 			Game game = Game;
 			using var damageHit = _history ? game.PowerHistory.DamageHit() : null;
@@ -357,6 +359,10 @@ namespace SabberStoneCore.Model.Entities
                 || source is Weapon weaponSource && weaponSource.Card.Id == "BE_000";
 			var minion = this as Minion;
             if (!outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
+            // Mo'arg Artificer (BT_733): minions take double damage from spells; heroes and every
+            // non-spell source keep the printed amount.
+            if (source is Spell && minion != null)
+                damage = Actions.DamageArithmetic.Double(damage, waveArtificers ?? Actions.SpellDamageRules.CountMoargArtificers(game));
             if (Actions.CombatRules.PreventsFire(source.Card.Type, source.Card[GameTag.SPELL_SCHOOL], this)) return 0;
 
 			if (minion != null && (minion.Zone.Type != Enums.Zone.PLAY || minion.Untouchable))
@@ -381,6 +387,7 @@ namespace SabberStoneCore.Model.Entities
 				return 0;
 			}
 
+			if (Actions.CombatRules.PreventsHeroDamage(hero)) return 0;
 			if (!IsImmune && Actions.CombatRules.ReplaceDamage(hero, damage)) return 0;
 
             damage = Actions.CombatRules.CapHeroDamage(hero, damage);

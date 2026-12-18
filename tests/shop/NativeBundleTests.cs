@@ -239,9 +239,14 @@ partial class NativeBundleHarness
             if (!section.InternalName.StartsWith("local-packs", StringComparison.Ordinal))
                 check(section.Attributes["style"] == (section.InternalName.StartsWith("local-decks-") ? deckStyle : "standardsingle"), "native section geometry");
         }
-        if (any("HeroSkin"))
-            check(sections.Where(s => s.InternalName.StartsWith("local-skins-")).Select(s => s.Label)
-                .SequenceEqual(NativeShopTabs.DeckClasses.Select(c => c.Label)), "hero class order");
+        if (any("HeroSkin")) {
+            // A class with more skins than one section holds continues in same-labelled chunks; the class
+            // headings themselves must stay consecutive and in DeckClasses order.
+            var classHeadings = new List<string>();
+            foreach (string label in sections.Where(s => s.InternalName.StartsWith("local-skins-")).Select(s => s.Label))
+                if (classHeadings.Count == 0 || classHeadings[^1] != label) classHeadings.Add(label);
+            check(classHeadings.SequenceEqual(NativeShopTabs.DeckClasses.Select(c => c.Label)), "hero class order");
+        }
         check(sections.Where(s => s.InternalName.StartsWith("local-card-backs")).SelectMany(s => s.ProductOrder).Select(p => p.Item1)
             .SequenceEqual(offered.Where(p => p.Kind == "CardBack").Select(NativeShopPurchase.PmtId)), "card back chunks preserve catalogue order");
     }

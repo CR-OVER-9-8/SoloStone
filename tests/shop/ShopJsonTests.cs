@@ -44,13 +44,23 @@ internal static class ShopJsonTests
         check(!backs.Any(p => p.CardBack == 0 || p.CardBack == 158
             || LocalShop.LadderExclusiveCardBacks.Values.Contains(p.CardBack.Value)), "default, random and reserved backs excluded");
         var skins = expectedCatalog["Products"]!.AsArray().Where(p => (string)p!["Kind"]! == "HeroSkin").ToArray();
-        check(skins.Length == 77 && skins.Count(p => (string)p!["Curation"]! == "Primary") == 55
-            && skins.Count(p => (string)p!["Curation"]! == "Alternate") == 22, "curated hero counts");
+        check(skins.Length == 154 && skins.Count(p => (string)p!["Curation"]! == "Primary") == 110
+            && skins.Count(p => (string)p!["Curation"]! == "Alternate") == 44, "curated hero counts");
         var curation = JsonNode.Parse(File.ReadAllText(Path.Combine(RepoRoot.Find("data/shop/cosmetics-curation-v1.json")!, "data/shop/cosmetics-curation-v1.json")))!;
         var curatedSkins = curation["HeroSkins"]!.AsObject().SelectMany(hero => hero.Value!.AsObject()
             .SelectMany(group => group.Value!.AsArray().Select(id => hero.Key + ":" + (string)id! + ":" + (group.Key == "Primary" ? "Primary" : "Alternate")))).ToHashSet();
         check(curatedSkins.SetEquals(skins.Select(p => (string)p!["Class"]! + ":" + (string)p["HeroSkin"]! + ":" + (string)p["Curation"]!))
             && curation["CardBacks"]!.AsArray().Select(id => (int)id!).ToHashSet().SetEquals(backs.Select(p => p.CardBack!.Value)), "catalogue matches curation data");
+        check(curation["HeroSkins"]!.AsObject().Select(kv => kv.Value).All(hero => hero!["Primary"]!.AsArray().Count == 10 && hero["Alternates"]!.AsArray().Count == 4),
+            "fourteen curated skins per class: ten primary, four alternate");
+        // Every sold skin must resolve in the pinned client export (plugin/Npc/HeroSkinData.cs All).
+        string heroSkinData = File.ReadAllText(Path.Combine(RepoRoot.Find("plugin/Npc/HeroSkinData.cs")!, "plugin/Npc/HeroSkinData.cs"));
+        check(skins.All(p => System.Text.RegularExpressions.Regex.IsMatch(heroSkinData,
+                "^" + System.Text.RegularExpressions.Regex.Escape((string)p!["HeroSkin"]!) + @"\|", System.Text.RegularExpressions.RegexOptions.Multiline)),
+            "every curated hero skin has pinned client hero data");
+        check(skins.All(p => new[] { 1000, 1800, 2500 }.Contains((int)p!["Price"]!)
+                && ((string)p["Tier"]!) == (p["Price"]!.GetValue<int>() == 1000 ? "Classic" : p["Price"]!.GetValue<int>() == 1800 ? "Diamond" : "Legendary")),
+            "every curated hero skin prices at a valid tier");
         var coins = shop.Products.Where(p => p.Kind == "Coin").ToArray();
         check(coins.Length == 30 && curation["Coins"]!.AsArray().Select(id => (int)id!).ToHashSet()
             .SetEquals(coins.Select(p => p.Coin!.Value)), "shipped coins exactly match curation");
@@ -61,7 +71,7 @@ internal static class ShopJsonTests
         foreach (var (kind, prices) in new[] { ("HeroSkin", new[] { 1000, 1800, 2500 }), ("CardBack", new[] { 300, 500, 800 }), ("Coin", new[] { 250, 400, 600 }) }) {
             var tiers = curation["PriceTiers"]![kind]!.AsArray();
             check(tiers.Select(t => (int)t!["Price"]!).SequenceEqual(prices), kind + " tier prices " + string.Join("/", prices));
-            check(tiers.Sum(t => t!["Items"]!.AsArray().Count) == (kind == "HeroSkin" ? 77 : kind == "CardBack" ? 47 : 30), kind + " tiers cover every curated item");
+            check(tiers.Sum(t => t!["Items"]!.AsArray().Count) == (kind == "HeroSkin" ? 154 : kind == "CardBack" ? 47 : 30), kind + " tiers cover every curated item");
             foreach (var tier in tiers)
                 foreach (var item in tier!["Items"]!.AsArray()) {
                     var row = cosmetics[(kind == "HeroSkin" ? "heroskin-" : kind == "CardBack" ? "cardback-" : "coin-") + item];

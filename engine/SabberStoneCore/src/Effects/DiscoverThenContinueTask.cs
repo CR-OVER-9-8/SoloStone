@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
@@ -96,7 +97,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             }
             else if (EntitySource.HasValue)
             {
-                stack.Playables?.Clear();
+                if (stack.Playables?.Count > 0) stack.Playables = new List<IPlayable>();
                 DiscoverRealRules.Open(controller, source, EntitySource.Value, _offerCount, _poolFilter, _recipeDbfId);
                 result = TaskState.COMPLETE;
             }
@@ -127,7 +128,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
         internal bool Eligible(Controller controller, int selected) => !EntitySource.HasValue ||
             DiscoverRealRules.Eligible(controller, EntitySource.Value, selected);
 
-        internal int Resolve(Controller controller, int sourceId, Choice choice, int selected, out bool repeat)
+        internal int Resolve(Controller controller, int sourceId, Choice choice, int selected, bool completedDiscover, out bool repeat)
         {
             repeat = false;
             if (DiscoverRealRules.IsRefresh(choice, selected)) {
@@ -148,7 +149,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             }
             var source = controller.Game.IdEntityDic[sourceId];
             if (EntitySource.HasValue)
-                return DiscoverRealRules.Resolve(controller, source, choice, selected, EntitySource.Value, _entityAction, _rejected, _discount);
+                return DiscoverRealRules.Resolve(controller, source, choice, selected, EntitySource.Value, _entityAction, _rejected, _discount, completedDiscover);
             var chosen = controller.Game.IdEntityDic[selected];
             bool entered;
             using (controller.HandZone.DeferCardStateEntry())

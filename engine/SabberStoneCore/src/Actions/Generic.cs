@@ -34,22 +34,21 @@ namespace SabberStoneCore.Actions
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 	{
 		public static Func<IPlayable, ICharacter, int, bool, int> DamageCharFunc
-			=> (source, target, amount, applySpellDmg) =>
-			{
-				// Legacy hero powers can request spell scaling; their bonuses still belong to the hero-power branch.
-				if (applySpellDmg && source is Spell spell)
-				{
-                    amount = SpellDamageRules.Amount(source, amount);
-				}
-				else if (source is HeroPower)
-				{
-					// TODO: Consider this part only when TGT or Rumble is loaded
-					amount = DamageArithmetic.Add(amount, source.Controller.Hero.HeroPowerDamage);
-					if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
-						amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
-				}
-				return target.TakeDamage(source, amount);
-			};
+			=> (source, target, amount, applySpellDmg) => DamageCharacter(source, target, amount, applySpellDmg, null);
+
+        internal static int DamageCharacter(IPlayable source, ICharacter target, int amount, bool applySpellDmg, int? waveArtificers)
+        {
+            // Hero powers keep their own bonuses even when a legacy task requests spell scaling.
+            if (applySpellDmg && source is Spell)
+                amount = SpellDamageRules.Amount(source, amount);
+            else if (source is HeroPower)
+            {
+                amount = DamageArithmetic.Add(amount, source.Controller.Hero.HeroPowerDamage);
+                if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
+                    amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
+            }
+            return target.TakeDamage(source, amount, waveArtificers: waveArtificers);
+        }
 
 		public static Func<Controller, int, bool> AddTempMana
 			=> delegate (Controller c, int amount)
@@ -416,7 +415,7 @@ namespace SabberStoneCore.Actions
                 ? g.PowerHistory.Visual(g, Presentation.VisualPhase.BoardBuff, creator, target) : null;
             int costEnchantmentId = 0;
             // Jailbird's retained discount needs its actor even without presentation history.
-			if (g.History || spellPower || StatGainRules.RetainActor(enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
+			if (g.History || spellPower || StatGainRules.RetainActor(enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || CombatRules.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
 			{	// Create Enchantment instance Only when it is needed.
 				// As an owner entity for Auras, Triggers or Deathrattle tasks.
 				// We also maintain Modular (Magnetic) Enchantments for Kangor's Endless Army.
@@ -717,13 +716,9 @@ namespace SabberStoneCore.Actions
                     if (removeEnchantments && dormantCopy == null)
                     {
                         // Readiness must use the new form, not a granted Charge/Rush on the old body.
-                        m.ClearNativeKeywords();
-                        // Schema 2 replays preserve the original in-place transform state.
-                        if (!c.Game.LegacyPoolReplay)
-                        {
-                            if (m.IsFrozen) m.IsFrozen = false;
-                            if (m.IsSilenced) m.IsSilenced = false;
-                        }
+                        m.ClearNativeKeywords(clearTransformOverrides: !c.Game.LegacyPoolReplay);
+                        // Schema 2 replays preserve Freeze on in-place transforms.
+                        if (!c.Game.LegacyPoolReplay && m.IsFrozen) m.IsFrozen = false;
                         m.AttackableByRush = false;
                         c.Game.RushMinions.Remove(m.Id);
                     }

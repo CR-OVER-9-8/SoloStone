@@ -33,7 +33,7 @@ internal static partial class Program
     {
         ReplacedDeckShuffleHistory();
         BatchedStoryShuffle();
-        ShuffleBatchBarriers();
+        ShuffleFxHistory();
         PlagueAttackShuffle();
         FreshDeckShuffleHistory();
         ArrivalCastsWhenDrawn();
@@ -234,11 +234,50 @@ internal static partial class Program
 
     // PowerHistory.GeneratedShuffle joins a creation to the previous unflushed spawn scope only across tag changes
     // on that scope's own deck cards, in the same block, into the same deck.
+    // Inspect the serialized history without requiring a local client card ID export.
+    private static void ShuffleFxHistory()
+    {
+        ShuffleBatchBarriers();
+        foreach (bool bot in new[] { false, true })
+        foreach (bool reveal in new[] { false, true })
+        {
+            var (match, capture) = AnimationMatch(bot);
+            var game = match.Game;
+            var owner = game.CurrentPlayer;
+            var source = EngineEntity.FromCard(owner, Cards.FromId("ULD_286"), zone: owner.HandZone);
+            var target = EngineEntity.FromCard(owner.Opponent, Cards.FromId("CS2_182"), zone: owner.Opponent.BoardZone);
+            SabberStoneCore.Actions.Generic.AddEnchantmentBlock(game, Cards.FromId("CS2_009e"), source, target);
+            FlushFieldHistory(match);
+            int cursor = capture.Packets.Count;
+            string label = $"stored shuffle bot={bot} reveal={reveal}";
+            game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.POWER, source.Id, "", -1, target.Id));
+            var cards = new IPlayable[3];
+            var snapshots = new HashSet<int>();
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var card = cards[i] = EngineEntity.FromCard(owner, Cards.FromId("ULD_286t"));
+                var stored = SabberStoneCore.Actions.PayloadRules.Store(card, 1, target);
+                snapshots.Add(stored.Id);
+                card[GameTag.TAG_SCRIPT_DATA_NUM_1] = target.Id;
+                Check(SabberStoneCore.Actions.Generic.ShuffleIntoDeck(owner, source, card, reveal), label + " insertion");
+            }
+            game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+            FlushFieldHistory(match);
+            var entries = WireHistory(capture, cursor);
+            AssertBatchedShuffle(entries, cards, owner, source.Id, BlockType.POWER, label, revealed: reveal);
+            Check(!entries.Any(e => snapshots.Contains(SnapshotEntity(e)) && !string.IsNullOrEmpty(SnapshotName(e))),
+                label + " stored minions stay private");
+            AssertShufflePackets(capture, cursor, label);
+            AssertGeneratedShuffleAdmission(capture);
+        }
+        Console.WriteLine("PASS shuffle grouping, barriers and stored minion privacy from both seats");
+    }
+
     private static void ShuffleBatchBarriers()
     {
         foreach (bool reveal in new[] { false, true })
         foreach (string barrier in new[] { "none", "creator", "tag", "zone", "block", "reset", "flush", "listener", "other-deck",
-            "replacement", "hand-replacement", "replacement-tag", "opponent-replacement" })
+            "replacement", "hand-replacement", "replacement-tag", "opponent-replacement", "foreign-payload" })
         {
             var (match, _) = AnimationMatch();
             var game = match.Game; var owner = game.Player1;
@@ -259,6 +298,8 @@ internal static partial class Program
             var retiring = EngineEntity.FromCard(retiringOwner, Cards.FromId("CS2_182"),
                 zone: barrier == "hand-replacement" ? retiringOwner.HandZone : retiringOwner.DeckZone);
             var first = Shuffle(owner);
+            if (barrier == "foreign-payload")
+                SabberStoneCore.Actions.PayloadRules.Store(source, 1, retiring);
             if (barrier.Contains("replacement"))
             {
                 retiring[SabberStoneCore.Actions.CardStateBoundary.ReplacedHiddenZone] = (int)retiring.Zone.Type;

@@ -47,7 +47,17 @@ namespace SabberStoneCore.Enchants
 		public void RemoveAuraFrom(T playable, int sourceId = 0)
 		{
             if (_operator == EffectOperator.SET)
+            {
+                bool hadStatSet = (_attr.Tag == GameTag.ATK || _attr.Tag == GameTag.HEALTH)
+                    && playable.AuraEffects?.HasSet(_attr.Tag) == true;
                 new Effect(_attr.Tag, _operator, _value).RemoveAuraFrom(playable, sourceId);
+                // Only the last SET releases the printed base. Keep subsequent local buffs.
+                if (hadStatSet && playable is Character character && !character.AuraEffects.HasSet(_attr.Tag))
+                {
+                    if (_attr.Tag == GameTag.ATK) character._modifiedATK += character.Card.ATK;
+                    if (_attr.Tag == GameTag.HEALTH) character._modifiedHealth += character.Card.Health;
+                }
+            }
             else _attr.RemoveAura(playable, _operator, _value);
 		}
 

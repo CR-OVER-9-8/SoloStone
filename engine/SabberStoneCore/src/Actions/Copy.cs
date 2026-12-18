@@ -97,7 +97,19 @@ namespace SabberStoneCore.Actions
                 }
 
 				if (copiedEntity is Character c)
-					((Character)source).CopyInternalAttributes(in c);
+                {
+                    var original = (Character)source;
+                    original.CopyInternalAttributes(in c);
+                    if (preserveCapturedState && targetZone == Zone.SETASIDE)
+                    {
+                        // External SET auras supply the printed base while active.
+                        // The detached copy keeps local changes and restores that base.
+                        if (original.AuraEffects?.HasSet(GameTag.ATK) == true)
+                            c.AttackDamage = AttributeArithmetic.Clamp((long)(c._modifiedATK ?? 0) + c.Card.ATK);
+                        if (original.AuraEffects?.HasSet(GameTag.HEALTH) == true)
+                            c.BaseHealth = AttributeArithmetic.Clamp((long)(c._modifiedHealth ?? 0) + c.Card.Health);
+                    }
+                }
 
                 if (source is Weapon && source.AppliedEnchantments?.Exists(e => e.Card.Id == "END_012e") == true)
                     copiedEntity[GameTag.ATK] = source[GameTag.ATK];
@@ -110,7 +122,7 @@ namespace SabberStoneCore.Actions
 					foreach (Enchantment e in source.AppliedEnchantments)
 					{
                         // External aura actors belong to their destination, not to copied state.
-                        if (preserveBoardMinionState && AuraAttachment(e.Creator?.OngoingEffect, e.Card)) continue;
+                        if ((preserveBoardMinionState || preserveCapturedState) && AuraAttachment(e.Creator?.OngoingEffect, e.Card)) continue;
                         if (DormantRules.IsHelper(e) || e.Card.Id == "GBL_999e") continue;
                         // Destination adjacency owns presentation; never inherit another slot's actor.
                         if (e.Creator?.OngoingEffect is HandAdjacencyCostAura adjacency && adjacency.OwnsPresentation(e)) continue;

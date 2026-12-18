@@ -208,16 +208,17 @@ namespace SabberStoneCore.Model.Entities
 					AppliedEnchantments[i].Remove();
 				}
 
-			// reset ATK and Health
-			AttackDamage = Card.ATK;
+			// An external SET aura supplies the entire stat, including the printed base.
+			AttackDamage = AuraEffects?.HasSet(GameTag.ATK) == true ? 0 : Card.ATK;
 
 			// #275: the Soldier's scaled Cost resets here, beside the ATK/HEALTH resets and after enchantment
 			// removal, so the ATK, HEALTH and COST tag changes stay contiguous for NativeMatch.AppendHeraldDefinitions.
 			if (Actions.HeraldRules.IsSoldier(Card))
 				ResetCost();
 
-			int cardBaseHealth = Card.Health;
-			if (Damage > 0 && (AuraEffects?.Health ?? 0) != 0)
+			bool healthSet = AuraEffects?.HasSet(GameTag.HEALTH) == true;
+			int cardBaseHealth = healthSet ? 0 : Card.Health;
+			if (healthSet || (Damage > 0 && (AuraEffects?.Health ?? 0) != 0))
 			{
 				// Only removed local Health reduces damage; external aura Health survives Silence.
 				int removedHealth = BaseHealth - AuraEffects.Health - cardBaseHealth;
@@ -408,17 +409,26 @@ namespace SabberStoneCore.Model.Entities
 			return new Minion(in controller, this);
 		}
 
-        internal void ClearNativeKeywords()
+        internal void ClearNativeKeywords(bool clearTransformOverrides = true)
         {
             foreach (var tag in new[] { GameTag.DIVINE_SHIELD, GameTag.TAUNT, GameTag.STEALTH,
                 GameTag.CHARGE, GameTag.WINDFURY, GameTag.POISONOUS, GameTag.LIFESTEAL,
-                GameTag.RUSH, GameTag.REBORN, GameTag.CANT_BE_TARGETED_BY_SPELLS })
+                GameTag.RUSH, GameTag.REBORN })
+                Clear(tag);
+            if (clearTransformOverrides)
+            {
+                Clear(GameTag.HAS_BEEN_REBORN);
+                if (!Game.LegacyPoolReplay) Clear(GameTag.SILENCED);
+                Clear(GameTag.DEATHRATTLE);
+            }
+            Clear(GameTag.CANT_BE_TARGETED_BY_SPELLS);
+
+            void Clear(GameTag tag)
             {
                 int before = this[tag];
                 if (_data.Remove(tag) && _history && this[tag] != before)
                     Game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.TagChange(Id, tag, this[tag]));
             }
-
         }
 
 		/// <summary>The pending death comes from damage alone and Health is above 0 again: the death check spares it.</summary>

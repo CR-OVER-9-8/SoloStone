@@ -33,6 +33,7 @@ namespace SabberStoneCore.CardSets.Client
 
             Sets.LocationCards.Apply(Register);
             WildModules.Apply(Register);
+            Sets.Wild.SharedLackeys.Apply(Register, Registry);
             // Per-set registries also define the collectible stress corpus.
             void RegisterStandard(int dbfId, string id, Action<Card> configure)
             {

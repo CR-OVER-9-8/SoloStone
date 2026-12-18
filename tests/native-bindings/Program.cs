@@ -405,6 +405,8 @@ var hooks = new[] {
     ("BoxDressingManager", "GetCurrentBoxDressing", "HubTheme", "CurrentDressing"),
     ("Box", "ShowEventBoxDressing", "HubTheme", "BeforeShow"),
     ("Box", "ShowEventBoxDressing", "HubTheme", "AfterShow"),
+    ("Box", "ApplyBoxDressingMaterials", "HubTheme", "BeforeApplyMaterials"),
+    ("Box", "ApplyBoxDressingMaterials", "HubTheme", "AfterApplyMaterials"),
     ("CollectionManager", "SendCreateDeck", "NativeUIProbe", "CreateLocalDraft"),
     ("CollectionManager", "OnDeckDeletedWhileOffline", "NativeUIProbe", "DeleteLocalDraft"),
     ("CollectionDeckTray", "DeleteEditingDeck", "NativeUIProbe", "PrepareEditingDeckDelete"),
@@ -1451,6 +1453,7 @@ if (Field(gameMetadata, "Box", "m_eventBoxDressingActive").DecodeSignature(signa
 MethodSignature(gameMetadata, "Box", "UpdateEventBoxDressingWithConfig", Array.Empty<string>(), "Void", signatures);
 MethodSignature(gameMetadata, "Box", "HideEventBoxDressing", Array.Empty<string>(), "Void", signatures);
 MethodSignature(gameMetadata, "Box", "ShowEventBoxDressing", Array.Empty<string>(), "Void", signatures);
+MethodSignature(gameMetadata, "Box", "ApplyBoxDressingMaterials", new[] { "BoxDressingMaterials" }, "Void", signatures);
 MethodSignature(gameMetadata, "BoxDressingManager", "GetCurrentBoxDressing", Array.Empty<string>(), "BoxDressingDbfRecord", signatures);
 MethodSignature(gameMetadata, "EventTimingManager", "get_HasReceivedEventTimingsFromServer", Array.Empty<string>(), "Boolean", signatures);
 MethodSignature(gameMetadata, "EventTimingManager", "set_HasReceivedEventTimingsFromServer", new[] { "Boolean" }, "Void", signatures);

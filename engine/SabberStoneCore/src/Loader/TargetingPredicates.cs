@@ -107,7 +107,7 @@ namespace SabberStoneCore.Loader
 				: c.DragonInHand;
 
 		public static readonly AvailabilityPredicate ReqNumMinionSlots
-			= (c, card) => !c.BoardZone.IsFull;
+			= (c, card) => c.BoardZone.FreeSpace >= Math.Max(1, card.PlayRequirements[PlayReq.REQ_NUM_MINION_SLOTS]);
 
 		public static readonly AvailabilityPredicate ReqHandNotFull
 			= (c, card) => !c.HandZone.IsFull;

@@ -230,18 +230,21 @@ namespace SabberStoneCore.Actions
             return true;
         }
 
-        // Retail sends a quest's progress as a TRIGGER block at effectIndex 1 and its completion as a sibling TRIGGER
-        // block at effectIndex 0 with the QUEST or QUESTLINE trigger keyword; the client builds the
-        // quest-complete animation and the history tile from that second block (opposing_maestra, friendly_maestra and
+        // Most quests use effect 1 for progress and 0 for completion. Some cards list the two
+        // effects in reverse order. Completion is always a sibling TRIGGER with the QUEST or QUESTLINE keyword.
+        // The client builds the quest-complete animation and history tile from that second block (opposing_maestra, friendly_maestra and
         // transformed_on_board, builds 88998 and 39954).
         private static bool IsProgressBlock(PowerHistoryBlockStart block, Spell spell) =>
             block?.BlockType == BlockType.TRIGGER && block.Source == spell.Id && !block.TriggerKeyword.HasValue;
+
+        private static int ProgressEffectIndex(Spell spell) =>
+            QuestDefinition.TryGet(spell.Card.AssetId, out var definition) && definition.ProgressEffectFirst ? 0 : 1;
 
         internal static void MarkProgressBlock(Spell spell)
         {
             if (!spell.Game.History || spell.Zone != spell.Controller.SecretZone) return;
             var block = spell.Game.PowerHistory.CurrentBlock;
-            if (IsProgressBlock(block, spell)) block.EffectIndex = 1;
+            if (IsProgressBlock(block, spell)) block.EffectIndex = ProgressEffectIndex(spell);
         }
 
         internal static void BeginCompletionBlock(Spell spell)
@@ -250,7 +253,8 @@ namespace SabberStoneCore.Actions
             var block = spell.Game.PowerHistory.CurrentBlock;
             if (!IsProgressBlock(block, spell)) return;
             spell.Game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
-            spell.Game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, spell.Id, "", -1, 0, effectIndex: 0,
+            spell.Game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, spell.Id, "", -1, 0,
+                effectIndex: 1 - ProgressEffectIndex(spell),
                 triggerKeyword: spell.Card[QuestlineTag] != 0 ? (int)QuestlineTag : (int)GameTag.QUEST));
         }
 
@@ -267,7 +271,8 @@ namespace SabberStoneCore.Actions
             if (before >= total) return false;
             var block = spell.Game.PowerHistory?.CurrentBlock;
             bool ownBlock = spell.Game.History && !IsProgressBlock(block, spell);
-            if (ownBlock) spell.Game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, spell.Id, "", -1, 0, effectIndex: 1));
+            if (ownBlock) spell.Game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, spell.Id, "", -1, 0,
+                effectIndex: ProgressEffectIndex(spell)));
             try
             {
                 spell.QuestProgress = (int)Math.Min(total, (long)before + amount);
@@ -382,6 +387,9 @@ namespace SabberStoneCore.Actions
             {
                 case QuestRewardKind.CardToHand:
                     GrantCardReward(controller, card.Id, spell.Id);
+                    break;
+                case QuestRewardKind.HeroPower:
+                    new Tasks.SimpleTasks.ReplaceHeroPower(card).Process(spell.Game, controller, spell, null);
                     break;
                 case QuestRewardKind.PlayerEffect:
                     AddPlayerEffect(controller, spell, card.Id);
