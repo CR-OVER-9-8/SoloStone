@@ -1040,14 +1040,16 @@ internal static class UiRules
             // Deck guide dialog buttons (guide.next, guide.close; ids exist only on our guide popups): the guide is owner-reviewed deck text that
             // may use words like "buy" or "gift" as game terms, so the popup text is not their context. Like every reviewed semantic id (guide.* is not dialog.*) their GameObject path is not checked either; id, type and label still pass the denylist.
             // The language popup's buttons (language.*) likewise: its fixed text says how to add a language in Battle.net.
-            bool guide = NativeDeckGuideText.IsDialogButtonId(element.Id) || GameLanguage.IsDialogButtonId(element.Id);
+            // Help mentions money and payment in its scam warning, and describes the in-game Shop.
+            bool reviewedDialog = NativeDeckGuideText.IsDialogButtonId(element.Id) || GameLanguage.IsDialogButtonId(element.Id)
+                || NativeHelpText.IsDialogButtonId(element.Id);
             // A pack actor's printed card text is not a commerce action (e.g. a card with "Gift" in its name).
             bool packCard = element.Pack?.ContainsKey("cardId") == true && element.Id?.StartsWith("packs.card:", StringComparison.Ordinal) == true;
             element.Denied = packCard ? Deny(element.Type, null, element.Id, null)
                 : gear ? Deny(null, null, element.Id, element.Label) ?? Deny(null, null, element.Id, element.Context)
                 : Deny(element.Type, reviewed && !localGoldControl ? null : element.Path, element.Id,
                     welcome && element.Id == NativeWelcomeText.ScrollDoneId ? WelcomeScrollLabel(element.Label) : element.Label, localGoldControl)
-                ?? (welcome || guide ? null : Deny(null, null, element.Id, element.Context, localGoldControl));
+                ?? (welcome || reviewedDialog ? null : Deny(null, null, element.Id, element.Context, localGoldControl));
             if (element.Label != null && element.Label.Length > MaxLabel) element.Label = element.Label.Substring(0, MaxLabel);
         }
         var ordered = snapshot.Elements.OrderByDescending(element => element.Hit).ThenBy(element => element.Y).ThenBy(element => element.X).ToList();

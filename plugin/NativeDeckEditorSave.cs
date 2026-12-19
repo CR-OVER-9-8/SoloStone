@@ -9,6 +9,28 @@ internal static partial class NativeUIProbe
     // Current Play format. Each deck header retains the format of its own saved deck.
     internal static FormatType LocalDeckFormat { get; set; } = FormatType.FT_STANDARD;
 
+    internal static bool CanFilterClassicDeck(CollectionDeck deck) =>
+        deck?.FormatType == FormatType.FT_CLASSIC && LocalDecks.ClassicHeroes.Contains(NativeBaseHero(deck));
+
+    // The tray draws its rows from the collection's displayable sets. In the Wild editor, skip its
+    // per-class ownership gate so players can browse those sets before the first purchase or craft.
+    internal static void LocalDeckSetFilters(FormatType formatType, bool editingDeck, ref bool showUnownedSets)
+    {
+        if (active && editingDeck && formatType == FormatType.FT_WILD && LocalDecks.WildEnabled)
+            showUnownedSets = true;
+    }
+
+    // Some clients ask for name validation as soon as the text field loses focus.
+    // Keep that edit on the working copy for Done. Sending it would set IsSavingChanges
+    // and wait for a server acknowledgement that cannot arrive offline.
+    internal static bool LocalDeckRename(CollectionDeck __instance)
+    {
+        if (!active || !NativeUIProjection.IsPersonalId(__instance.ID) || Profile?.GetDraft(__instance.ID) == null)
+            return true;
+        __instance.OnNameChangeComplete();
+        return false;
+    }
+
     // Live 2026-10-30: offline the client has no server-delivered King of the Underbelly subset (ALLOWED_SIDEBOARD_SUBSET
     // 19499 is empty), so DeckRule_SideboardSubset refused every contraband pick ("invalid cards in your sideboard",
     // empty contraband pool). Where native has no subset data for an owner the engine models, the engine's deckbuilding
@@ -66,6 +88,34 @@ internal static partial class NativeUIProbe
         }
         catch (Exception error) { UnityEngine.Debug.LogError("NATIVE_DECK sideboard subset validation failed: " + error); return true; }
     }
+
+    internal static string CommitLocalDraftName(LocalProfile profile, LocalCustomDeck draft, string name)
+    {
+        if (name != draft.Name) profile.SaveDraftCosmetics(draft.Id, name, null);
+        return profile.GetDraft(draft.Id).Name;
+    }
+
+    internal static bool IsNameOnlyDraftSave(CollectionDeck edited, CollectionDeck prior) =>
+        prior != null && edited.Name != prior.Name && SupportedNativeEnvelope(edited)
+        && SameNativeEnvelope(edited, prior, compareName: false)
+        && SameDeckEntries(DeckEntries(edited), DeckEntries(prior))
+        && SameSideboardEntries(ReadSideboards(edited), ReadSideboards(prior));
+
+    private static bool SameNativeEnvelope(CollectionDeck first, CollectionDeck second, bool compareName = true) =>
+        first.ID == second.ID && first.Type == second.Type && (!compareName || first.Name == second.Name)
+        && first.HeroCardID == second.HeroCardID && first.HeroOverridden == second.HeroOverridden
+        && first.CosmeticCoinID == second.CosmeticCoinID && first.RandomCoinUseFavorite == second.RandomCoinUseFavorite
+        && first.CardBackID == second.CardBackID && first.NeedsName == second.NeedsName
+        && first.SeasonId == second.SeasonId && first.BrawlLibraryItemId == second.BrawlLibraryItemId
+        && first.FormatType == second.FormatType && first.SortOrder == second.SortOrder
+        && first.SourceType == second.SourceType && first.UIHeroOverrideCardID == second.UIHeroOverrideCardID
+        && first.UIHeroOverridePremium == second.UIHeroOverridePremium && first.PetID == second.PetID
+        && first.PetVariantID == second.PetVariantID && first.RandomPetUseFavorite == second.RandomPetUseFavorite
+        && first.RandomHeroUseFavorite == second.RandomHeroUseFavorite && first.Locked == second.Locked
+        && first.GetRuneOrder().SequenceEqual(second.GetRuneOrder())
+        && SameDeckIds(first.GetCardsWithCardID(), second.GetCardsWithCardID())
+        && SameSideboards(first, second)
+        && first.GetSlots().All(slot => slot != null) && second.GetSlots().All(slot => slot != null);
 
     // The native hook and headless checks share the authoritative save and projection path.
     internal static LocalCustomDeck CommitLocalDraft(LocalProfile profile, CollectionDeck working, CollectionDeck prior)
@@ -220,30 +270,44 @@ internal static partial class NativeUIProbe
         var changed = new HashSet<string>(cardIds, StringComparer.Ordinal);
         var slots = new[] { edited }.Concat(edited.GetAllSideboards().Values)
             .SelectMany(deck => deck.GetSlots().Select(slot => new { Deck = deck, Slot = slot }));
-        foreach (var group in slots.Where(row => changed.Contains(row.Slot.CardID)).GroupBy(row => row.Slot.CardID))
+        foreach (var group in slots.Where(row => changed.Contains(row.Slot.CardID)).GroupBy(row => row.Slot.CardID).ToArray())
         {
             var available = Enum.GetValues(typeof(TAG_PREMIUM)).Cast<TAG_PREMIUM>().ToDictionary(premium => premium,
                 premium => manager.GetOwnedCount(group.Key, premium) + manager.TrialCopies(group.Key, premium));
-            foreach (var row in group)
+            foreach (var deck in group.GroupBy(row => row.Deck))
             {
-                var owned = available.ToDictionary(pair => pair.Key, pair => Math.Min(row.Slot.SlotCount(pair.Key), Math.Max(pair.Value, 0)));
+                var first = deck.First();
+                var totals = available.Keys.ToDictionary(premium => premium, premium => deck.Sum(row => row.Slot.SlotCount(premium)));
+                var owned = available.ToDictionary(pair => pair.Key, pair => Math.Min(totals[pair.Key], Math.Max(pair.Value, 0)));
                 foreach (var pair in owned) available[pair.Key] -= pair.Value;
                 int ownedCount = owned.Values.Sum();
-                row.Slot.Owned = ownedCount > 0;
-                if (ownedCount == 0 || ownedCount == row.Slot.Count) continue;
-                // Native reconciliation also removes sideboards and changes premiums; only split its display slots here.
-                CollectionDeckSlot missing = null;
+                int totalCount = totals.Values.Sum();
+                first.Slot.Owned = ownedCount > 0;
+                // Edit the display slots directly so removing a duplicate does not remove any bundled cards or sideboard.
+                // Keep one owned row and at most one missing row per card in each deck or sideboard.
+                var duplicateRows = deck.Skip(1).Select(row => row.Slot).ToArray();
+                bool split = ownedCount > 0 && ownedCount < totalCount;
+                var missing = split ? duplicateRows.FirstOrDefault() : null;
+                var deckSlots = first.Deck.GetSlots();
+                foreach (var duplicate in duplicateRows)
+                    if (!ReferenceEquals(duplicate, missing)) deckSlots.Remove(duplicate);
                 foreach (var pair in owned)
                 {
-                    int count = row.Slot.SlotCount(pair.Key) - pair.Value;
-                    if (count > 0)
+                    int count = totals[pair.Key] - pair.Value;
+                    if (split)
                     {
-                        if (missing == null) missing = row.Deck.InsertDeckSlot(group.Key, pair.Key, false, count)
+                        if (missing == null && count > 0) missing = first.Deck.InsertDeckSlot(group.Key, pair.Key, false, count)
                             ?? throw new InvalidOperationException("Cannot split crafting ownership slot: " + group.Key);
-                        else missing.SetSlotCount(count, pair.Key);
+                        if (missing != null)
+                        {
+                            missing.Owned = false;
+                            missing.SetSlotCount(count, pair.Key);
+                        }
                     }
-                    row.Slot.SetSlotCount(pair.Value, pair.Key);
+                    first.Slot.SetSlotCount(split ? pair.Value : totals[pair.Key], pair.Key);
                 }
+                if (duplicateRows.Length > (split ? 1 : 0))
+                    for (int i = 0; i < deckSlots.Count; i++) deckSlots[i].Index = i;
             }
         }
         foreach (var slot in edited.GetSlots())

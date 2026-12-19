@@ -140,6 +140,7 @@ internal static class PluginSourcePins
         CollectionUiPins(root, failures);
         ArenaV02Pins(root, failures);
         FeatsDrawerPins(root, failures);
+        FavoriteHeroPins(root, failures);
         string trackerSource = File.ReadAllText(Path.Combine(root, "plugin/NativeMatchTracker.cs"));
         if (!trackerSource.Contains("TrackerSizing.Size(defaultWidth, widthShare, TrackerSizing.MinWidthShare)")
             || !trackerSource.Contains("TrackerSizing.Size(defaultHeight, heightShare, TrackerSizing.MinHeightShare)")
@@ -149,8 +150,58 @@ internal static class PluginSourcePins
         if (File.ReadAllText(Path.Combine(root, "plugin/OfflineProbe.cs")).Contains("NativeMatchTracker.Draw") == false)
             failures.Add("OfflineProbe.OnGUI must still call NativeMatchTracker.Draw (it carries the tracker's mouse and wheel events)");
         if (failures.Count != 0) throw new Exception(string.Join("\n", failures));
-        Console.WriteLine("PASS plugin source-text pins (achievement toast, reward UI, format lock, shop open, creation portrait, deck-code import, Dungeon Run, collection reprints, Arena v0.2, Feats drawer)");
+        Console.WriteLine("PASS plugin source-text pins (achievement toast, reward UI, format lock, shop open, creation portrait, deck-code import, Dungeon Run, collection reprints, Arena v0.2, Feats drawer, favourite heroes)");
     }
+    // Multiple favourite hero skins (#188): the seeded per-match draw and its seed-stream isolation, the multi-favourite
+    // ledger, and the cache projection are client glue here, so pin the wiring the suites above cannot compile.
+    private static void FavoriteHeroPins(string root, List<string> failures)
+    {
+        int Occurrences(string source, string needle)
+        {
+            int count = 0, at = 0;
+            while ((at = source.IndexOf(needle, at, StringComparison.Ordinal)) >= 0) { count++; at += needle.Length; }
+            return count;
+        }
+        string match = File.ReadAllText(Path.Combine(root, "plugin/NativeMatch.cs"));
+        string shop = File.ReadAllText(Path.Combine(root, "plugin/LocalShop.cs"));
+        string projection = File.ReadAllText(Path.Combine(root, "plugin/NativeUIProjection.cs"));
+        string cosmetics = File.ReadAllText(Path.Combine(root, "plugin/NativeCosmetics.cs"));
+        string state = File.ReadAllText(Path.Combine(root, "plugin/NativeCosmeticsState.cs"));
+        if (!match.Contains("internal static int HeroSeed(int seed) => StableSeed.Derive(seed, 0x4845524F /* HERO */);", StringComparison.Ordinal))
+            failures.Add("the favourite-hero draw must derive its own seed stream (HeroSeed, #188)");
+        foreach (string other in new[] { "0x434F494E /* COIN */", "0x4241434B /* BACK */", "0x4845524F /* HERO */" })
+            if (Occurrences(match, other) != 1)
+                failures.Add("each cosmetic seed stream tag must appear exactly once so streams never pair: " + other);
+        if (!match.Contains("cosmetics.DeckHero(CosmeticDeckId, cosmeticBaseHero, new Random(HeroSeed(seed)))", StringComparison.Ordinal))
+            failures.Add("match start must draw the hero from the class favourites through the hero stream (#188)");
+        if (!shop.Contains("GroupBy(f => f.Class + \"\\n\" + f.HeroCardId, StringComparer.Ordinal)", StringComparison.Ordinal)
+            || shop.Contains("Distinct().Count() != p.FavoriteHeroSkins.Count", StringComparison.Ordinal))
+            failures.Add("the shop ledger must reject duplicated (class, portrait) pairs, not several favourites per class (#188)");
+        if (!shop.Contains("GroupBy(f => f.Class).ToDictionary(group => group.Key, group => group.First().HeroCardId)", StringComparison.Ordinal))
+            failures.Add("FavoriteHeroSkins must keep showing the primary favourite to single-favourite readers (#188)");
+        if (!shop.Contains("return skins.Length == 0 ? new[] { baseHero } : (IReadOnlyList<string>)skins;", StringComparison.Ordinal)
+            || !shop.Contains("skins[random.Next(skins.Count)]", StringComparison.Ordinal))
+            failures.Add("FavoriteHeroes must fall back to the base hero and the draw must pick among the favourites (#188)");
+        if (!shop.Contains("if (data.FavoriteHeroSkins.Any(f => f.Class == heroClass && f.HeroCardId == heroCardId) == favorite) return;", StringComparison.Ordinal))
+            failures.Add("ToggleFavoriteHeroSkin must be idempotent without a commit (#188)");
+        if (!projection.Contains("profile.ToggleFavoriteHeroSkin(heroClass, id, favorite);", StringComparison.Ordinal)
+            || !cosmetics.Contains("typeof(Network), \"SetFavoriteHero\", nameof(SetLocalHeroFavorite)", StringComparison.Ordinal))
+            failures.Add("the native hero star must toggle one portrait instead of replacing the class favourite (#188)");
+        if (!cosmetics.Contains("harmony.Patch(Required(typeof(RewardScroll), \"ApplyFavoriteRequest\", Type.EmptyTypes),", StringComparison.Ordinal)
+            || !cosmetics.Contains("nameof(RouteHeroQuickEquip)", StringComparison.Ordinal)
+            || !cosmetics.Contains("call.operand = ((Action<Network, TAG_CLASS, NetCache.CardDefinition, bool>)QuickEquipHero).Method;", StringComparison.Ordinal))
+            failures.Add("the reward scroll's hero favorite request must route through Quick Equip (#188)");
+        if (!cosmetics.Contains("foreach (string skin in Profile.FavoriteHeroes(hero))", StringComparison.Ordinal)
+            || cosmetics.Contains("string skin = Profile.FavoriteHero(hero);", StringComparison.Ordinal))
+            failures.Add("NetCacheFavoriteHeroes must project every favourite portrait per class (#188)");
+        if (!state.Contains("values.Length == expected.Count", StringComparison.Ordinal)
+            || !state.Contains("var encounter = match.ActiveEncounter;", StringComparison.Ordinal)
+            || !state.Contains("encounter?.Coop == true ? encounter.PlayerHeroSkin ?? baseHero", StringComparison.Ordinal)
+            || !state.Contains("profile.DeckHero(deckId, baseHero, new Random(NativeMatch.HeroSeed(match.Seed)))", StringComparison.Ordinal)
+            || state.Contains("values.Length != 1", StringComparison.Ordinal))
+            failures.Add("the cosmetics audit must compare favourite lists, use the co-op portrait and rebuild the ordinary match draw (#188)");
+    }
+
     // Arena v0.2 (#293): LocalLadder and NativeRewardUI are client glue no suite here compiles, so pin their wiring. The
     // matchmaking controller itself and the reward/flow policy run as logic in NativeMatchmakingTests and tests/progression.
     private static void ArenaV02Pins(string root, List<string> failures)
@@ -186,7 +237,7 @@ internal static class PluginSourcePins
         string results = File.ReadAllText(Path.Combine(root, "plugin/NativeResultsUI.cs"));
         if (!ack.Contains("NativeResultsUI.TryAcknowledgeAndRoute(expectedMatchId, Acknowledge, SaveFailed, arena => FinishRoute(expectedMatchId, arena))")
             || !results.Contains("LocalRewardRoute.TryAcknowledgeAndRoute(flow, match, acknowledge, onSaveError, navigate)")
-            || !ack.Contains("NativeUIProjection.AcknowledgeAndRefreshCore(")
+            || !ack.Contains("NativeUIProjection.AcknowledgeAndRefreshRewards(")
             || !ack.Contains("phase = LocalRewardPhase.SaveError;") || !ack.Contains("ShowAckRetry(expectedMatchId, error.Message);")
             || !retry.Contains("matchId != expectedMatchId || generation != expectedGeneration || phase != LocalRewardPhase.SaveError")
             || !retry.Contains("AcknowledgeAndRoute(expectedMatchId);")

@@ -9,7 +9,7 @@ internal static partial class NativeUIProbe
 {
     private static NativeRecipeTemplates recipeTemplates;
     // Also guards direct/stale callbacks if navigation removal or a later refresh fails.
-    private static readonly HashSet<DeckTemplatePicker> committedRecipePickers = new HashSet<DeckTemplatePicker>();
+    private static readonly NativeRecipePickerCommit committedRecipePickers = new NativeRecipePickerCommit();
     private static NativeRecipeTemplates RecipeTemplates => recipeTemplates
         ?? (recipeTemplates = new NativeRecipeTemplates(NativeRecipeLibrary.Current.Recipes));
 
@@ -52,8 +52,7 @@ internal static partial class NativeUIProbe
         if (!active) return;
         NativeRecipeSafety.OrDefault(() => {
             var draft = Profile.GetDraft(CollectionManager.Get()?.GetEditedDeck()?.ID ?? 0);
-            if (draft != null && draft.SourceRecipeId == null && draft.Cards.Count == 0 && draft.Sideboards.Count == 0)
-                committedRecipePickers.Remove(__instance);
+            committedRecipePickers.OpenDraft(__instance, draft);
             var buttons = (List<DeckTemplatePickerButton>)Field(__instance, "m_pickerButtons");
             var templates = PickerTemplates(__0, __1, buttons.Count);
             var visible = NativeRecipeTemplates.ButtonVisibility(templates.Count, buttons.Count);
@@ -119,7 +118,7 @@ internal static partial class NativeUIProbe
 
     private static bool GuardSavedRecipeBack(DeckTemplatePicker __instance, ref bool __result)
     {
-        if (!active || !committedRecipePickers.Contains(__instance)) return true;
+        if (!active || !committedRecipePickers.IsSaved(__instance)) return true;
         __result = true;
         return false;
     }
@@ -141,7 +140,7 @@ internal static partial class NativeUIProbe
             if (display != null)
             {
                 var picker = CurrentRecipePicker(display);
-                RecoverRecipePicker(picker, committedRecipePickers.Contains(picker));
+                RecoverRecipePicker(picker, committedRecipePickers.IsSaved(picker));
             }
             return true;
         }, false, LogRecipeFailure);
@@ -160,7 +159,7 @@ internal static partial class NativeUIProbe
     private static bool ChooseLocalRecipe(DeckTemplatePicker __instance)
     {
         if (!active) return true;
-        if (committedRecipePickers.Contains(__instance)) return false;
+        if (committedRecipePickers.IsSaved(__instance)) return false;
         bool committed = false;
         long id = 0;
         string stage = "prepare";
@@ -195,7 +194,7 @@ internal static partial class NativeUIProbe
                 throw new InvalidOperationException("Recipe is not owned or no longer available.");
             string recipeId = recipe?.Id ?? ("classic-" + selectedTemplate.m_deckTemplateId);
             committed = true;
-            committedRecipePickers.Add(__instance);
+            committedRecipePickers.MarkSaved(__instance, id);
             Navigation.RemoveHandler(__instance.OnNavigateBack);
             decks[id] = LocalProfile.LedgerDeck(saved.Name, saved.Hero, saved.Cards, saved.Sideboards, false, saved.Format);
             stage = "fill-native";

@@ -38,26 +38,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			var pool = Cards.RandomPool(game, PoolDestination.Transform, effectSource, controller);
 			foreach (IPlayable p in IncludeTask.GetEntities(Type, in controller, source, target, stack?.Playables))
 			{
-				// TierCost: board transforms read the printed Cost (never live hand discounts), scaled 1/2/4 for a
-				// Herald Soldier so evolve bands follow its realized tier (#192).
-				int cost = p is Minion minion ? HeraldRules.TierCost(minion) : p.Card.Cost;
-				var minions = AtCost(cost + CostChange);
-				if (!pool.Legacy && CostChange > 0)
-				{
-					int desired = cost > 10 ? cost : Math.Min(10, cost + CostChange);
-					minions = AtCost(desired);
-					for (int gap = 1; cost <= 10 && gap <= 10 && minions.Count == 0; gap++)
-					{
-						if (desired + gap <= 10) minions = AtCost(desired + gap);
-						if (minions.Count == 0 && desired >= gap) minions = AtCost(desired - gap);
-					}
-				}
-				else if (!pool.Legacy && CostChange < 0)
-				{
-					int desired = Math.Max(0, cost + CostChange);
-					minions = AtCost(desired);
-					while (minions.Count == 0 && desired > 0) minions = AtCost(--desired);
-				}
+				var minions = Candidates(pool, effectSource, p, CostChange);
 				if (minions.Count > 0)
 					Generic.ChangeEntityBlock(controller, p, minions.RandomElement(game.Random), true);
 			}
@@ -65,6 +46,32 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			game.OnRandomHappened(true);
 
 			return TaskState.COMPLETE;
+		}
+
+		internal static IReadOnlyList<Card> Candidates(Model.RandomPools.MatchRandomPool pool,
+			IEntity effectSource, IPlayable p, int costChange)
+		{
+			// TierCost: board transforms read the printed Cost (never live hand discounts), scaled 1/2/4 for a
+			// Herald Soldier so evolve bands follow its realized tier (#192).
+			int cost = p is Minion minion ? HeraldRules.TierCost(minion) : p.Card.Cost;
+			var minions = AtCost(cost + costChange);
+			if (!pool.Legacy && costChange > 0)
+			{
+				int desired = cost > 10 ? cost : Math.Min(10, cost + costChange);
+				minions = AtCost(desired);
+				for (int gap = 1; cost <= 10 && gap <= 10 && minions.Count == 0; gap++)
+				{
+					if (desired + gap <= 10) minions = AtCost(desired + gap);
+					if (minions.Count == 0 && desired >= gap) minions = AtCost(desired - gap);
+				}
+			}
+			else if (!pool.Legacy && costChange < 0)
+			{
+				int desired = Math.Max(0, cost + costChange);
+				minions = AtCost(desired);
+				while (minions.Count == 0 && desired > 0) minions = AtCost(--desired);
+			}
+			return minions;
 
 			IReadOnlyList<Card> AtCost(int cost) => pool.TryMinionsOfCost(cost, out var bucket)
 				? pool.WithoutSource(bucket, effectSource) : Array.Empty<Card>();

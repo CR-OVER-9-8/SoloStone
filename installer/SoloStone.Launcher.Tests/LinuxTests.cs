@@ -7,9 +7,40 @@ using SoloStone;
 
 static partial class Program
 {
+    static void LinuxNoticeOutput(string temp) {
+        static (int Code, string Output, string Error) Invoke(params string[] args) {
+            var oldOut=Console.Out; var oldError=Console.Error;
+            using var output=new StringWriter(); using var error=new StringWriter();
+            try {
+                Console.SetOut(output); Console.SetError(error);
+                return (LinuxProgram.Main(args),output.ToString(),error.ToString());
+            } finally { Console.SetOut(oldOut); Console.SetError(oldError); }
+        }
+
+        var help=Invoke("--help");
+        Check(help.Code==0 && help.Output.Contains("Usage: solostone") && help.Output.Contains(Texts.FreeNoticeWithUrl)
+            && help.Error=="","Linux --help prints the anti-scam notice and project URL");
+        if(Path.DirectorySeparatorChar!='/') return; // XDG_CONFIG_HOME expects a Unix absolute path.
+        string oldConfig=Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+        try {
+            Environment.SetEnvironmentVariable("XDG_CONFIG_HOME",Path.Combine(temp,"no-linux-config"));
+            foreach(string[] args in new[]{Array.Empty<string>(),new[]{"play"},new[]{"launch"}}) {
+                var launch=Invoke(args);
+                Check(launch.Code==1 && launch.Output=="" && launch.Error.StartsWith(Texts.FreeNoticeWithUrl+Environment.NewLine)
+                    && launch.Error.Contains("not set up yet"),"Linux launch shows the notice before checking setup");
+            }
+            foreach(string command in new[]{"play","status","check-client"}) {
+                var json=Invoke(command,"--json");
+                Check(json.Code==1 && json.Output=="" && !json.Error.Contains(Texts.FreeNoticeWithUrl),
+                    "--json suppresses the Linux anti-scam notice for "+command);
+            }
+        } finally { Environment.SetEnvironmentVariable("XDG_CONFIG_HOME",oldConfig); }
+    }
+
     const string NetDevHeader="Inter-|   Receive                                                |  Transmit\n"
         +" face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n";
     static void LinuxTests(string temp) {
+        LinuxNoticeOutput(temp);
         // The isolation the Linux launcher gives the game: /proc/net/dev lists loopback only. (The no-route canary is the plugin's, in OfflineProbe.)
         string loopback=NetDevHeader+"    lo:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0\n";
         string networked=loopback+"enp13s0: 21758956135 15679490    0  208    0     0          0     45313 5235610294 1811851    0    0    0     0       0          0\n";
@@ -136,6 +167,9 @@ static partial class Program
         RejectsBecause(()=>DesktopEntry.Quote("/games/100%f/solostone"),"holds %","a path with % is refused: GLib and KDE can't start it, %% or not");
         string entry=DesktopEntry.Text("/opt/solo stone/solostone","/opt/solo stone/solostone.png");
         Check(entry.StartsWith("[Desktop Entry]\n") && entry.Contains("\nExec=\"/opt/solo stone/solostone\" play --desktop\n") && entry.Contains("\nIcon=/opt/solo stone/solostone.png\n") && entry.Contains("\nTerminal=false\n"),"desktop entry runs play --desktop with no terminal");
+        Check(entry.Contains("\nComment=Play Hearthstone offline against computer opponents. "+Texts.FreeNoticeWithUrl+"\n")
+            && entry.Contains("\nActions=project;\n\n[Desktop Action project]\nName=SoloStone on GitHub\nExec=xdg-open "+Texts.ProjectUrl+"\n"),
+            "desktop entry shows the anti-scam notice and offers the official project link");
 
         // Without a terminal, errors and client warnings go to kdialog on KDE and zenity elsewhere, with the message as one argument.
         string tricky="Path <C:\\a & b> \"q\" $HOME";

@@ -1,4 +1,6 @@
 {
+  "collection.core.class-level": "Unlocks at {0} level {1}",
+  "collection.core.combined-level": "Unlocks at combined class level {0}",
   "difficulty.name.easy": "Easy",
   "difficulty.name.extreme": "Extreme",
   "difficulty.name.hard": "Hard",
@@ -7,7 +9,7 @@
   "difficulty.summary.extreme": "Coming later",
   "difficulty.summary.hard": "The full ladder: strong decks, sharp NPCs",
   "difficulty.summary.medium": "Balanced: a step below the full ladder",
-  "help.body": "Hearthstone offline: the Violet Hold meta against NPC opponents.\n\n<b>Ladder</b> Bronze to Legend. NPCs have personalities, emotes and skill; the Elite think hard.\n<b>Rewards</b> wins, ladder milestones and class levels; golden cards included.\n<b>Achievements</b> 60 permanent, one-time goals. Eligible world matches count; your concessions and playtests do not.\n<b>Gold</b> for packs, full decks, deck recipes, card backs and hero skins.\n<b>Dust</b> crafts the cards you miss.\n<b>No FOMO.</b> No timers, streaks or expiring offers. Ever.\n\nA free fan project: unofficial, not affiliated with Blizzard. You must own Hearthstone.\nDiscord: {0}\n\nHave fun. Live life.",
+  "help.body": "SoloStone is a free, community-driven project (github.com/KeyStarr/SoloStone).\nIt will never cost money or ask for payment — if someone sold this to you, you were scammed and should ask for a refund.\n\n<b>Constructed</b> Ranked and Casual in Standard, Wild and Classic.\n<b>Arena</b> Regular, Classic and Underground.\n<b>Solo Adventures</b> Dungeon Run and The Witchwood's Monster Hunt.\n<b>Couch Co-op</b> Nefarian Rises! Tavern Brawl for two on one PC.\n<b>Collection</b> Feats, gold Shop packs and decks, and dust crafting.\n<b>Options</b> Deck Tracker, Phone UI. Try unlocks in Sandbox.\n\nOffline mod, not affiliated with Blizzard. Requires your Hearthstone client.\nDiscord: {0}\n\nHave fun. Live life.",
   "help.button": "Help",
   "help.discord": "JOIN DISCORD",
   "help.title": "ABOUT SOLOSTONE",

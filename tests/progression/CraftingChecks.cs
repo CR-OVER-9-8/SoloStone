@@ -35,7 +35,7 @@ internal static class CraftingChecks
             ("CS2_029", CraftIneligibility.FreeCard),
             ("EX1_007", CraftIneligibility.FreeCard),
             ("GVG_054", CraftIneligibility.NotInCraftableSets),
-            ("DRG_226", CraftIneligibility.NotInCraftableSets),
+            ("SCH_120", CraftIneligibility.NotInCraftableSets),
             ("HERO_08", CraftIneligibility.HeroOrNonCard),
             ("CS2_034", CraftIneligibility.HeroOrNonCard),
             ("TB_BaconUps_002", CraftIneligibility.Premium) }) {
@@ -135,7 +135,7 @@ internal static class CraftingChecks
         foreach (var rarity in new[] { ("CATA_452", LocalTokenRarity.Common), ("EDR_001", LocalTokenRarity.Rare),
             ("CATA_493", LocalTokenRarity.Epic), ("CATA_458", LocalTokenRarity.Legendary) })
             Check(LocalCrafting.TryGetTokenRarity(rarity.Item1, out var found) && found == rarity.Item2, "token rarity: " + rarity.Item1);
-        Check(!LocalCrafting.TryGetTokenRarity("CORE_EX1_012", out _) && !LocalCrafting.TryGetTokenRarity("DRG_226", out _)
+        Check(!LocalCrafting.TryGetTokenRarity("CORE_EX1_012", out _) && !LocalCrafting.TryGetTokenRarity("SCH_120", out _)
             && !LocalCrafting.TryGetTokenRarity(null, out _), "uncraftable cards take no token");
         var legendaryToken = new LocalCardTokens { Legendary = 1 };
         plan = LocalCrafting.PlanBatch(Tokened(0, "CATA_458", 0, legendaryToken), "CATA_458", CraftDirection.Craft, 1, 0);

@@ -242,7 +242,11 @@ namespace SabberStoneCore.CardSets
 					if (!owner.BoardZone.IsFull)
 						Generic.Copy(owner, s, t, Zone.PLAY, resummonHeraldFactor: heraldFactor);
 				})
-			}) { Configure = card => card.AddTargetingPredicate(target => !Entity.IsLegendary(target)) });
+			}) { Configure = card =>
+			{
+				card.AddTargetingPredicate(target => !Entity.IsLegendary(target));
+				card.Text = "Destroy a non-Legendary minion, then return it to life with full Health.";
+			} });
 
 		}
 

@@ -200,9 +200,12 @@ public static class LadderRules
         return new[] { "Bronze", "Silver", "Gold", "Platinum", "Diamond" }[index / 30] + " " + (10 - index % 30 / 3);
     }
 
+    internal static bool ShowsFullPreviousRank(int index, bool arrivedByWin) =>
+        arrivedByWin && index > 0 && index < LegendIndex && index % 3 == 0 && !IsFloor(index);
+
     // Native medal: star level from the pinned client's LeagueRankDbfRecord rows (50 three-star ranks, then Legend).
     // The client (MedalInfoTranslator) shows 0-3 stars per rank: a win at 3/3 promotes to 1/3, a loss at 0/3 drops to 2/3,
-    // so "rank N, 0/3" and "rank below N, 3/3" are one position. arrivedByWin picks retail's form for it: 3/3 after a win.
+    // At a rewarded floor, show the floor's rank immediately. Other rank boundaries keep the native 3/3 win display.
     public static LadderMedal Medal(LadderPosition position, int leagueId, IEnumerable<LadderRankRow> ranks, bool arrivedByWin = false,
         LadderPace pace = null)
     {
@@ -213,7 +216,7 @@ public static class LadderRules
             || rows.Take(50).Any(row => row.Legend || row.Stars != 3) || !rows[50].Legend)
             throw new ArgumentException("Expected 50 three-star ranks followed by Legend.");
         bool belowDiamondFive = position.StarIndex < DiamondFiveIndex;
-        bool full = arrivedByWin && !position.LegendReached && position.StarIndex > 0 && position.StarIndex % 3 == 0;
+        bool full = ShowsFullPreviousRank(position.StarIndex, arrivedByWin);
         int level = full ? position.StarIndex / 3 - 1 : position.StarIndex / 3;
         int best = position.BestStarIndex == position.StarIndex ? level : position.BestStarIndex / 3;
         return new LadderMedal {

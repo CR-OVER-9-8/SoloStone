@@ -68,18 +68,22 @@ internal static class NativeUIProjection
     // hero card; FavoritePremium derives the version back from ownership, as native GetHeroPremium does.
     internal static void SelectHeroVersion(LocalProfile profile, string heroClass, string id, bool favorite, int premium)
     {
-        if (premium != 0 && (premium != 1 || id != heroClass || profile.OwnedCount(id, 1) == 0))
-            throw new InvalidOperationException("Hero version is not owned for this class.");
-        SelectHeroSkin(profile, heroClass, id, favorite);
+        ValidateHeroVersion(profile, heroClass, id, premium);
+        // Reward Scroll Quick Equip stars the portrait and moves it to the front in one ledger write.
+        if (favorite) profile.EquipFavoriteHero(heroClass, id);
+        else profile.ToggleFavoriteHeroSkin(heroClass, id, false);
     }
 
-    internal static void SelectHeroSkin(LocalProfile profile, string heroClass, string id, bool favorite)
+    internal static void SetHeroVersionFavorite(LocalProfile profile, string heroClass, string id, bool favorite, int premium)
     {
-        if (!LocalDecks.PlayerHeroes.Contains(heroClass) || (id != heroClass
-            && (!profile.OwnedHeroSkins.Contains(id) || !LocalShop.Default.IsHeroSkinForClass(heroClass, id))))
-            throw new InvalidOperationException("Hero skin is not owned for this class.");
-        if (favorite || FavoriteHero(profile, heroClass) == id)
-            profile.SetFavoriteHeroSkin(heroClass, favorite ? id : heroClass);
+        ValidateHeroVersion(profile, heroClass, id, premium);
+        profile.ToggleFavoriteHeroSkin(heroClass, id, favorite);
+    }
+
+    private static void ValidateHeroVersion(LocalProfile profile, string heroClass, string id, int premium)
+    {
+        if (premium != 0 && (premium != 1 || id != heroClass || profile.OwnedCount(id, 1) == 0))
+            throw new InvalidOperationException("Hero version is not owned for this class.");
     }
 
     // InActiveMetaSet includes historical Wild sets and excludes unreleased expansions.
@@ -107,14 +111,14 @@ internal static class NativeUIProjection
         active && cardId != null && nativeSet != 0 && LocalCardCatalog.IsUnreleasedMetaSet(nativeSet)
             && AdmittedGrantOnly(cardId) && profile != null && profile.TotalOwnedCount(cardId) > 0
             ? (int?)GrantPresentationSet(nativeSet) : null;
-    internal static IReadOnlyDictionary<string, int> CoreGrantCounts(IReadOnlyDictionary<string, int> owned,
-        Func<string, int> nativeCount)
+    internal static IReadOnlyDictionary<string, int> MatchGrantCounts(IReadOnlyDictionary<string, int> owned,
+        Func<string, int> nativeNormal, string bonusCardId = null)
     {
         var grants = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var card in owned.Where(pair => LocalCoreProgression.ById.ContainsKey(pair.Key)))
+        foreach (var card in owned.Where(pair => pair.Key == bonusCardId || LocalCoreProgression.ById.ContainsKey(pair.Key)))
         {
-            int count = nativeCount(card.Key);
-            if (count < 0 || count > card.Value) throw new InvalidOperationException("Native Core ownership exceeds profile.");
+            int count = nativeNormal(card.Key);
+            if (count < 0 || count > card.Value) throw new InvalidOperationException("Native reward ownership exceeds profile.");
             if (count < card.Value) grants.Add(card.Key, card.Value - count);
         }
         return grants;
@@ -200,9 +204,9 @@ internal static class NativeUIProjection
     internal static bool ForcesTestPlayability(bool active, string cardId) =>
         active && cardId != null && (testStandardIds.Value.Contains(cardId) || LocalDecks.IsLegalDeckbuildingCard(cardId));
 
-    // Admitted Wild expansion cards also rely on server launch events offline; ownership and format rules still apply.
+    // Legacy and admitted Wild expansions need no server launch event. Ownership and format rules still apply.
     internal static bool ForcesWildPlayability(bool active, string cardId) =>
-        active && LocalDecks.IsAdmittedWildCard(cardId);
+        active && LocalDecks.IsWildCollectionCard(cardId);
 
     // A deck's hero card goes through the same event check when its deck box is opened or picked. The client ties
     // Illidan (HERO_10) to the "bt_gameplay" event, which is never active offline, so Demon Hunter decks showed
@@ -210,17 +214,31 @@ internal static class NativeUIProjection
     internal static bool ForcesHeroPlayability(bool active, string cardId) =>
         active && cardId != null && LocalDecks.PlayerHeroes.Contains(cardId);
 
-    internal static bool AcknowledgeAndRefreshCore(LocalProfile profile, string matchId, Action refresh, out Exception refreshError)
+    internal static bool OwnsEarnedPortrait(LocalProfile profile, string cardId) =>
+        profile != null && (LocalClassRewards.IsEarnOnlySkin(cardId) || AchievementExclusiveCosmetics.ContainsHeroSkin(cardId))
+            && profile.OwnsHeroSkin(cardId);
+
+    internal static CoreUnlock LockedCoreUnlock(string cardId, int premium, int owned)
+    {
+        return premium == 0 && owned == 0 && LocalCoreProgression.IsAvailable(cardId)
+            ? LocalCoreProgression.ById[cardId] : null;
+    }
+
+    internal static bool AcknowledgeAndRefreshRewards(LocalProfile profile, string matchId, Action<string> refresh, out Exception refreshError)
     {
         refreshError = null;
+        var receipt = profile.PendingRewardPresentation;
         bool acknowledged = profile.AcknowledgeRewardPresentation(matchId);
-        try { refresh(); }
+        try { refresh(receipt?.BonusCardId); }
         catch (Exception error) { refreshError = error; }
         return acknowledged;
     }
 
     internal static int DeckCopyCount(IEnumerable<string> ids, string cardId) =>
         ids.Count(id => LocalCardCatalog.CopyGroup(id) == LocalCardCatalog.CopyGroup(cardId));
+
+    internal static bool DeckCopyLimitReached(IEnumerable<string> ids, string cardId) =>
+        DeckCopyCount(ids, cardId) >= LocalCrafting.Playset(cardId);
 
     // #184: offline the client's Core set tag reads INVALID without server timings, so its counterpart filter misses
     // Classic reprints. Use the filtered tile count for the same premium, or -1 when that tile is absent.

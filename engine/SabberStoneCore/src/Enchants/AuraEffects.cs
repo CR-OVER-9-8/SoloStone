@@ -129,6 +129,14 @@ namespace SabberStoneCore.Enchants
 
         internal int SetValue(GameTag tag) => SetValue(_setEffects, tag);
 
+        internal bool HasSet(GameTag tag)
+        {
+            if (_setEffects != null)
+                foreach (var effect in _setEffects)
+                    if (effect.Tag == tag) return true;
+            return false;
+        }
+
         internal void Set(GameTag tag, int value, int source, bool remove = false)
         {
             if (Type == CardType.LOCATION && tag != GameTag.CARD_COSTS_HEALTH && tag != GameTag.ECHO) return;
@@ -150,8 +158,9 @@ namespace SabberStoneCore.Enchants
                 case GameTag.CANT_BE_TARGETED_BY_SPELLS: _data[2] += delta; break;
                 case GameTag.CANNOT_ATTACK_HEROES when Type == CardType.HERO: _data[4] += delta; break;
                 case GameTag.HEALTH_MINIMUM: break;
-                // Presentation flags live only in the SET list; the entity indexer reads them from there.
-                case GameTag.LUNAHIGHLIGHTHINT: break;
+                // Presentation and freeze-immunity flags live only in the SET list; callers read them via SetValue.
+                case GameTag.LUNAHIGHLIGHTHINT:
+                case GameTag.CANT_BE_FROZEN: break;
                 default: this[tag] += delta; break;
             }
         }
@@ -549,6 +558,8 @@ namespace SabberStoneCore.Enchants
 						return _extraBattlecryAndCombo > 0 ? 1 : 0;
 					case GameTag.SPELLPOWER:
 						return _spellPower;
+					case GameTag.STEADY_SHOT_CAN_TARGET:
+						return AuraEffects.SetValue(_setEffects, t) > 0 ? 1 : 0;
 					default:
 						return 0;
 				}
@@ -605,7 +616,16 @@ namespace SabberStoneCore.Enchants
 		}
 
         internal void Set(GameTag tag, int value, int source, bool remove = false)
-            => this[tag] = Count(tag) + AuraEffects.UpdateSet(ref _setEffects, tag, source, value, remove);
+        {
+            int delta = AuraEffects.UpdateSet(ref _setEffects, tag, source, value, remove);
+            if (tag == GameTag.STEADY_SHOT_CAN_TARGET)
+            {
+                if (delta != 0)
+                    _sendHistory?.Invoke(PowerHistoryBuilder.TagChange(_controllerEntityId, tag, AuraEffects.SetValue(_setEffects, tag) > 0 ? 1 : 0));
+                return;
+            }
+            this[tag] = Count(tag) + delta;
+        }
 
         internal int Count(GameTag tag) => tag == GameTag.CHOOSE_BOTH ? _chooseBoth
             : tag == GameTag.HEALING_DOES_DAMAGE ? _restoreToDamage

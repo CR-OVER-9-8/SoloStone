@@ -13,6 +13,7 @@
     <Compile Include="../../plugin/ProfileStartupStatus.cs" Link="ProfileStartupStatus.cs" />
     <Compile Include="../../plugin/TurnBannerHoldRules.cs" Link="TurnBannerHoldRules.cs" />
     <Compile Include="../../plugin/TrackerSizing.cs" Link="TrackerSizing.cs" />
+    <Compile Include="../../plugin/LocalOptionsRecovery.cs" Link="LocalOptionsRecovery.cs" />
     <Compile Include="../../plugin/BoardCornerLists.cs" Link="BoardCornerLists.cs" />
     <Compile Include="../../plugin/NativeVisualOwnership.cs" Link="NativeVisualOwnership.cs" />
   </ItemGroup>

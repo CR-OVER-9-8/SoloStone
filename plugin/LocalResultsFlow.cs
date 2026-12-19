@@ -73,7 +73,7 @@ internal sealed class LocalResultsReceipt
 
     // A boundary index reached by a win shows as the rank below at 3/3, matching the native medal.
     internal static string DisplayRank(int index, bool arrivedByWin) =>
-        LadderRules.RankName(arrivedByWin && index > 0 && index < LadderRules.LegendIndex && index % 3 == 0 ? index - 1 : index);
+        LadderRules.RankName(LadderRules.ShowsFullPreviousRank(index, arrivedByWin) ? index - 1 : index);
 
     internal LadderPosition Position(bool after)
     {

@@ -86,4 +86,8 @@
     <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/../native-bindings-logic/extract_arena.py&quot; &quot;$(IntermediateOutputPath)Arena.g.cs&quot;" />
     <ItemGroup><Compile Include="$(IntermediateOutputPath)Arena.g.cs" /></ItemGroup>
   </Target>
+  <Target Name="ExtractRewardUI" BeforeTargets="CoreCompile">
+    <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/extract_reward_ui.py&quot; &quot;$(IntermediateOutputPath)NativeRewardUI.g.cs&quot;" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)NativeRewardUI.g.cs" /></ItemGroup>
+  </Target>
 </Project>

@@ -8,11 +8,18 @@
         "HERO_01c",
         "HERO_01aa",
         "HERO_01aw",
-        "HERO_01bb"
+        "HERO_01bb",
+        "HERO_01au",
+        "HERO_01av",
+        "HERO_01v",
+        "HERO_01bt",
+        "HERO_01bf"
       ],
       "Alternates": [
         "HERO_01bd",
-        "HERO_01cb"
+        "HERO_01cb",
+        "HERO_01az",
+        "HERO_01ax"
       ]
     },
     "HERO_02": {
@@ -21,11 +28,18 @@
         "HERO_02b",
         "HERO_02am",
         "HERO_02e",
-        "HERO_02m"
+        "HERO_02m",
+        "HERO_02aa",
+        "HERO_02c",
+        "HERO_02bf",
+        "HERO_02g",
+        "HERO_02ak"
       ],
       "Alternates": [
         "HERO_02bu",
-        "HERO_02az"
+        "HERO_02az",
+        "HERO_02at_Nerzhul_hl",
+        "HERO_02p"
       ]
     },
     "HERO_03": {
@@ -34,11 +48,18 @@
         "HERO_03m",
         "HERO_03s",
         "HERO_03ak_Patches",
-        "HERO_03ay"
+        "HERO_03ay",
+        "HERO_03bc",
+        "HERO_03bk",
+        "HERO_03by",
+        "HERO_03z",
+        "HERO_03d"
       ],
       "Alternates": [
         "HERO_03bm",
-        "HERO_03bg"
+        "HERO_03bg",
+        "HERO_03bi",
+        "HERO_03j"
       ]
     },
     "HERO_04": {
@@ -47,11 +68,18 @@
         "HERO_04b",
         "HERO_04u",
         "HERO_04ay",
-        "HERO_04bk"
+        "HERO_04bk",
+        "HERO_04au",
+        "HERO_04bf",
+        "HERO_04cb",
+        "HERO_04ba",
+        "HERO_04w"
       ],
       "Alternates": [
         "HERO_04c",
-        "HERO_04l"
+        "HERO_04l",
+        "HERO_04bo",
+        "HERO_04e"
       ]
     },
     "HERO_05": {
@@ -60,11 +88,18 @@
         "HERO_05c",
         "HERO_05y",
         "HERO_05am_KingKrush_h",
-        "HERO_05as"
+        "HERO_05as",
+        "HERO_05ab",
+        "HERO_05ce",
+        "HERO_05bg",
+        "HERO_05bh",
+        "HERO_05d"
       ],
       "Alternates": [
         "HERO_05k",
-        "HERO_05ba"
+        "HERO_05ba",
+        "HERO_05az",
+        "HERO_05o"
       ]
     },
     "HERO_06": {
@@ -73,11 +108,18 @@
         "HERO_06b",
         "HERO_06ah",
         "HERO_06aw",
-        "HERO_06bw"
+        "HERO_06bw",
+        "HERO_06bf",
+        "HERO_06bm",
+        "HERO_06bv",
+        "HERO_06r",
+        "HERO_06e"
       ],
       "Alternates": [
         "HERO_06f",
-        "HERO_06bg"
+        "HERO_06bg",
+        "HERO_06ay",
+        "HERO_06as"
       ]
     },
     "HERO_07": {
@@ -86,11 +128,18 @@
         "HERO_07b",
         "HERO_07d",
         "HERO_07ae",
-        "HERO_07ag"
+        "HERO_07ag",
+        "HERO_07az",
+        "HERO_07bb",
+        "HERO_07bj",
+        "HERO_07ax",
+        "HERO_07cf"
       ],
       "Alternates": [
         "HERO_07z",
-        "HERO_07am_Godfrey"
+        "HERO_07am_Godfrey",
+        "HERO_07bl",
+        "HERO_07at"
       ]
     },
     "HERO_08": {
@@ -99,11 +148,18 @@
         "HERO_08b",
         "HERO_08e",
         "HERO_08x",
-        "HERO_08aa"
+        "HERO_08aa",
+        "HERO_08bk",
+        "HERO_08bo",
+        "HERO_08ah",
+        "HERO_08l",
+        "HERO_08z"
       ],
       "Alternates": [
         "HERO_08bc",
-        "HERO_08ck"
+        "HERO_08ck",
+        "HERO_08cb",
+        "HERO_08cx"
       ]
     },
     "HERO_09": {
@@ -112,11 +168,18 @@
         "HERO_09b",
         "HERO_09ar",
         "HERO_09y",
-        "HERO_09at"
+        "HERO_09at",
+        "HERO_09aa",
+        "HERO_09ab",
+        "HERO_09bj",
+        "HERO_09bk",
+        "HERO_09av"
       ],
       "Alternates": [
         "HERO_09bd",
-        "HERO_09bn"
+        "HERO_09bn",
+        "HERO_09be",
+        "HERO_09d"
       ]
     },
     "HERO_10": {
@@ -125,11 +188,18 @@
         "HERO_10b",
         "HERO_10z",
         "HERO_10am",
-        "HERO_10bc"
+        "HERO_10bc",
+        "HERO_10x",
+        "HERO_10ak_Kailene",
+        "HERO_10bb",
+        "HERO_10br",
+        "HERO_10be"
       ],
       "Alternates": [
         "HERO_10bg",
-        "HERO_10cb"
+        "HERO_10cb",
+        "HERO_10az",
+        "HERO_10c"
       ]
     },
     "HERO_11": {
@@ -138,11 +208,18 @@
         "HERO_11c",
         "HERO_11l",
         "HERO_11z",
-        "HERO_11ag"
+        "HERO_11ag",
+        "HERO_11ac",
+        "HERO_11k",
+        "HERO_11v",
+        "HERO_11u_Arfus",
+        "HERO_11ay"
       ],
       "Alternates": [
         "HERO_11ax",
-        "HERO_11bl"
+        "HERO_11bl",
+        "HERO_11ae",
+        "HERO_11d"
       ]
     }
   },
@@ -293,7 +370,73 @@
           "HERO_11l",
           "HERO_11ag",
           "HERO_11ax",
-          "HERO_11bl"
+          "HERO_11bl",
+          "HERO_01au",
+          "HERO_01av",
+          "HERO_01v",
+          "HERO_01bt",
+          "HERO_01bf",
+          "HERO_01ax",
+          "HERO_02aa",
+          "HERO_02c",
+          "HERO_02bf",
+          "HERO_02g",
+          "HERO_02ak",
+          "HERO_02p",
+          "HERO_03bc",
+          "HERO_03bk",
+          "HERO_03by",
+          "HERO_03z",
+          "HERO_03d",
+          "HERO_03j",
+          "HERO_04au",
+          "HERO_04bf",
+          "HERO_04cb",
+          "HERO_04ba",
+          "HERO_04w",
+          "HERO_04e",
+          "HERO_05ab",
+          "HERO_05ce",
+          "HERO_05bg",
+          "HERO_05bh",
+          "HERO_05d",
+          "HERO_05o",
+          "HERO_06bf",
+          "HERO_06bm",
+          "HERO_06bv",
+          "HERO_06r",
+          "HERO_06e",
+          "HERO_06as",
+          "HERO_07az",
+          "HERO_07bb",
+          "HERO_07bj",
+          "HERO_07ax",
+          "HERO_07cf",
+          "HERO_07at",
+          "HERO_08bk",
+          "HERO_08bo",
+          "HERO_08ah",
+          "HERO_08l",
+          "HERO_08z",
+          "HERO_08cx",
+          "HERO_09aa",
+          "HERO_09ab",
+          "HERO_09bj",
+          "HERO_09bk",
+          "HERO_09av",
+          "HERO_09d",
+          "HERO_10x",
+          "HERO_10ak_Kailene",
+          "HERO_10bb",
+          "HERO_10br",
+          "HERO_10be",
+          "HERO_10c",
+          "HERO_11ac",
+          "HERO_11k",
+          "HERO_11v",
+          "HERO_11u_Arfus",
+          "HERO_11ay",
+          "HERO_11d"
         ]
       },
       {
@@ -311,7 +454,12 @@
           "HERO_09ar",
           "HERO_09bd",
           "HERO_10am",
-          "HERO_11z"
+          "HERO_11z",
+          "HERO_01az",
+          "HERO_02at_Nerzhul_hl",
+          "HERO_06ay",
+          "HERO_08cb",
+          "HERO_11ae"
         ]
       },
       {
@@ -321,7 +469,13 @@
           "HERO_01bb",
           "HERO_04bk",
           "HERO_06ah",
-          "HERO_06bw"
+          "HERO_06bw",
+          "HERO_03bi",
+          "HERO_04bo",
+          "HERO_05az",
+          "HERO_07bl",
+          "HERO_09be",
+          "HERO_10az"
         ]
       }
     ],

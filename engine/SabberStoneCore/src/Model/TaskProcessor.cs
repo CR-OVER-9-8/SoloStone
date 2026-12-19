@@ -315,13 +315,15 @@ namespace SabberStoneCore.Model
                 && Actions.Generic.IsTrackedSpellBody(_game, source) && !_game.PowerHistory.HasPowerAncestor(source.Id);
             bool historyTrigger = CurrentQueue.Peek().HistoryTrigger;
             var historyParent = CurrentQueue.Peek().HistoryParent;
+            if (!historyTrigger) Actions.GalakrondRules.PrepareInvokeProxy(_game, controller, source);
             PowerHistoryBlockStart historyStart = null;
             bool parentHadEffects = false;
 			if (_game.History)
             {
                 parentHadEffects = _game.PowerHistory.CurrentBlockHasEffects;
-				historyStart = PowerHistoryBuilder.BlockStart(CurrentQueue.Peek().HistoryTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", CurrentQueue.Peek().HistoryTrigger ? -1 : CurrentQueue.Peek().SubOption, target?.Id ?? 0,
-                    triggerKeyword: CurrentQueue.Peek().TriggerKeyword);
+                int? effectIndex = !historyTrigger ? Enchants.Power.EffectIndexFor(source.Card) : null;
+				historyStart = PowerHistoryBuilder.BlockStart(historyTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", historyTrigger ? -1 : CurrentQueue.Peek().SubOption, target?.Id ?? 0,
+                    effectIndex: effectIndex, triggerKeyword: CurrentQueue.Peek().TriggerKeyword);
 				_game.PowerHistory.Add(historyStart);
                 if (!CurrentQueue.Peek().HistoryTrigger) _game.PowerHistory.TargetHeader(source, target);
             }
@@ -387,8 +389,9 @@ namespace SabberStoneCore.Model
 			if (controller.Game.History)
             {
                 parentHadEffects = _game.PowerHistory.CurrentBlockHasEffects;
+                int? effectIndex = !historyTrigger && !task.IsTrigger ? Enchants.Power.EffectIndexFor(source.Card) : null;
 				historyStart = PowerHistoryBuilder.BlockStart(historyTrigger || task.IsTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", historyTrigger || task.IsTrigger ? -1 : subOption, target?.Id ?? 0,
-                    triggerKeyword: triggerKeyword);
+                    effectIndex: effectIndex, triggerKeyword: triggerKeyword);
 				controller.Game.PowerHistory.Add(historyStart);
                 if (!historyTrigger && !task.IsTrigger) _game.PowerHistory.TargetHeader(source, target);
             }

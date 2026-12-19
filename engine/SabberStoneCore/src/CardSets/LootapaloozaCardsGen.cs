@@ -1657,7 +1657,7 @@ namespace SabberStoneCore.CardSets
 						Generic.AddEnchantmentBlock(g, Cards.FromId("LOOT_412e"), (IPlayable)s, minion);
 						Generic.SummonBlock(g, minion, -1, s);
 					}))
-			}));
+			}) { Configure = card => card.Text = "<b>Deathrattle:</b> Summon a minion from your hand. Set its stats to 1/1." });
 
 			// ------------------------------------------ SPELL - ROGUE
 			// [LOOT_204] Cheat Death - COST:2

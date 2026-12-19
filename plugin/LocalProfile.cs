@@ -134,6 +134,15 @@ public sealed class LocalMatchRecord
     // written only when present, so older saves stay byte-identical). Never part of the settlement conflict check.
     public LocalMatchCardStats CardStats;
     public bool ShouldSerializeCardStats() => CardStats != null;
+    // #602 random bonus post-game drop: the one item a lucky eligible win granted, recorded in the settlement commit that
+    // granted it. Additive and optional like CardStats (null/0 = no drop, so older saves stay byte-identical, no version
+    // bump). Exactly one of the three is ever set.
+    public string BonusCardId;
+    public bool ShouldSerializeBonusCardId() => BonusCardId != null;
+    public int BonusCardBackId;
+    public bool ShouldSerializeBonusCardBackId() => BonusCardBackId != 0;
+    public string BonusHeroSkinId;
+    public bool ShouldSerializeBonusHeroSkinId() => BonusHeroSkinId != null;
 }
 
 public sealed class LocalCasualReceipt
@@ -395,6 +404,9 @@ public sealed class LocalProfileData
     [XmlArray("FavoriteCoins")] public int[] FavoriteCoinsXml { get => FavoriteCoins?.ToArray(); set { FavoriteCoins = value?.ToList(); } }
     public List<int> OwnedCardBacks = new List<int>();
     public List<string> OwnedHeroSkins = new List<string>();
+    // Recorded by the All Cosmetics Sandbox seed. Ranked and Feat ids only, independent of earned or purchase receipts.
+    public List<string> SandboxPortraitGrants = new List<string>();
+    public bool ShouldSerializeSandboxPortraitGrants() => SandboxPortraitGrants.Count != 0;
     public List<int> FavoriteCardBacks = new List<int>();
     public int? SelectedCardBack;
     [XmlIgnore] public bool SelectedCardBackSpecified { get => false; set { } }
@@ -661,7 +673,8 @@ public sealed partial class LocalProfile : IDisposable
     // V22: Wild play preferences, ladder state, match modes and pack pools, plus per-mode Arena runs, ratings and feats.
     // Includes Underground Arena and its redrafts.
     // Every V21 save upgrades with a .v21.bak backup, and the launcher will not roll back to V21 over a V22 save.
-    private const int CurrentVersion = 22;
+    // V23: bonus reward receipts can grant ownership that V22 releases cannot read.
+    private const int CurrentVersion = 23;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -817,7 +830,7 @@ public sealed partial class LocalProfile : IDisposable
         || profileOptions.AllCosmetics && LocalShop.SupportedCheatCardBacks.Contains(cardBack);
     public bool OwnsCoin(int coin) => data.OwnedCoins.Contains(coin)
         || profileOptions.AllCosmetics && LocalShop.SupportedCheatCoins.Contains(coin);
-    public bool OwnsHeroSkin(string heroSkin) => data.OwnedHeroSkins.Contains(heroSkin)
+    public bool OwnsHeroSkin(string heroSkin) => data.OwnedHeroSkins.Contains(heroSkin) || data.SandboxPortraitGrants.Contains(heroSkin)
         || profileOptions.AllCosmetics && LocalShop.SupportedCheatHeroSkins.Contains(heroSkin);
     public bool HasPendingMatch => data.Pending != null;
     public bool HasPendingRewardPresentation => data.PendingRewardPresentationId != null
@@ -851,7 +864,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -1178,6 +1191,8 @@ public sealed partial class LocalProfile : IDisposable
         match.CardStats = LocalMatchCardStats.Valid(cardStats) ? LocalMatchCardStats.Clone(cardStats) : null;
         ApplyMatchReceipt(next, match, opponentRating, reward.Dust);
         SettleAchievements(next, match, achievementEvidence);
+        // #602: the bonus drop reads every earlier grant in this commit (class rewards, achievements) as owned.
+        GrantBonusDrop(next, match);
         match.RivalGold = ArenaRules.IsArena(match.Mode) ? 0 : RivalGoldFor(next.Matches, match);
         next.GoldBalance = checked(next.GoldBalance + match.Gold + match.RivalGold);
         if (match.PackReward) {
@@ -1211,6 +1226,62 @@ public sealed partial class LocalProfile : IDisposable
         next.PendingRewardPresentationId = null;
         Commit(next);
         return true;
+    }
+
+    private static bool CanGrantBonusDrop(LocalMatchRecord match) =>
+        match.RewardVersion == LocalEconomy.ParticipationRewardVersion && !ArenaRules.IsArena(match.Mode)
+        && match.Result == "Won" && !match.Conceded && match.Turns >= 4
+        && LocalEconomy.BonusDrop(LocalEconomy.RewardRollSeed(match.Id, match.Seed));
+
+    // #602: commit the grant with the receipt. Settled replays return before the roll.
+    private void GrantBonusDrop(LocalProfileData next, LocalMatchRecord match)
+    {
+        if (!CanGrantBonusDrop(match)) return;
+        int rollSeed = LocalEconomy.RewardRollSeed(match.Id, match.Seed);
+        var owned = OwnedAnyVersion(next, profileOptions.AllCosmetics)
+            .GroupBy(pair => LocalCardCatalog.CopyGroup(pair.Key), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Sum(pair => pair.Value), StringComparer.Ordinal);
+        string[] cards = LocalCardCatalog.PackPool(LocalCardCatalog.BonusPoolVersion)
+            .Where(card => (owned.TryGetValue(LocalCardCatalog.CopyGroup(card.Id), out int count) ? count : 0)
+                < LocalEconomy.PlayableCap(card))
+            .Select(card => card.Id).ToArray();
+
+        int[] backs = profileOptions.AllCosmetics ? Array.Empty<int>() : LocalShop.Default.BonusCosmetics
+            .Where(product => product.Kind == "CardBack" && !next.OwnedCardBacks.Contains(product.CardBack.Value))
+            .Select(product => product.CardBack.Value).OrderBy(id => id).ToArray();
+        string[] skins = profileOptions.AllCosmetics ? Array.Empty<string>() : LocalShop.Default.BonusCosmetics
+            .Where(product => product.Kind == "HeroSkin" && !next.OwnedHeroSkins.Contains(product.HeroSkin)
+                && !next.SandboxPortraitGrants.Contains(product.HeroSkin))
+            .Select(product => product.HeroSkin).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+
+        int roll = LocalEconomy.BonusCategory(rollSeed);
+        int category = roll < LocalEconomy.BonusCardWeight ? 0
+            : roll < LocalEconomy.BonusCardWeight + LocalEconomy.BonusCardBackWeight ? 1 : 2;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            int choice = (category + attempt) % 3;
+            if (choice == 0 && cards.Length > 0)
+            {
+                match.BonusCardId = cards[LocalEconomy.BonusPick(rollSeed, LocalEconomy.BonusCardPolicy, cards.Length)];
+                var entry = GetCollectionCard(next, match.BonusCardId);
+                entry.Count = checked(entry.Count + 1);
+                entry.Acquired = Math.Max(entry.Acquired, Math.Min(Playset(entry.Id), checked(entry.Acquired + 1)));
+                ReconcileCollectionAchievement(next);
+                return;
+            }
+            if (choice == 1 && backs.Length > 0)
+            {
+                match.BonusCardBackId = backs[LocalEconomy.BonusPick(rollSeed, LocalEconomy.BonusCardBackPolicy, backs.Length)];
+                next.OwnedCardBacks.Add(match.BonusCardBackId);
+                return;
+            }
+            if (choice == 2 && skins.Length > 0)
+            {
+                match.BonusHeroSkinId = skins[LocalEconomy.BonusPick(rollSeed, LocalEconomy.BonusHeroSkinPolicy, skins.Length)];
+                GrantHeroSkin(next, match.BonusHeroSkinId);
+                return;
+            }
+        }
     }
 
     // A win that brings W >= L against an NPC that was the player's rival before this match settles the rivalry; the first
@@ -1638,10 +1709,22 @@ public sealed partial class LocalProfile : IDisposable
         Commit(next);
     }
 
+    // Deterministic deck hero for native display audits: the deck's own owned skin, else the primary favourite.
     public string DeckHero(long? deckId, string baseHero)
     {
         var deck = data.CustomDecks.SingleOrDefault(d => d.Id == deckId);
         return ResolveHero(baseHero, deck?.Hero == baseHero ? deck.HeroSkin : null);
+    }
+
+    // Match hero (#188): the deck's own owned skin, else a seeded draw among the class's favourites
+    // (DeckCardBack's hero twin; classes with no favourites always resolve to the base hero).
+    public string DeckHero(long? deckId, string baseHero, Random random)
+    {
+        if (random == null) throw new ArgumentNullException(nameof(random));
+        var deck = data.CustomDecks.SingleOrDefault(d => d.Id == deckId);
+        string heroSkin = deck?.Hero == baseHero ? deck.HeroSkin : null;
+        return heroSkin != null && ValidFavorite(data, baseHero, heroSkin, profileOptions.AllCosmetics)
+            ? heroSkin : PickFavoriteHeroSkin(baseHero, random);
     }
 
     public void ReorderDrafts(IEnumerable<long> orderedIds)
@@ -1886,6 +1969,9 @@ public sealed partial class LocalProfile : IDisposable
             profile.ClassRewardGrants.Add(grant);
             profile.DustBalance = checked(profile.DustBalance + grant.Dust);
             if (grant.Copies > 0) AddPremium(profile, grant.CardId, grant.Premium, grant.Copies);
+            // A class reward can unlock the same higher-quality copy as mastery already awarded.
+            if (grant.CardId != null && grant.Premium > 1)
+                ReconcileProgressionDecks(profile, grant.CardId, grant.Premium);
             rewards.Add(Copy(grant));
         }
         // Settlement's record has not been appended yet. Reconciliation reads only committed history.
@@ -1913,6 +1999,16 @@ public sealed partial class LocalProfile : IDisposable
         if (card == null) { card = new LocalCardCount { Id = id, Premium = premium }; profile.PremiumCollection.Add(card); }
         card.Count = checked(card.Count + copies);
         card.Acquired = Math.Min(2, checked(card.Acquired + copies));
+    }
+
+    internal static void ReconcileProgressionDecks(LocalProfileData profile, string cardId, int premium)
+    {
+        int count = profile.PremiumCollection.SingleOrDefault(row => row.Id == cardId && row.Premium == premium)?.Count ?? 0;
+        if (count == 0) return;
+        var decks = profile.CustomDecks.AsEnumerable();
+        if (profile.CustomDeck != null && !profile.CustomDecks.Contains(profile.CustomDeck)) decks = decks.Append(profile.CustomDeck);
+        foreach (var deck in decks)
+            LocalCrafting.ReconcileUpgradeDeck(deck, cardId, 0, count, premium);
     }
 
     private static void ValidateDeckEntries(IEnumerable<LocalDeckCard> entries, int version)
@@ -2280,6 +2376,7 @@ public sealed partial class LocalProfile : IDisposable
         OwnedCoins = data.OwnedCoins.ToList(), FavoriteCoins = data.FavoriteCoins.ToList(),
         OwnedRecipes = data.OwnedRecipes.ToList(), OwnedCardBacks = data.OwnedCardBacks.ToList(),
         OwnedHeroSkins = data.OwnedHeroSkins.ToList(), FavoriteCardBacks = data.FavoriteCardBacks.ToList(),
+        SandboxPortraitGrants = data.SandboxPortraitGrants.ToList(),
         FavoriteHeroSkins = data.FavoriteHeroSkins.Select(Copy).ToList(),
         OwnedHubThemes = data.OwnedHubThemes.ToList(), SelectedHubTheme = data.SelectedHubTheme,
         OwnedBoards = data.OwnedBoards.ToList(), SelectedBoard = data.SelectedBoard,
@@ -2747,8 +2844,16 @@ public sealed partial class LocalProfile : IDisposable
     private static void ValidateMatchList(LocalProfileData profile, int profileVersion)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        HashSet<string> bonusAcquired = null;
         foreach (var match in profile.Matches)
+        {
             ValidateMatch(match, false, profileVersion, ids);
+            if (match.BonusCardId == null) continue;
+            bonusAcquired ??= new HashSet<string>(profile.Collection.Where(entry => entry.Acquired > 0)
+                .Select(entry => entry.Id), StringComparer.Ordinal);
+            if (!bonusAcquired.Contains(match.BonusCardId))
+                throw new InvalidOperationException("Bonus card was never acquired.");
+        }
         if (profile.Pending != null) ValidateMatch(profile.Pending, true, profileVersion, ids);
         // Rival gold is paid at most once per NPC. The rival rule itself is not re-derived here (its constants may change).
         if (profile.Matches.Where(match => match.RivalGold != 0).GroupBy(match => match.NpcId, StringComparer.Ordinal).Any(group => group.Count() > 1))
@@ -2785,6 +2890,11 @@ public sealed partial class LocalProfile : IDisposable
             throw new InvalidOperationException("Invalid rivalry reward.");
         if (match.CardStats != null && (pending || !LocalMatchCardStats.Valid(match.CardStats)))
             throw new InvalidOperationException("Invalid match card stats.");
+        // Recheck the drop roll. Historical ownership at settlement is unavailable, so do not replay category or pick.
+        int bonusItems = (match.BonusCardId != null ? 1 : 0) + (match.BonusCardBackId != 0 ? 1 : 0) + (match.BonusHeroSkinId != null ? 1 : 0);
+        if (bonusItems > 1 || bonusItems == 1 && (pending || !CanGrantBonusDrop(match))
+            || match.BonusCardId != null && !LocalCardCatalog.IsHistoricalBonusCard(match.BonusCardId))
+            throw new InvalidOperationException("Invalid bonus drop receipt.");
         if (match.DeckHero != null && !(profileVersion <= 6 ? V6Heroes : profileVersion == 7 ? V7Heroes : LocalCoreProgression.Heroes).Contains(match.DeckHero))
             throw new InvalidOperationException("Invalid match class.");
         if (profileVersion == 1)
@@ -3137,7 +3247,8 @@ public sealed partial class LocalProfile : IDisposable
         ArenaPlayableRedraftCardId = match.ArenaPlayableRedraftCardId,
         Casual = match.Casual == null ? null : new LocalCasualReceipt { RatingBefore = match.Casual.RatingBefore,
             RatingAfter = match.Casual.RatingAfter, OpponentRating = match.Casual.OpponentRating },
-        CardStats = LocalMatchCardStats.Clone(match.CardStats)
+        CardStats = LocalMatchCardStats.Clone(match.CardStats),
+        BonusCardId = match.BonusCardId, BonusCardBackId = match.BonusCardBackId, BonusHeroSkinId = match.BonusHeroSkinId
     };
 
     private static LocalDeckCard Copy(LocalDeckCard card) => card == null ? null : new LocalDeckCard { Id = card.Id, Premium = card.Premium };

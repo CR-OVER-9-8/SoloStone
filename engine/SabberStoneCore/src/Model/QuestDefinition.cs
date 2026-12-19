@@ -4,7 +4,7 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Model
 {
-    public enum QuestRewardKind { CardToHand, PlayerEffect }
+    public enum QuestRewardKind { CardToHand, PlayerEffect, HeroPower }
 
     /// <summary>Immutable card-module recipe. Unregistered quests use the legacy path.</summary>
     public sealed class QuestDefinition
@@ -17,10 +17,11 @@ namespace SabberStoneCore.Model
         public QuestRewardKind RewardKind { get; }
         public string RewardCardId { get; }
         public bool CountsFullBoardTurns { get; }
+        public bool ProgressEffectFirst { get; }
 
         public QuestDefinition(int dbfId, int requiredProgress, QuestRewardKind rewardKind,
             string rewardCardId, bool repeatable = false, bool countsFullBoardTurns = false,
-            Action<Spell, HandCountFact> handCountChanged = null)
+            Action<Spell, HandCountFact> handCountChanged = null, bool progressEffectFirst = false)
         {
             if (dbfId <= 0 || requiredProgress <= 0) throw new ArgumentOutOfRangeException();
             if (string.IsNullOrEmpty(rewardCardId)) throw new ArgumentException(nameof(rewardCardId));
@@ -32,6 +33,7 @@ namespace SabberStoneCore.Model
             Repeatable = repeatable;
             CountsFullBoardTurns = countsFullBoardTurns;
             HandCountChanged = handCountChanged;
+            ProgressEffectFirst = progressEffectFirst;
         }
 
         public static void Register(QuestDefinition definition) => Definitions.Add(definition.DbfId, definition);

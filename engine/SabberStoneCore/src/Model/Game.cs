@@ -135,18 +135,25 @@ namespace SabberStoneCore.Model
 
         internal Card CardForHistoricalReplay(Card card)
         {
-            if (!HistoricalCardReplay || card.Id is not ("EX1_093" or "EX1_284" or "EX1_085") ||
-                !ReferenceEquals(card, Cards.FromId(card.Id))) return card;
-            var historical = card.Clone();
-            switch (card.Id)
+            if (!HistoricalCardReplay) return card;
+            // These overrides preserve recorded replays. The replay fixtures do not require
+            // the old printings of AT_036, FP1_025, or OG_313, so those use the loaded definitions.
+            (int? Cost, int Attack, int Health, bool ClearRace)? printing = card.Id switch
             {
-                case "EX1_093":
-                    historical.SetPrintedStats(2, 3);
-                    historical.SetPrintedRaces(Race.INVALID);
-                    historical.Tags.Remove(GameTag.CARDRACE);
-                    break;
-                case "EX1_284": historical.SetPrintedStats(4, 4); break;
-                case "EX1_085": historical.SetPrintedCost(3); break;
+                "EX1_007" => (null, 1, 3, false),
+                "EX1_093" => (null, 2, 3, true),
+                "EX1_284" => (null, 4, 4, false),
+                "EX1_085" => (3, 0, 0, false),
+                _ => null
+            };
+            if (printing is not { } stats || !ReferenceEquals(card, Cards.FromId(card.Id))) return card;
+            var historical = card.Clone();
+            if (stats.Cost.HasValue) historical.SetPrintedCost(stats.Cost.Value);
+            else historical.SetPrintedStats(stats.Attack, stats.Health);
+            if (stats.ClearRace)
+            {
+                historical.SetPrintedRaces(Race.INVALID);
+                historical.Tags.Remove(GameTag.CARDRACE);
             }
             return historical;
         }

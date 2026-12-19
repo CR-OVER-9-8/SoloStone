@@ -65,6 +65,7 @@ namespace SabberStoneCore.Actions
                     && entity.Card.AssetId == owner[PowerTargetDefinition] && entity[PowerTargetWitness] == power.Id
                     && (character == character.Controller.Hero || character.Zone == character.Controller.BoardZone)
                     && power.IsValidPlayTarget(character)) target = character;
+                if (owner[PowerTarget] != 0 && target == null) break;
                 game.TaskQueue.StartEvent();
                 BeginHeroPowerEffect(owner);
                 try

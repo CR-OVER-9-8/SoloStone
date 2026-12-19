@@ -746,6 +746,17 @@ static partial class Program
         string wizardSource = Source("Gui/WizardForm.cs"), launcherSource = Source("Gui/LauncherForm.cs");
         Check(wizardSource.Contains("legal, fanNotice") && wizardSource.Contains("fanNotice.SetText(Texts.FanNotice)"), "step 1 shows fan notice after fine print");
         Check(launcherSource.Contains("uninstallButtons, fanNotice") && launcherSource.Contains("fanNotice.SetText(Texts.FanNotice)") && !launcherSource.Contains("launcher.close"), "launcher shows fan notice and no Close button");
+        Check(Texts.ProjectUrl == "https://github.com/KeyStarr/SoloStone" && Texts.ProjectLinkText == "GitHub"
+            && Texts.FreeNotice == "SoloStone is a free, community-driven project (GitHub). It will never cost money or ask for payment — if someone sold this to you, you were scammed.",
+            "launcher anti-scam notice and official project link");
+        Check(Texts.FreeNoticePrefix.Length == Texts.FreeNotice.IndexOf("GitHub", StringComparison.Ordinal)
+            && Texts.FreeNotice.Substring(Texts.FreeNoticePrefix.Length, Texts.ProjectLinkText.Length) == "GitHub"
+            && launcherSource.Contains("LinkArea = new LinkArea(Texts.FreeNoticePrefix.Length, Texts.ProjectLinkText.Length)"),
+            "only GitHub is inside the footer link bounds");
+        Check(launcherSource.Contains("Name = \"launcher.free-notice\", Text = Texts.FreeNotice, Dock = DockStyle.Bottom")
+            && launcherSource.Contains("Controls.Add(footer); Controls.Add(freeNotice); Controls.Add(header);")
+            && launcherSource.Contains("freeNotice.LinkClicked +=") && launcherSource.Contains("ProcessStartInfo(Texts.ProjectUrl)"),
+            "anti-scam link stays docked to the launcher window across status changes");
         // Card names and English text ship in the card data file, so the first step must not say that nothing from Blizzard comes along.
         string how = (Texts.HowBody + Texts.LegalLine).ToLowerInvariant();
         Check(!how.Contains("nothing from blizzard") && how.Contains("card names") && how.Contains("names and text") && how.Contains("no hearthstone program files, art or sound") && how.Contains("notice"), "step 1 says what ships from the game");

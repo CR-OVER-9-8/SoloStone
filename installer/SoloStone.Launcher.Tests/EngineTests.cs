@@ -733,6 +733,25 @@ static partial class Program
         wildAuto.Engine().RestoreBackup(wildManual.BackupId);
         Check(wildAuto.Engine().Rollback().Outcome==RollbackOutcome.Done,
             "rollback to V21 succeeds once the pre-update V21 backup is restored");
+        var bonus = NewFixture(temp, profile:ProfileXml(22), saveSchema:22);
+        Check(Update(bonus, "2.0.0", 23).Outcome == UpdateOutcome.Swapped, "swap from V22 to bonus rewards V23");
+        string bonusCode = bonus.Code, bonusPath = Path.Combine(bonus.Saves, "profile.xml");
+        string bonusSave = ProfileXml(23).Replace("</LocalProfileData>",
+            "<OwnedCardBacks><int>0</int><int>1</int></OwnedCardBacks>"
+            + "<Matches><LocalMatchRecord><BonusCardBackId>1</BonusCardBackId></LocalMatchRecord></Matches></LocalProfileData>");
+        File.WriteAllText(bonusPath, bonusSave);
+        var bonusTimeout = bonus.Engine().ReportHealth(HealthOutcome.RetryLater, "First start timed out.");
+        Check(!bonusTimeout.Restored && bonus.Code == bonusCode && File.ReadAllText(bonusPath) == bonusSave
+            && bonus.Engine().JournalActive, "V23 bonus save blocks first-start rollback to V22");
+        var bonusRollback = bonus.Engine().Rollback();
+        Check(bonusRollback.Outcome == RollbackOutcome.SaveSchemaTooNew && bonusRollback.OffersBackup
+            && new Backups(bonus.Root).Verified(bonusRollback.BackupId).SaveSchema == 22
+            && bonus.Code == bonusCode && File.ReadAllText(bonusPath) == bonusSave,
+            "V23 bonus save blocks manual rollback and offers pre-update V22 backup");
+        bonus.Engine().RestoreBackup(bonusRollback.BackupId);
+        Check(File.ReadAllText(bonusPath) == ProfileXml(22) && bonus.Engine().Rollback().Outcome == RollbackOutcome.Done,
+            "restoring V22 save permits rollback to V22");
+
         // The same number on both sides is what lets a rollback through: two releases sharing V21 roll back over each other's save.
         var sameNumber=NewFixture(temp,profile:ProfileXml(21),saveSchema:21);
         Check(Update(sameNumber,"2.0.0",21).Outcome==UpdateOutcome.Swapped,"swap between two V21 releases");

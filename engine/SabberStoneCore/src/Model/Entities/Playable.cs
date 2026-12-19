@@ -539,14 +539,7 @@ namespace SabberStoneCore.Model.Entities
 										break;
 									}
 								case PlayReq.REQ_STEADY_SHOT:
-									{
-										if (!Controller.Hero.HeroPower.Card.Id.Equals("DS1h_292"))
-										{
-											Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable", !Game.Logging ? "" : $"Need steady shoot to be used.");
-											return false;
-										}
-										break;
-									}
+									break;
 
 								// implemented in Targeting
 								case PlayReq.REQ_FRIENDLY_MINION_DIED_THIS_GAME:
@@ -567,6 +560,7 @@ namespace SabberStoneCore.Model.Entities
 								case PlayReq.REQ_TARGET_WITH_DEATHRATTLE:
 								case PlayReq.REQ_TARGET_WITH_BATTLECRY:
 								case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_DRAGON_IN_HAND:
+								case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_HAS_OVERLOADED_MANA:
 								case PlayReq.REQ_TARGET_IF_AVAILABE_AND_ELEMENTAL_PLAYED_LAST_TURN:
 								case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_MINIMUM_FRIENDLY_MINIONS:
 								case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_MINIMUM_FRIENDLY_SECRETS:

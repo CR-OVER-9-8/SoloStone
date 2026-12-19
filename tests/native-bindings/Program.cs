@@ -31,7 +31,7 @@ string artifactPlugin = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, 
 string pluginPath = candidatePlugin ?? (File.Exists(artifactPlugin) ? artifactPlugin : Path.Combine(root, "plugin/bin", configuration, "net48/HSNativeUIProbe.dll"));
 using var plugin = new PEReader(File.OpenRead(pluginPath));
 var pluginMetadata = plugin.GetMetadataReader();
-UnityRuntimeGuard.Check(root, pluginMetadata);
+UnityRuntimeGuard.Check(root, gameReferences, pluginMetadata);
 if (runtimeGuardOnly) return;
 using var game = new PEReader(File.OpenRead(Path.Combine(gameReferences, "Assembly-CSharp.dll")));
 using var engine = new PEReader(File.OpenRead(Path.Combine(Path.GetDirectoryName(pluginPath), "SabberStoneCore.dll")));
@@ -69,6 +69,20 @@ foreach (string pair in nativeAlternatives)
     if (!resolved) throw new Exception("Client " + clientLine + " cannot resolve " + string.Join(" ", columns));
 }
 Console.WriteLine("PASS " + clientLine + " exact alternatives (" + nativeAlternatives.Length + ")");
+
+var pageLocks = MethodSignature(gameMetadata, "CollectionPageDisplay", "UpdateCurrentPageCardLocks",
+    new[] { "Boolean" }, "Void", signatures);
+var showSimpleLock = MethodSignature(gameMetadata, "CollectionCardVisual", "ShowLock",
+    new[] { "LockType" }, "Void", signatures);
+var loadAllOptions = MethodSignature(gameMetadata, "LocalOptions", "LoadAllLines",
+    new[] { "String[]", "Boolean&" }, "Boolean", signatures);
+if (!Calls(game, gameMetadata, pageLocks).Contains(("CollectionCardVisual", "ShowLock"))
+    || !Calls(game, gameMetadata, showSimpleLock).Contains(("CollectionCardVisual", "ShowLock"))
+    || !Calls(game, gameMetadata, loadAllOptions).Contains(("LocalOptions", "LoadLine"))
+    || !Calls(game, gameMetadata, Method(gameMetadata, "CollectionDeckTray", "SaveCurrentDeck")).Contains(("CollectionDeckTray", "SaveDeck"))
+    || !Calls(game, gameMetadata, Method(gameMetadata, "CollectionDeckTray", "SaveDeck")).Contains(("CollectionDeck", "SendChanges"))
+    || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "SaveLocalDraft")).Contains(("NativeUIProbe", "IsNameOnlyDraftSave")))
+    throw new Exception("Collection lock, local options, or Done save call path changed.");
 
 MethodSignature(gameMetadata, "Hearthstone.UI.PopupRoot", "ApplyPopupRendering", new[] { "UnityEngine.Transform",
     "System.Collections.Generic.HashSet`1<Hearthstone.UI.Core.IPopupRendering>", "System.Boolean", "System.Int32", "System.Boolean" },
@@ -400,11 +414,15 @@ var hooks = new[] {
     ("TutorialDeathKnightDeckBuilding", "SetTutorialSeen", "NativeUIProbe", "MarkDeathKnightTipSeen"),
     // #184: the collection's counterpart merge is the one place classic printings fold into owned Core reprints.
     ("CollectionManager", "FilterOutCardWithCoreOrWondersCounterparts", "NativeUIProbe", "MergeClassicReprints"),
+    ("CollectionCardVisual", "ShowLock", "NativeUIProbe", "ProjectCoreLockReason"),
+    ("LocalOptions", "LoadAllLines", "LocalOptionsRecovery", "SkipMalformedOptionLines"),
     ("Options", "GetBoolImpl", "LaneMute", "MuteBool"),
     ("Options", "GetFloatImpl", "LaneMute", "MuteFloat"),
     ("BoxDressingManager", "GetCurrentBoxDressing", "HubTheme", "CurrentDressing"),
     ("Box", "ShowEventBoxDressing", "HubTheme", "BeforeShow"),
     ("Box", "ShowEventBoxDressing", "HubTheme", "AfterShow"),
+    ("Box", "ApplyBoxDressingMaterials", "HubTheme", "BeforeApplyMaterials"),
+    ("Box", "ApplyBoxDressingMaterials", "HubTheme", "AfterApplyMaterials"),
     ("CollectionManager", "SendCreateDeck", "NativeUIProbe", "CreateLocalDraft"),
     ("CollectionManager", "OnDeckDeletedWhileOffline", "NativeUIProbe", "DeleteLocalDraft"),
     ("CollectionDeckTray", "DeleteEditingDeck", "NativeUIProbe", "PrepareEditingDeckDelete"),
@@ -413,6 +431,8 @@ var hooks = new[] {
     ("DeckOptionsMenu", "OnDeleteButtonConfirmationResponse", "NativeUIProbe", "ConfirmEditingDeckDelete"),
     ("CollectionDeckTray", "OnBackOutOfDeckContentsImpl", "NativeUIProbe", "PrepareDiscardDeck"),
     ("CollectionDeck", "SendChanges", "NativeUIProbe", "SaveLocalDraft"),
+    ("CollectionDeck", "SendDeckRenameChange", "NativeUIProbe", "LocalDeckRename"),
+    ("CollectionManagerDisplay", "UpdateSetFilters", "NativeUIProbe", "LocalDeckSetFilters"),
     ("DeckTrayReorderableContent", "StopDragToReorder", "NativeUIProbe", "ReorderLocalDrafts"),
     ("CollectionManager", "AddPendingDeckRename", "NativeUIProbe", "ReadOnly"),
     ("CollectionManager", "AddPendingDeckEdit", "NativeUIProbe", "ReadOnly"),
@@ -639,8 +659,16 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
     {
         ("CollectionManager", "FilterOutCardWithCoreOrWondersCounterparts") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "System.Collections.Generic.List`1<CollectibleCard>" }, "System.Void", qualifiedSignatures),
+        ("CollectionCardVisual", "ShowLock") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "LockType", "String", "Boolean", "CollectionDeck" }, "Void", signatures),
         ("Options", "SetBool") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "Option", "System.Boolean" }, "System.Void", qualifiedSignatures),
+        ("CollectionDeck", "SendDeckRenameChange") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "CollectionDeck", "System.Boolean", "PegasusShared.DeckType", "PegasusShared.DeckSourceType" },
+            "System.Void", qualifiedSignatures),
+        ("CollectionManagerDisplay", "UpdateSetFilters") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "PegasusShared.FormatType", "System.Boolean", "System.Boolean", "System.Boolean" },
+            "System.Void", qualifiedSignatures),
         ("CraftingManager", "GetCardValue") => MethodSignature(gameMetadata, typeName, methodName,
             Variant(2, "String", "TAG_PREMIUM", "CardValueDbfRecord&"), "CardValue", signatures),
         ("CraftingManager", "CanCraftCardRightNow") => MethodSignature(gameMetadata, typeName, methodName,
@@ -712,6 +740,7 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         {
             var field = Field(gameMetadata, typeName, name.Substring(3));
             bool readOnlyField = patchName == "ClassicHeroIcon" || patchName == "RestoreBadge" || patchName == "UpdateBadge"
+                || patchName == "ProjectCoreLockReason"
                 || patchName == "AfterMiniHandPress" || patchName == "ConfirmDeckEdit"
                 || (patchName == "BeforeExpandedHandHold" && name == "___m_dragging");
             expected = field.DecodeSignature(signatures, (object)null) + (readOnlyField ? "" : "&");
@@ -1451,6 +1480,7 @@ if (Field(gameMetadata, "Box", "m_eventBoxDressingActive").DecodeSignature(signa
 MethodSignature(gameMetadata, "Box", "UpdateEventBoxDressingWithConfig", Array.Empty<string>(), "Void", signatures);
 MethodSignature(gameMetadata, "Box", "HideEventBoxDressing", Array.Empty<string>(), "Void", signatures);
 MethodSignature(gameMetadata, "Box", "ShowEventBoxDressing", Array.Empty<string>(), "Void", signatures);
+MethodSignature(gameMetadata, "Box", "ApplyBoxDressingMaterials", new[] { "BoxDressingMaterials" }, "Void", signatures);
 MethodSignature(gameMetadata, "BoxDressingManager", "GetCurrentBoxDressing", Array.Empty<string>(), "BoxDressingDbfRecord", signatures);
 MethodSignature(gameMetadata, "EventTimingManager", "get_HasReceivedEventTimingsFromServer", Array.Empty<string>(), "Boolean", signatures);
 MethodSignature(gameMetadata, "EventTimingManager", "set_HasReceivedEventTimingsFromServer", new[] { "Boolean" }, "Void", signatures);

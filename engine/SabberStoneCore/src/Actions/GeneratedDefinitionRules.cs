@@ -28,7 +28,7 @@ namespace SabberStoneCore.Actions
             GameTag.CANT_ATTACK, GameTag.OVERLOAD, GameTag.ECHO, GameTag.REWIND, GameTag.TRADEABLE, GameTag.OUTCAST,
             GameTag.PREPARE, GameTag.DECK_ACTION_COST,
             (GameTag)1824, (GameTag)4548, (GameTag)32, (GameTag)3744, (GameTag)4028,
-            BonusEffects.Elusive, CombatRules.Cleave, DeathContextRules.CaptureDeath, DeathContextRules.PositionAnchor
+            BonusEffects.Elusive, CombatRules.Cleave, SpellDamageRules.DoubleSpellDamageToMinions, DeathContextRules.CaptureDeath, DeathContextRules.PositionAnchor
         };
 
         public static Card Creation(Card dragon, Card undead)

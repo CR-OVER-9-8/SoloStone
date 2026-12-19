@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml.Serialization;
+using PegasusShared;
 
 // Owner 2026-10-29 (Steam Deck): on a New Save cheats save, the bought "Medivh Imbue Priest" failed Done after a card
 // back / pet / hero skin change: "Local deck save failed for 910000015: The local collection does not own this deck
@@ -160,9 +161,18 @@ internal static class DeckVersionSaveTests
         Check(working.CardBackID == cosmetics.CardBack && working.HeroCardID == cosmetics.HeroSkin && working.HeroOverridden,
             label + ": saved cosmetics reproject");
 
-        // Rename through the same commit (PocoSetDeckName) keeps the cards too.
+        // Done sends the rename through SaveLocalDraft. Its name-only path keeps projected copies out of the ledger.
         working.Name = before.Name + " II";
-        saved = NativeUIProbe.CommitLocalDraft(profile, working, prior);
+        Check(NativeUIProbe.IsNameOnlyDraftSave(working, prior), label + ": Done recognizes a name-only change");
+        var originalFormat = working.FormatType;
+        working.FormatType = originalFormat == FormatType.FT_STANDARD ? FormatType.FT_WILD : FormatType.FT_STANDARD;
+        Check(!NativeUIProbe.IsNameOnlyDraftSave(working, prior), label + ": rename with a format edit needs a full save");
+        working.FormatType = originalFormat;
+        working.CardBackID = null;
+        Check(!NativeUIProbe.IsNameOnlyDraftSave(working, prior), label + ": rename with a cosmetic edit needs a full save");
+        working.CardBackID = cosmetics.CardBack;
+        NativeUIProbe.CommitLocalDraftName(profile, saved, working.Name);
+        saved = profile.GetDraft(working.ID);
         Check(saved.Name == before.Name + " II" && Versions(saved.CardEntries) == Versions(before.CardEntries) && saved.CardBack == cosmetics.CardBack,
             label + ": rename keeps cards, versions and cosmetics");
         prior = Project(profile, saved); working = Project(profile, saved);

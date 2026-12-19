@@ -28,8 +28,6 @@ internal sealed class DeckCodePlan
 
 internal static class NativeDeckCodeImport
 {
-    // Wild-only cards are not imported today: the usable set follows the profile ledger, which PR #136 decides (owner ruling 3).
-
     // 32 UTF-16 code units, the limit LocalShop.ValidateDeck puts on a saved deck name (not 32 visible characters).
     internal const int NameLength = 32;
     private const int MaximumCodeCopies = 200; // a real code holds at most 40 main cards plus a few sideboard cards
@@ -40,10 +38,11 @@ internal static class NativeDeckCodeImport
     internal static bool Usable(string id) => id != null && Known(id) && Cards.FromId(id).Collectible
         && (LocalDecks.IsCustomCard(id) || LocalProfile.KnownLedgerCard(id) && LocalShop.IsStandardCard(Cards.FromId(id)));
 
-    // A Wild code takes an admitted Wild card, or what a Standard code takes (Usable). IsLegalWildCard alone also passes every
-    // card of a Standard set, uncollectible tokens included (MEND_046t): such a card is saved, but has no ledger entry, so the
-    // deck holding it is hidden while it keeps a deck slot (LocalProfile.VisibleDrafts). Fabled companions still ride with their primary.
-    internal static bool WildUsable(string id) => LocalDecks.IsLegalWildCard(id) && (LocalDecks.IsAdmittedWildCard(id) || Usable(id));
+    // Check collectibility and ledger membership before importing Wild collection cards. A saved deck with a card missing
+    // from the ledger can occupy a slot while hidden by LocalProfile.VisibleDrafts. Fabled companions ride with their primary.
+    internal static bool WildUsable(string id) => LocalDecks.IsLegalWildCard(id) && (LocalDecks.IsWildCollectionCard(id)
+        ? Known(id) && Cards.FromId(id).Collectible && LocalProfile.KnownLedgerCard(id)
+        : Usable(id));
 
     private static bool Known(string id)
     {
@@ -152,8 +151,7 @@ internal static class NativeDeckCodeImport
             var board = new List<string>();
             if (!classic && owner.Key.Length > 0 && ids.Contains(owner.Key) && LocalDecks.HasModelledSideboard(owner.Key))
                 foreach (string id in wanted)
-                    // Engine eligibility and the active meta say nothing about Wild admission: a pick WildDraft refuses (EX1_066 for
-                    // JAIL_397) is left out and counted here, instead of refusing the whole deck when it is saved.
+                    // Drop unsupported picks here so one invalid sideboard cannot prevent saving the main deck.
                     if (id != null && LocalDecks.SideboardEligible(owner.Key, id) && (!wild || WildUsable(id))
                         && board.Count < LocalDecks.SideboardSlotCount(owner.Key)) board.Add(id);
             bool accepted = board.Count > 0 && FitsSideboard(ids, owner.Key, board);

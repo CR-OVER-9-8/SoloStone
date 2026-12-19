@@ -17,6 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
             // Invoked only by semantic Discover completion, including direct cast/summon choices.
+            DiscoverRealRules.RegisterCompletionListener(card);
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 if (t is Playable chosen) CostRules.AddModifier(chosen, EffectOperator.SUB, 1);
             }) };

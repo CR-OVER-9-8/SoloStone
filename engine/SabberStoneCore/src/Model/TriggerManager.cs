@@ -240,7 +240,16 @@ namespace SabberStoneCore.Model
                         if (handler.Target is Trigger trigger)
                             target = trigger.CloneDetached(game);
                         else if (handler.Target is AdaptiveCostEffect effect)
+                        {
                             target = effect.CloneDetached(game);
+                            if (target == null)
+                            {
+                                if (!game.IsSearchCopy)
+                                    throw new InvalidOperationException("Cannot clone adaptive cost subscription without its owner.");
+                                rebound++;
+                                continue;
+                            }
+                        }
                         else
                             throw new InvalidOperationException($"Cannot clone engine handler {handler.Method.DeclaringType}.{handler.Method.Name}: missing target mapping.");
                         copies.Add(handler.Target, target);

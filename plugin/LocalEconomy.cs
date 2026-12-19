@@ -254,6 +254,22 @@ public static class LocalEconomy
         throw new InvalidOperationException("Unreachable pack-set weight.");
     }
 
+    // #602 bonus post-game drop: an eligible settled win (Reward V7, non-Arena, no concede, 4+ turns) rolls a small
+    // chance at one unowned item alongside the gold and dust. Distinct policy seeds (91+) keep the gold/dust roll and
+    // every existing fixture byte-identical. Category weights: 60% an unowned playable collectible card from the
+    // bonus card pool (1 legendary, 2 others), 25% an unowned purchasable shop card back, 15% an unowned purchasable
+    // shop hero skin; an empty pool falls back to the next category in the same weighted order, and nothing unowned in
+    // any category drops no item. The pools read the collection at settlement (like RewardPackSet): the receipt
+    // records the granted item. Load validation verifies eligibility and the drop roll without replaying the pick.
+    internal const int BonusDropChance = 15;
+    internal const int BonusCardWeight = 60, BonusCardBackWeight = 25;   // hero skins take the remaining weight
+    internal const int BonusDropPolicy = 91, BonusCategoryPolicy = 92,
+        BonusCardPolicy = 93, BonusCardBackPolicy = 94, BonusHeroSkinPolicy = 95;
+    internal static bool BonusDrop(int rollSeed) => StableSeed.Index(StableSeed.Derive(rollSeed, BonusDropPolicy), 100) < BonusDropChance;
+    // 0..59 card, 60..84 card back, 85..99 hero skin (BonusCardWeight and BonusCardBackWeight).
+    internal static int BonusCategory(int rollSeed) => StableSeed.Index(StableSeed.Derive(rollSeed, BonusCategoryPolicy), 100);
+    internal static int BonusPick(int rollSeed, int policy, int count) => StableSeed.Index(StableSeed.Derive(rollSeed, policy), count);
+
     internal static void ValidateFacts(LocalRewardFacts facts)
     {
         if (facts == null || facts.DistinctCardsPlayed < 0 || facts.DistinctCardsPlayed > 1000000

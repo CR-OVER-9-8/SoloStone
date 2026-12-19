@@ -23,6 +23,8 @@ internal static class NpcPresentationTests
             CapabilityIsolation(profile);
         }
         AppliedKnobs();
+        foreach (var profile in NpcCatalog.All)
+            ReplyGating(profile);
         NpcWorldPresentationTests.Run();
         NpcMemoryTests.Run();
         Console.WriteLine("PASS NPC presentation knobs, streams, policy and capability isolation (all three profiles), world presentation and memory emotes");
@@ -123,12 +125,16 @@ internal static class NpcPresentationTests
             p.Tick(true, true); now += 1201; p.Tick(true, true);
             now += 30000;
         }
-        Check(events.Count == 2, profile.Id + " replies not capped at two");
+        int expectedReplies = Math.Min(profile.Personality.Emotes.ReplyCap,
+            profile.Personality.Emotes.Rules.Where(r => r.Trigger == NpcReaction.ReplyToHumanEmote
+                && (r.HumanEmote == "Greetings" || r.HumanEmote == "WellPlayed")
+                && !string.Equals(r.Emote, "Sorry", StringComparison.OrdinalIgnoreCase)).Sum(r => r.MaxUses));
+        Check(events.Count == expectedReplies, profile.Id + " replies bound by per-rule uses and ReplyCap");
         now += 30000;
         squelched = true;
         p.Queue(NpcReaction.BotDoomed, 200);
         now += 1000; p.Tick(true, false);
-        Check(events.Count == 2, "squelch bypassed");
+        Check(events.Count == expectedReplies, "squelch bypassed");
         squelched = false;
         for (int i = 201; i < 400; i++)
         {
@@ -137,7 +143,7 @@ internal static class NpcPresentationTests
             p.Queue(NpcReaction.BotDoomed, i);
             now += 1201; p.Tick(true, false); now += 30000;
         }
-        Check(events.Count <= profile.Personality.Emotes.Budget, "match budget exceeded");
+        Check(events.Count - expectedReplies <= profile.Personality.Emotes.Budget, "match budget exceeded");
         Check(events.All(e => e.PlayerId == 2), "wrong emote seat");
         int count = events.Count;
         p.Cancel(); p.Queue(NpcReaction.MatchStart, 999); now += 40000; p.Tick(true, false);
@@ -163,27 +169,61 @@ internal static class NpcPresentationTests
             }
             Check(repeated.Count(e => e == rule.Emote) <= rule.MaxUses, "per-rule use limit exceeded");
         }
+        // MatchStart rolls once per match (0.9 chance on pro); sample across 5 deterministic match seeds so a single
+        // MatchStart miss does not mask budget reachability, and verify exact determinism on the best seed.
+        int bestEmitted = 0;
         var runs = new List<string>[2];
+        for (int s = 0; s < 5; s++)
+        {
+            string seedId = s == 0 ? "budget" : "budget-" + s;
+            var candidateRuns = new List<string>[2];
+            for (int run = 0; run < 2; run++)
+            {
+                double time = 0, last = double.NegativeInfinity;
+                var emitted = candidateRuns[run] = new List<string>();
+                var full = new NpcPresentation(profile, settings, seedId, 2, () => time, () => false,
+                    e => {
+                        // Spontaneous-only stream: pace by MinGapMilliseconds itself, not the min of both gaps.
+                        Check(time - last >= profile.Personality.Emotes.MinGapMilliseconds,
+                            "profile minimum gap violated");
+                        last = time; emitted.Add(e.Emote); return true;
+                    });
+                for (int i = 0; i < 300; i++)
+                {
+                    foreach (var trigger in new[] { NpcReaction.MatchStart,
+                        NpcReaction.OwnBigTurn, NpcReaction.HumanBigTurn, NpcReaction.HumanMisplay })
+                    {
+                        full.Queue(trigger, i, "BadTrade");
+                        full.Tick(true, false); time += 1201; full.Tick(true, false);
+                    }
+                    time += 30000;
+                }
+                full.Queue(NpcReaction.BotDoomed, 300, "BadTrade");
+                full.Tick(true, false); time += 1201; full.Tick(true, false);
+            }
+            Check(candidateRuns[0].SequenceEqual(candidateRuns[1]), "presentation is not deterministic");
+            if (candidateRuns[0].Count > bestEmitted) { bestEmitted = candidateRuns[0].Count; runs = candidateRuns; }
+        }
+        // Spontaneous supply ends with per-rule MaxUses and the BotDoomed farewell; the veteran's 4th budget slot
+        // is reply-funded (#575), so only 3 of its budget emotes are reachable without player emotes.
+        int spendable = Math.Min(profile.Personality.Emotes.Budget, profile.Id == "npc.golden.2" ? 3 : int.MaxValue);
+        Check(bestEmitted == spendable, "profile budget not usable: " + profile.Id + " emitted=" + bestEmitted + " spendable=" + spendable);
+        // Player-emote replies spend ReplyCap, separately from the spontaneous budget (#575): reachable, capped, paced.
         for (int run = 0; run < 2; run++)
         {
             double time = 0, last = double.NegativeInfinity;
-            var emitted = runs[run] = new List<string>();
-            var full = new NpcPresentation(profile, settings, "budget", 2, () => time, () => false,
+            var replied = new List<string>();
+            var talker = new NpcPresentation(profile, settings, "replies", 2, () => time, () => false,
                 e => {
-                    Check(time - last >= profile.Personality.Emotes.MinGapMilliseconds, "profile minimum gap violated");
-                    last = time; emitted.Add(e.Emote); return true;
+                    Check(time - last >= profile.Personality.Emotes.ReplyGapMilliseconds, "reply minimum gap violated");
+                    last = time; replied.Add(e.Emote); return true;
                 });
-            for (int i = 0; i < 300; i++)
+            for (int i = 0; i < 100; i++)
             {
-                foreach (var trigger in new[] { NpcReaction.MatchStart, NpcReaction.ReplyToHumanEmote,
-                    NpcReaction.OwnBigTurn, NpcReaction.HumanBigTurn, NpcReaction.BotDoomed, NpcReaction.HumanMisplay })
-                {
-                    full.Queue(trigger, i, trigger == NpcReaction.ReplyToHumanEmote ? i % 2 == 0 ? "Greetings" : "WellPlayed" : "BadTrade");
-                    full.Tick(true, false); time += 1201; full.Tick(true, false);
-                }
-                time += 30000;
+                talker.Queue(NpcReaction.ReplyToHumanEmote, i, i % 2 == 0 ? "Greetings" : "WellPlayed");
+                talker.Tick(true, false); time += 1201; talker.Tick(true, false); time += 3000;
             }
-            Check(emitted.Count == profile.Personality.Emotes.Budget, "profile budget not usable");
+            Check(replied.Count > 0 && replied.Count <= profile.Personality.Emotes.ReplyCap, "reply cap not enforced or unreachable");
         }
         Check(runs[0].SequenceEqual(runs[1]), "same match/events produced different emotes");
         if (profile.Id == "npc.golden.3")
@@ -236,6 +276,95 @@ internal static class NpcPresentationTests
             settings.CardBackOverride = null;
             Check(p.CardBack(2, 7) == (capability == 3 ? profile.CardBack : 7), "profile cardback fallback missing");
         }
+    }
+    // #575: replies pace and cap separately from the spontaneous budget; Sorry rules stay locked until unlocked;
+    // silent keeps replyCap 0 and never answers.
+    private static void ReplyGating(NpcProfile golden)
+    {
+        var basePersonality = golden.Personality;
+        NpcProfile Profile(EmoteProfile emotes) => new NpcProfile("npc.t.reply", 1, "Reply", golden.DeckId, null, 0,
+            new Personality(basePersonality.PreTurnMinSeconds, basePersonality.PreTurnMaxSeconds,
+                basePersonality.ActionMinSeconds, basePersonality.ActionMaxSeconds, emotes,
+                basePersonality.ReplyBlendBeta, basePersonality.ConcessionWillingness, basePersonality.ConcedeFromTurn),
+            golden.Budget, golden.PlanId);
+        void Fire(NpcPresentation p, NpcReaction reaction, int index, string detail = null)
+        {
+            p.Queue(reaction, index, detail, delayMilliseconds: 0);
+            for (int i = 0; i < 40; i++) p.Tick(true, false);
+        }
+        double now = 0;
+        var chatty = Profile(new EmoteProfile(6, 0, 4, 2.5,
+            new EmoteRule(NpcReaction.MatchStart, "Greetings", 1),
+            new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", 1, humanEmote: "WellPlayed")));
+        var stamps = new List<double>();
+        var p = new NpcPresentation(chatty, new NpcPresentationSettings { Emotes = true }, "reply-gap", 2, () => now, () => false,
+            e => { stamps.Add(now); return true; });
+        Fire(p, NpcReaction.MatchStart, 0);
+        Check(stamps.Count == 1, "greeting missing");
+        now += 1000; Fire(p, NpcReaction.ReplyToHumanEmote, 1, "WellPlayed");
+        Check(stamps.Count == 1, "reply ignored its reply gap");
+        now += 1600; Fire(p, NpcReaction.ReplyToHumanEmote, 2, "WellPlayed");
+        Check(stamps.Count == 2 && stamps[1] - stamps[0] >= 2500,
+            "reply obeyed ReplyGapMilliseconds (" + (stamps.Count == 2 ? (stamps[1] - stamps[0]).ToString("F0") : "never") + ")");
+
+        // Budget 1: the greeting spends it, but three replies still fire afterwards — replies never touch Budget.
+        var capped = Profile(new EmoteProfile(1, 0, 3, 0,
+            new EmoteRule(NpcReaction.MatchStart, "Greetings", 1),
+            new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", 1, humanEmote: "WellPlayed"),
+            new EmoteRule(NpcReaction.ReplyToHumanEmote, "Greetings", 1, humanEmote: "Greetings"),
+            new EmoteRule(NpcReaction.ReplyToHumanEmote, "WellPlayed", 1, humanEmote: "Oops"),
+            new EmoteRule(NpcReaction.OwnBigTurn, "Wow", 1)));
+        now = 0; var mixed = new List<string>();
+        var q = new NpcPresentation(capped, new NpcPresentationSettings { Emotes = true }, "reply-cap", 2, () => now, () => false,
+            e => { mixed.Add(e.Emote); return true; });
+        Fire(q, NpcReaction.MatchStart, 0);
+        Fire(q, NpcReaction.ReplyToHumanEmote, 1, "WellPlayed");
+        Fire(q, NpcReaction.ReplyToHumanEmote, 2, "Greetings");
+        Fire(q, NpcReaction.ReplyToHumanEmote, 3, "Oops");
+        Fire(q, NpcReaction.OwnBigTurn, 4);
+        Check(mixed.SequenceEqual(new[] { "Greetings", "Thanks", "Greetings", "WellPlayed" }),
+            "replies bypass the spent spontaneous budget: " + string.Join(",", mixed));
+
+        // ReplyCap 2: a fourth reply declines, while the spontaneous budget still lets the OwnBigTurn emote through.
+        var tightReplies = Profile(new EmoteProfile(6, 0, 2, 0,
+            new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", 1, humanEmote: "WellPlayed"),
+            new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", 1, humanEmote: "Greetings"),
+            new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", 1, humanEmote: "Oops"),
+            new EmoteRule(NpcReaction.OwnBigTurn, "Wow", 1)));
+        now = 0; var kept = new List<string>();
+        var r = new NpcPresentation(tightReplies, new NpcPresentationSettings { Emotes = true }, "reply-limit", 2, () => now, () => false,
+            e => { kept.Add(e.Emote); return true; });
+        Fire(r, NpcReaction.ReplyToHumanEmote, 1, "WellPlayed");
+        Fire(r, NpcReaction.ReplyToHumanEmote, 2, "Greetings");
+        Fire(r, NpcReaction.ReplyToHumanEmote, 3, "Oops");
+        Fire(r, NpcReaction.OwnBigTurn, 4);
+        Check(kept.SequenceEqual(new[] { "Thanks", "Thanks", "Wow" }),
+            "ReplyCap blocks replies without starving the budget: " + string.Join(",", kept));
+
+        // Sorry rules are hidden while the emote is locked and fire once it is unlocked.
+        var sorryProfile = Profile(new EmoteProfile(6, 0, 4, 0,
+            new EmoteRule(NpcReaction.ReplyToHumanEmote, "Sorry", 1, humanEmote: "Oops")));
+        foreach (bool unlocked in new[] { false, true })
+        {
+            now = 0; var sorrySent = new List<string>();
+            var s = new NpcPresentation(sorryProfile, new NpcPresentationSettings { Emotes = true }, "sorry-" + unlocked, 2,
+                () => now, () => false, e => { sorrySent.Add(e.Emote); return true; }, null, () => unlocked);
+            Fire(s, NpcReaction.ReplyToHumanEmote, 1, "Oops");
+            Check(sorrySent.SequenceEqual(unlocked ? new[] { "Sorry" } : new string[0]),
+                "Sorry reply gate (unlocked=" + unlocked + "): " + string.Join(",", sorrySent));
+        }
+
+        // Silent: replyCap 0 and no reply rules — every player emote goes unanswered.
+        NpcWorldJson.Parser = EmbeddedJson.Parse;
+        var catalog = PersonalityCatalog.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "data", "npc", "personalities-v1.json")));
+        var silent = Profile(catalog.Find("silent").Emotes);
+        now = 0; var quiet = new List<string>();
+        var sq = new NpcPresentation(silent, new NpcPresentationSettings { Emotes = true }, "silent", 2, () => now, () => false,
+            e => { quiet.Add(e.Emote); return true; });
+        foreach (string humanEmote in PersonalityCatalog.HumanEmotes)
+            Fire(sq, NpcReaction.ReplyToHumanEmote, 100 + quiet.Count, humanEmote);
+        Check(quiet.Count == 0, "silent answered a player emote: " + string.Join(",", quiet));
     }
     private static void MockLimits()
     {

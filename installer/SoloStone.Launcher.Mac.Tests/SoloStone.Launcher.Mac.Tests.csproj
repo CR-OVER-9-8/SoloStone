@@ -17,6 +17,7 @@
   </PropertyGroup>
   <Import Project="../BuildInputs.targets" />
   <ItemGroup>
+    <Content Include="../SoloStone.Launcher.Mac/LauncherWindow.axaml" Link="LauncherWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="[2.6.2]" />
     <PackageReference Include="System.Reflection.Metadata" Version="[8.0.1]" />
     <EmbeddedResource Include="../../plugin/client-bindings.txt" LogicalName="client-bindings.txt" />

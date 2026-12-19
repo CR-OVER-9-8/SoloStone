@@ -15,6 +15,77 @@ internal static partial class Program
         finally { temp.Delete(true); }
     }
 
+    private static void ClassicEditorSession(string path)
+    {
+        Check(!NativeUIProbe.CanFilterClassicDeck(null), "no Classic set in the mixed collection tray");
+        foreach (var hero in LocalDecks.PlayerHeroes)
+        {
+            var candidate = new CollectionDeck { HeroCardID = hero, FormatType = PegasusShared.FormatType.FT_CLASSIC };
+            Check(NativeUIProbe.CanFilterClassicDeck(candidate) == (hero != "HERO_10" && hero != "HERO_11"),
+                "Classic filter follows the original classes " + hero);
+            candidate.FormatType = PegasusShared.FormatType.FT_WILD;
+            Check(!NativeUIProbe.CanFilterClassicDeck(candidate), "Wild never shows the Classic row " + hero);
+        }
+
+        var mage = LocalDecks.ClassicStarters.Single(d => d.Hero == "HERO_08");
+        long id;
+        using (var profile = new LocalProfile(path))
+        {
+            var draft = profile.CreateDraft("Custom Mage", mage.Hero, LocalProfile.ClassicFormat);
+            id = draft.Id;
+            var header = NativeUIProbe.ExpectedHeader(id,
+                LocalProfile.LedgerDeck(draft.Name, draft.Hero, draft.Cards, draft.Sideboards, false, draft.Format), draft.Name, 0);
+            var working = DeckCosmeticsSaveTests.FromHeader(header);
+            var prior = DeckCosmeticsSaveTests.FromHeader(header);
+            foreach (var group in mage.CardIds.GroupBy(card => card))
+            {
+                var slot = new CollectionDeckSlot { CardID = group.Key, Owned = true };
+                slot.SetSlotCount(group.Count(), TAG_PREMIUM.NORMAL);
+                working.GetSlots().Add(slot);
+            }
+            Check(NativeUIProbe.LocalDeckFormat == PegasusShared.FormatType.FT_STANDARD,
+                "Play still points at Standard while editing the Classic deck");
+            foreach (string name in new[] { "Freeze Mage", "冰法" })
+            {
+                working.Name = name;
+                typeof(CollectionDeck).GetField("m_isSavingNameChanges",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(working, true);
+                Check(working.IsSavingChanges(), "pending native name validation blocks exit");
+                NativeUIProbe.Profile = profile;
+                NativeUIProbe.active = true;
+                try
+                {
+                    Check(!NativeUIProbe.LocalDeckRename(working) && !working.IsSavingChanges()
+                        && prior.Name == profile.GetDraft(id).Name, "name stays on the working copy until Done");
+                }
+                finally { NativeUIProbe.active = false; NativeUIProbe.Profile = null; }
+                // #639: a rename-only Done goes through the name-only path and never touches the saved cards.
+                LocalCustomDeck saved;
+                if (NativeUIProbe.IsNameOnlyDraftSave(working, prior))
+                {
+                    Check(name == "冰法", "only the second save is a rename-only Done");
+                    NativeUIProbe.CommitLocalDraftName(profile, profile.GetDraft(id), name);
+                    saved = profile.GetDraft(id);
+                    Check(saved.Name == name && NativeUIProbe.SameDeckIds(saved.Cards, mage.CardIds),
+                        "the name-only save keeps the Classic cards");
+                }
+                else
+                {
+                    Check(name == "Freeze Mage", "the first save adds the Classic cards");
+                    saved = NativeUIProbe.CommitLocalDraft(profile, working, prior);
+                }
+                NativeUIProbe.ProjectSavedDraft(saved, working, prior, header, 0);
+                Check(saved.Format == LocalProfile.ClassicFormat && saved.Name == name && prior.Name == name
+                    && header.Name == name && header.FormatType == PegasusShared.FormatType.FT_CLASSIC
+                    && prior.FormatType == header.FormatType && NativeUIProbe.SameDeckIds(saved.Cards, mage.CardIds),
+                    "Done projects Classic cards and name for both card edits and rename-only saves");
+            }
+        }
+        using var reloaded = new LocalProfile(path);
+        Check(reloaded.GetDraft(id).Name == "冰法" && reloaded.GetDraft(id).Format == LocalProfile.ClassicFormat
+            && reloaded.IsDeckComplete(id), "custom Classic deck survives exit and reload in Standard");
+    }
+
     private static void ClassicRulesAcrossLocales()
     {
         const string id = "VAN_CS2_032";
@@ -162,6 +233,7 @@ internal static partial class Program
         Check(NativeUIProjection.DisplayableSetIds(Array.Empty<int>(), Array.Empty<LocalCardCount>()).Contains(1646),
             "Classic collection set remains available with no owned cards");
         var starter = starters.First(d => d.Hero == "HERO_08");
+        ClassicEditorSession(Path.Combine(Path.GetDirectoryName(path), "classic-editor.xml"));
         var combined = NativeUIProjection.PlayerLoanerKeys.Concat(starters.Select(d => d.Id)).ToList();
         var ordered = NativeUIProjection.ExpectedNativeSortOrders(Array.Empty<System.Collections.Generic.KeyValuePair<long,long>>(), combined);
         Check(ordered.Values.Distinct().Count() == combined.Count && !NativeUIProjection.IsDisabledFormatMode("CLASSIC")

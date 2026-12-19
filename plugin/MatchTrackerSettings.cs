@@ -15,9 +15,11 @@ internal sealed class MatchTrackerSettings
     // saved when a drag ends or the button is clicked, not by Enable All / Disable All.
     private readonly ConfigEntry<int> panelWidth, panelHeight;
     private readonly ConfigEntry<bool> panelMinimized;
+    private readonly ConfigEntry<DeckTrackerSide> panelSide;
     internal float PanelWidthShare => TrackerSizing.WidthShare(TrackerSizing.FromPercent(panelWidth.Value));
     internal float PanelHeightShare => TrackerSizing.HeightShare(TrackerSizing.FromPercent(panelHeight.Value));
     internal bool PanelMinimized { get => panelMinimized.Value; set => Save(panelMinimized, value); }
+    internal bool PanelOnLeft(bool phone) => TrackerSizing.AnchorsLeft(panelSide.Value, phone);
     // The Options checkboxes write through these setters: each saves at once, and a failed save restores the previous value.
     internal bool DeckTracker { get => deckTracker.Value; set => Save(deckTracker, value); }
     internal bool AttackCounter { get => attackCounter.Value; set => Save(attackCounter, value); }
@@ -68,11 +70,13 @@ internal sealed class MatchTrackerSettings
         statsKey = file.Bind("Display", "DeckStatsKey", KeyCode.S,
             "The key that shows and hides the card win rates in the deck tracker during a match.");
         panelWidth = file.Bind("Display", "DeckTrackerWidthPercent", 100,
-            "The deck tracker's width as a percentage of its full width (50 to 100). Drag the handle in its top-left corner during a match.");
+            "The deck tracker's width as a percentage of its full width (50 to 100). During a match, drag the handle in the upper corner nearest the center of the screen.");
         panelHeight = file.Bind("Display", "DeckTrackerHeightPercent", 100,
-            "The deck tracker's height as a percentage of its full height (75 to 100). Drag the handle in its top-left corner during a match; the card list scrolls when it is shorter.");
+            "The deck tracker's height as a percentage of its full height (75 to 100). During a match, drag the handle in the upper corner nearest the center of the screen. The card list scrolls when the tracker is shorter.");
         panelMinimized = file.Bind("Display", "DeckTrackerMinimized", false,
-            "Collapse the deck tracker to its title bar. The button in its top-right corner does this and restores it.");
+            "Collapse the deck tracker to its title bar or restore it using the button in the upper corner nearest the edge of the screen.");
+        panelSide = file.Bind("Display", "DeckTrackerSide", DeckTrackerSide.Auto,
+            "Auto places the deck tracker on the left in Phone UI and on the right in Desktop UI. Left and Right set an explicit side.");
         all = new[] { turnCountdown, deckTracker, attackCounter, cardArt, deckStats, mulliganGuide, opponentTracker, cardChips, secretHelper, counterChips, cardHistory };
     }
 

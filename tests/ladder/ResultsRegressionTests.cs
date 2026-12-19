@@ -769,8 +769,17 @@ internal static class ResultsRegressionTests
         var floorWin = ResultsTests.Match("floor-win", "Won", 29, 30);
         var protectedLoss = ResultsTests.Match("protected-loss", "Lost", 30, 30);
         var held = LocalResultsReceipt.FromHistory(new[] { floorWin, protectedLoss }, protectedLoss);
-        Check(held.ArrivedByWinBefore && held.ArrivedByWinAfter && held.RankText.StartsWith("Rank: Bronze 1 (no stars lost)"), "protected loss keeps winning boundary form");
-        CheckMedals(held, 118, 3, 118, 3);
+        Check(held.ArrivedByWinBefore && held.ArrivedByWinAfter && held.RankText.StartsWith("Rank: Silver 10 (no stars lost)"),
+            "protected loss displays the rank floor already reached");
+        CheckMedals(held, 120, 0, 120, 0);
+        foreach (string mode in new[] { null, CasualRules.ClassicRanked, CasualRules.WildRanked })
+        {
+            var diamond = ResultsTests.Match("diamond-floor", "Won", 134, 135);
+            diamond.Mode = mode;
+            var reached = LocalResultsReceipt.FromHistory(new[] { diamond }, diamond);
+            Check(reached.RankText.Contains("Diamond 6 → Diamond 5"), "results show Diamond 5 on the reward crossing");
+            CheckMedals(reached, 188, 2, 190, 0);
+        }
         var legend = ResultsTests.Match("legend", "Won", 149, 150);
         CheckMedals(LocalResultsReceipt.FromHistory(new[] { legend }, legend), 198, 2, 200, 0);
         foreach (int rule in new[] { 0, 1 })

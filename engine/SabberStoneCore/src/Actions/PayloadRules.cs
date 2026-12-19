@@ -142,11 +142,12 @@ namespace SabberStoneCore.Actions
         // and whose script tag 2 therefore carries an entity id; the value is the DBF builder type. Immutable
         // declaration: tests/native-match/entity-text-builders.tsv fails when an implemented card of that kind is
         // neither declared here nor explicitly classified.
+        private const string MerchantDiscard = "ULD_163e", Shadow = "ULD_286t";
         private static readonly Dictionary<string, int> EntityReferenceCards = new Dictionary<string, int>(StringComparer.Ordinal)
             { ["MEND_046t"] = 23, ["TIME_704t"] = 23, ["BE_055t"] = 23, ["EDR_454t"] = 20,
               ["CATA_563e2"] = 23, ["CATA_897e3"] = 19, ["EDR_494e"] = 19, ["EDR_259e1"] = 19, ["TLC_841e"] = 19,
               ["CATA_567e"] = 19, ["EDR_491e"] = 19, ["BE_731e"] = 19, ["BE_044e"] = 23,
-              ["GIL_614e2"] = 19, ["ICC_314t1e"] = 19 };
+              ["GIL_614e2"] = 19, ["ICC_314t1e"] = 19, [MerchantDiscard] = 19, [Shadow] = 19 };
         /// <summary>
         /// Entity an enchantment's tag 2 projects to the client when its engine tag 2 means something else (Feed Me!'s
         /// tag 2 is the meal's Attack, Overcast's a dbfId the engine keeps). Set at creation so first snapshots carry it.
@@ -163,11 +164,12 @@ namespace SabberStoneCore.Actions
         // must list exactly these plus the declared hosts.
         private static readonly HashSet<string> MaskedEntityBuilderCards = new HashSet<string>(StringComparer.Ordinal) {
             "BOT_243e", "DAL_431t", "DRG_031e", "DRG_308e", "KAR_041e", "LOE_019e", "LOOT_161e",
-            "LOOT_520e", "TRL_409e", "ULD_163e", "ULD_286t", "BOTA_231e", "DALA_BOSS_59t3", "GILA_411e" };
+            "LOOT_520e", "TRL_409e", "BOTA_231e", "DALA_BOSS_59t3", "GILA_411e" };
         /// <summary>
-        /// References to public minions, with no stored copy: name them only while the viewer can see the entity.
+        /// References to public originals. Name them only while the viewer can see the entity.
         /// </summary>
-        public static bool NamesPublicEntity(Card card) => card?.Id is "EDR_491e" or "BE_731e" or "GIL_614e2" or "ICC_314t1e";
+        public static bool NamesPublicEntity(Card card) => card?.Id is "EDR_491e" or "BE_731e" or "GIL_614e2" or "ICC_314t1e"
+            or MerchantDiscard or Shadow;
         public static bool MasksReference(Card card) => card != null && MaskedEntityBuilderCards.Contains(card.Id);
         public static IReadOnlyCollection<string> MaskedEntityBuilderCardIds => MaskedEntityBuilderCards;
         public static bool ReferencesEntity(Card card, GameTag tag) =>
@@ -412,6 +414,9 @@ namespace SabberStoneCore.Actions
             }
             if (Entries(copy).Length != 0 || copy.AppliedEnchantments?.Any(e => Entries(e).Length != 0) == true)
                 copy.Card.UpdateHistoryDisplays(copy);
+            // The Shadow names a public definition entity separate from its private snapshot.
+            if (source.Card.Id is Shadow)
+                copy[GameTag.TAG_SCRIPT_DATA_NUM_1] = source[GameTag.TAG_SCRIPT_DATA_NUM_1];
             // Retain present hand script state; existing mechanic-specific reset rules run afterward.
             if (source.Zone?.Type == Zone.HAND && handCopy)
                 foreach (var tag in new[] { GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.TAG_SCRIPT_DATA_NUM_2, GameTag.TAG_SCRIPT_DATA_NUM_6 })

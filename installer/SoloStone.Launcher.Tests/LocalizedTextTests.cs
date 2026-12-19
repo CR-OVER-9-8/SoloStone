@@ -20,11 +20,9 @@ static partial class Program
     // Cards the engine rewrites after load (Configure hooks) so that their text no longer says what the card file's English says.
     // A new entry here is a decision; a new mismatch outside it fails. Each is either in EngineRetailText (below) or shows English.
     static readonly string[] EngineRewrittenText={
-        "AT_036","AT_041","AT_051","BRM_034","CFM_690","CS2_032","DRG_403e","DS1_184",
-        "EX1_085","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","EX1_320","EX1_608","EX1_609",
-        "FP1_025","FP1_028","GVG_035","GVG_056","KAR_076","LOOT_392","LOOT_412",
-        "NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","OG_116","OG_313",
-        "UNG_028","UNG_028t","UNG_061","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_942","UNG_955","UNG_999t5","UNG_999t5e"
+        "AT_051","DRG_403e","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248",
+        "FP1_025","LOOT_392","LOOT_412","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t",
+        "UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"
     };
 
     // The part of EngineRewrittenText whose engine text is the client's current retail English (hsdata 254477, layout marks aside): the
@@ -36,6 +34,13 @@ static partial class Program
         "LOOT_392","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t",
         "UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"
     };
+
+    static readonly string[] LocalizedWildRebalances={
+        "GVG_035","EX1_609","UNG_028","EX1_608","UNG_955","KAR_076","CS2_032",
+        "CFM_690","UNG_061","UNG_942","OG_116","EX1_320","EX1_085","FP1_028"
+    };
+
+    static readonly string[] CustomWildText={ "FP1_025","LOOT_412" };
 
     static void LocalizedTextTests(string temp) {
         var originalOpen=LocalizedCardText.Open;
@@ -137,7 +142,17 @@ static partial class Program
                     Check(LocalizedCardText.Lookup(locale,id,SabberStoneCore.Model.Cards.FromId(id).Text,out string _)==LocalizedCardText.Status.Localized,"a card module's raw-layout English still takes the translation: "+id+" "+locale);
             Check(rewritten.SequenceEqual(EngineRewrittenText.OrderBy(i=>i,StringComparer.Ordinal)),"ids whose engine text differs from the card file's English must be exactly the known list; new drift fails. Now: "+string.Join(",",rewritten));
             Check(EngineRetailText.All(EngineRewrittenText.Contains),"every retail-text id is an engine-rewritten one");
+            var don=SabberStoneCore.Model.Cards.FromId("CFM_685");
+            Check(don.Cost==5 && don.ATK==5 && don.Health==5,"Don Han'Cho loads as a 5-mana 5/5");
             foreach(string locale in locales) {
+                foreach(string id in LocalizedWildRebalances.Append("CFM_685")) {
+                    string printed=SabberStoneCore.Model.Cards.FromId(id).Text;
+                    Check(LocalizedCardText.Lookup(locale,id,printed,out var translated)==LocalizedCardText.Status.Localized && translated!=printed,
+                        "Wild rebalance reads in "+locale+": "+id);
+                }
+                foreach(string id in CustomWildText)
+                    Check(LocalizedCardText.Lookup(locale,id,SabberStoneCore.Model.Cards.FromId(id).Text,out _)==LocalizedCardText.Status.Stale,
+                        "custom Wild rules use their engine text: "+id+" "+locale);
                 foreach(var p in all[locale]) {
                     var card=SabberStoneCore.Model.Cards.FromId(p.Key);
                     if(card==null) continue;
@@ -219,6 +234,10 @@ static partial class Program
         var fireblast=LocalizedCardText.Load("ruRU")["CS2_034"];
         Check(english==SabberStoneCore.Model.Cards.FromId("CS2_034").Text && russian==fireblast.Text && russian!=english,"Fireblast (native HERO_08bp) reads from the file's CS2_034 entry in Russian, engine English otherwise");
         Check((string)raw.Invoke(null,new object[]{"UNG_067t1","ruRU"})==LocalizedCardText.Load("ruRU")["UNG_067t1"].Text && (string)raw.Invoke(null,new object[]{"UNG_067t1","ruRU"})!=(string)raw.Invoke(null,new object[]{"UNG_067t1",null}),"a card the engine rewrites to retail text reads in Russian");
+        foreach(string locale in locales)
+            foreach(string id in LocalizedWildRebalances)
+                Check((string)raw.Invoke(null,new object[]{transport(id),locale})==LocalizedCardText.Load(locale)[id].Text,
+                    "native Wild card reads in "+locale+": "+id);
 
         // The client locale is remembered once settled, and not while the client says English but Options started another language.
         var clientLocale=type.GetMethod("ClientLocale",any,null,new[]{typeof(Func<string>),typeof(Func<string>)},null);

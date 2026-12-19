@@ -17,6 +17,7 @@ NativeArenaBoundary.NativeArena.RunTests();
 StatusRoutineTests.Run();
 TurnBannerHoldTests.Run();
 TrackerSizingTests.Run();
+LocalOptionsRecoveryTests.Run();
 BoardCornerListsTests.Run();
 BoardSceneTests.Run();
 NativeVisualOwnershipTests.Run();

@@ -38,6 +38,7 @@ try {
     if (args.Contains("--native-only")) { Console.WriteLine($"PASS {assertions} native shop checks"); return; }
     ProfileCopyTests.Run(Check);
     FavoriteCardBackTests.Run(Check, Reject, Fresh);
+    FavoriteHeroSkinsTests.Run(Check, Reject, Fresh);
     V13FixtureMigrationTests.Run(Check, root);
     V14BackupFailureTests.Run(Check, root);
     V16ClassicMigrationTests.Run(Check, root);

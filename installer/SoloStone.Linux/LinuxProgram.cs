@@ -29,7 +29,7 @@ Options:
   --desktop          No terminal (play only; the applications-menu entry uses it): a notification when the game
                      starts, dialogs for errors and client warnings, and the messages in ~/.local/state/solostone/launcher.log.";
 
-        static int Main(string[] args) {
+        internal static int Main(string[] args) {
             string command="play", source=null, prefixPath=null, wine=null, backupId=null; bool json=false, acceptWarning=false, deleteSaves=false, desktop=false;
             Action<string> progress=line=>Console.WriteLine(LinuxMessages.Adapt(line));
             try {
@@ -45,7 +45,9 @@ Options:
                     case "--accept-warning": acceptWarning=true; break;
                     case "--delete-saves": deleteSaves=true; break;
                     case "--desktop": desktop=true; break;
-                    case "-h": case "--help": Console.WriteLine(Usage); return 0;
+                    case "-h": case "--help":
+                        Console.WriteLine(Usage + "\n\n" + Texts.FreeNoticeWithUrl);
+                        return 0;
                     default: throw new InvalidOperationException("Unknown option: "+args[i]+"\n\n"+Usage);
                 }
                 if(command=="launch") command="play";
@@ -55,6 +57,7 @@ Options:
                 if(command=="restore-backup" && backupId==null) throw new InvalidOperationException("Use restore-backup --id <backup id>.");
                 if(desktop && command!="play") throw new InvalidOperationException("--desktop is only valid with play.");
                 if(desktop) { var log=Desktop.OpenLog(); progress=line=>log(LinuxMessages.Adapt(line)); }
+                if(command=="play" && !desktop && !json) Console.Error.WriteLine(Texts.FreeNoticeWithUrl);
                 return Run(command,source,prefixPath,wine,backupId,json,acceptWarning,deleteSaves,progress,desktop);
             } catch(Exception e) {
                 string message=LinuxMessages.Adapt(Messages.Friendly(e));

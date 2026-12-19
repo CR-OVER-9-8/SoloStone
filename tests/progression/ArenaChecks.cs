@@ -126,7 +126,7 @@ internal static class ArenaChecks
         Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); V3SaveVersion(root); LegacyDraft(root); PackageResume(root); Registry(root); Bot();
         StoredHistory(root); Premiums(root); V19Migration(root); ModeSlots(root);
         ArenaMatchChecks.Run(root);
-        Console.WriteLine("PASS Arena: deterministic draft, restart/retries, atomic rewards, tamper rejection, V15/V20 upgrades, V22 Arena v1/v2/v3 saves, NPC drafter");
+        Console.WriteLine("PASS Arena: deterministic draft, restart/retries, atomic rewards, tamper rejection, V15/V20 upgrades, current Arena v1/v2/v3 saves, NPC drafter");
     }
 
     private static void RetireAfterPackage(string root)
@@ -438,7 +438,7 @@ internal static class ArenaChecks
             Check(settled.ArenaWins == 12 && settled.ArenaMode == ArenaMode.Legacy, "historical 12th win settles");
             Check(profile.AcknowledgeRewardPresentation(settled.Id), "Legacy match acknowledgement");
         }
-        Check(v19.SequenceEqual(File.ReadAllBytes(path + ".v19.bak")), "V22 upgrade keeps a byte-exact V19 backup");
+        Check(v19.SequenceEqual(File.ReadAllBytes(path + ".v19.bak")), "schema upgrade keeps a byte-exact V19 backup");
         using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true);
             Check(service.View().Mode == ArenaMode.Legacy && service.View().Reward.Wins == 12
@@ -794,8 +794,8 @@ internal static class ArenaChecks
         using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true);
             Check(service.View().Mode == ArenaMode.Regular && service.View().Phase == ArenaPhase.Ready
-                && profile.ArenaRun.RulesVersion == 3 && Read(path).Version == 22,
-                "the next run persists as Regular v3 on V22");
+                && profile.ArenaRun.RulesVersion == 3 && Read(path).Version == LocalProfile.SaveVersion,
+                "the next run persists as Regular v3 on the current schema");
             SettleLosses(profile, service);
             Check(service.View().Phase == ArenaPhase.RewardPending && service.View().Losses == 2, "Regular v3 settles at two losses");
             Ok(service.AcknowledgeReward(service.View().RunId));

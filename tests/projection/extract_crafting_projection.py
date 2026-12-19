@@ -23,7 +23,8 @@ parts = []
 for name, text in [('AddNativePremiumGrants', source), ('ProjectMedal', source), ('CompleteGameplayMedal', source), ('OwnsGameplayRank', source), ('ProjectOpponentLadder', source), ('CollectionPacket', source), ('CraftingRecipe', source), ('ReprojectCraftingDecks', source), ('ProjectCraftingRecipe', source),
                    ('RememberReducedCraftingRecipe', source), ('CraftingRecipeSignature', source),
                    ('ApplyCraftingChanges', source), ('CopyCraftingDeck', source), ('RefreshCraftingOwnership', save),
-                   ('ProjectMissingDraftCards', save), ('RestoreSavedPremiums', save), ('RestoreDraftVersions', save),
+                   ('ProjectCoreLockReason', source), ('SaveLocalDraftName', editor),
+                   ('ProjectMissingDraftCards', save), ('RestoreSavedPremiums', save), ('RestoreDraftVersions', save), ('CommitLocalDraftName', save),
                    ('IsFabledCompanionSlot', save), ('AlignFabledCompanions', save), ('RefreshUpgradedDecks', save), ('IsUnrestoredCraftingRecipe', editor),
                    ('ProjectSideboards', save), ('DeckEntries', save), ('ReadSideboards', save), ('NativeBaseHero', save)]:
     method = block(text, r'    (?:internal|private) static [^\n]+ ' + name + r'\(')
@@ -64,6 +65,7 @@ def expression(source, name):
 
 # ProjectMissingDraftCards compares per-version entries before refilling a draft.
 parts.extend(expression(save, name) for name in ('EntryKey', 'SameDeckIds', 'SameDeckEntries'))
+parts.append(expression(source, 'CoreLockText'))
 crafting = (root / 'plugin/NativeCrafting.cs').read_text()
 synchronize = block(crafting, r'    private static void Synchronize\(')
 rematch = (root / 'plugin/LocalRematch.cs').read_text()
@@ -77,3 +79,8 @@ if any(method is None for method in coin_methods):
     raise ValueError('Missing native coin projection method')
 with Path(sys.argv[1]).open('a') as output:
     output.write('\ninternal static partial class NativeCoinsHarness {\n' + '\n'.join(coin_methods) + '\n}\n')
+    hero_methods = [block(cosmetics, r'    private static [^\n]+ ' + name + r'\(')
+                    for name in ('CosmeticFavorites', 'SetLocalHeroFavorite', 'QuickEquipHero', 'ApplyLocalHeroFavorite')]
+    if any(method is None for method in hero_methods):
+        raise ValueError('Missing native hero projection method')
+    output.write('\ninternal static partial class NativeHeroesHarness {\n' + '\n'.join(hero_methods) + '\n}\n')

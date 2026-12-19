@@ -14,6 +14,12 @@ namespace SoloStone
         public const string BeforeBody = "• Hearthstone is installed through Battle.net.\r\n• Battle.net and Hearthstone are closed.\r\n• Choose Windows Firewall or AppContainer (Beta) before installing.";
         public const string LegalLine = "Includes no Hearthstone program files, art or sound. Card names and text belong to Blizzard (see NOTICE).";
         public const string FanNotice = "Unofficial fan project, not affiliated with Blizzard. Offline only; use at your own risk.";
+        public const string ProjectUrl = "https://github.com/KeyStarr/SoloStone";
+        public const string ProjectLinkText = "GitHub";
+        public const string FreeNoticePrefix = "SoloStone is a free, community-driven project (";
+        public const string FreeNoticeSuffix = "). It will never cost money or ask for payment — if someone sold this to you, you were scammed.";
+        public const string FreeNotice = FreeNoticePrefix + ProjectLinkText + FreeNoticeSuffix;
+        internal const string FreeNoticeWithUrl = FreeNoticePrefix + ProjectUrl + FreeNoticeSuffix;
         public const string FolderTitle = "Your Hearthstone folder";
         public const string FolderHint = "Not sure where it is? In Battle.net, open Hearthstone, click the gear next to Play, then Show in Explorer.";
         public const string FolderHelp = "Choose the folder where Hearthstone is installed. SoloStone only reads it.";

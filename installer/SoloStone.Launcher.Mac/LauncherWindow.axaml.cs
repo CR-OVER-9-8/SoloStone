@@ -617,6 +617,8 @@ namespace SoloStone
 
         // ---- Utility & uninstall handlers ----
 
+        void OnOpenProject(object sender, RoutedEventArgs e) => MacHost.OpenUrl(Texts.ProjectUrl);
+
         void OnOpenSaves(object sender, RoutedEventArgs e)
         {
             Directory.CreateDirectory(MacHost.SaveRoot);

@@ -63,6 +63,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             try
             {
             using var wave = game.History ? game.PowerHistory.DamageWave(entities.Count) : null;
+            // Each simultaneous wave sees the same multiplier even when its first hit kills an Artificer.
+            int? artificers = source is Spell && entities.Count > 1 ? SpellDamageRules.CountMoargArtificers(game) : null;
 
 			for (int i = 0; i < entities.Count; i++)
 			{
@@ -78,7 +80,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				game.Log(LogLevel.WARNING, BlockType.ACTION, "DamageTask",
 					!game.Logging ? "" : $"Amount is {amount} damage of {source}.");
 
-				Generic.DamageCharFunc.Invoke(source as IPlayable, entities[i] as ICharacter, amount, SpellDmg);
+				Generic.DamageCharacter(source as IPlayable, entities[i] as ICharacter, amount, SpellDmg, artificers);
 			}
             }
             finally { if (collectLifesteal) HealingRules.EndDamage(source as IPlayable); }

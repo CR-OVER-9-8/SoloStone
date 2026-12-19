@@ -15,6 +15,17 @@ internal static class CraftingProjectionTests
     }
     internal static void Run()
     {
+        var neutralUnlock = NativeUIProjection.LockedCoreUnlock("Core_UNG_072", 0, 0);
+        var classUnlock = NativeUIProjection.LockedCoreUnlock("CORE_EX1_559", 0, 0);
+        Check(neutralUnlock?.Hero == "" && neutralUnlock.Threshold == 13 && classUnlock?.Hero == "HERO_08" && classUnlock.Threshold == 10
+            && NativeUIProjection.LockedCoreUnlock("Core_UNG_072", 0, 1) == null
+            && NativeUIProjection.LockedCoreUnlock("Core_UNG_072", 1, 0) == null
+            && NativeUIProjection.LockedCoreUnlock("UNG_072", 0, 0) == null,
+            "Core lock hints use class or combined progression only for locked Normal Core cards");
+        Check(NativeUIProjection.DeckCopyLimitReached(new[] { "JAIL_319" }, "JAIL_319")
+            && !NativeUIProjection.DeckCopyLimitReached(new[] { "CS2_182" }, "CS2_182")
+            && NativeUIProjection.DeckCopyLimitReached(new[] { "CS2_182", "CS2_182" }, "CS2_182"),
+            "native copy-count guard uses the card's playset across versions");
         var duplicatePacket = NativeUIProbe.CollectionPacket(new[] {
             new KeyValuePair<string, int>("CATA_458", 1), new KeyValuePair<string, int>("CATA_458", 2) });
         Check(duplicatePacket.Stacks.Count == 1 && duplicatePacket.Stacks.Single().Count == 3,
@@ -36,6 +47,14 @@ internal static class CraftingProjectionTests
         string root = Path.Combine(Path.GetTempPath(), "craft-projection-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try {
+        using (var normal = new LocalProfile(Path.Combine(root, "regular-portraits.xml")))
+        using (var sandbox = new LocalProfile(Path.Combine(root, "sandbox-portraits.xml"), new ProfileOptions { AllCosmetics = true }))
+        {
+            Check(LocalShop.EarnedPortraitIds.All(id => !NativeUIProjection.OwnsEarnedPortrait(normal, id)
+                && NativeUIProjection.OwnsEarnedPortrait(sandbox, id)),
+                "offline portrait ownership exposes every sandbox ranked and Feat skin");
+            NativeUIProbe.CheckCoreLockRendering(normal);
+        }
         foreach (bool loaner in new[] { false, true })
         foreach (bool fabled in new[] { false, true })
         {
@@ -51,6 +70,8 @@ internal static class CraftingProjectionTests
                 saved = profile.GetDraft(draft.Id);
             }
             string before = Xml(saved);
+            if (!loaner && !fabled)
+                NativeUIProbe.CheckRenameProjection(profile, saved);
             byte[] bytes = loaner ? Array.Empty<byte>() : File.ReadAllBytes(path);
             NativeUIProbe.SetCraftingRecipe(profile, saved, loaner);
             var native = new CollectionDeck(saved);
@@ -115,8 +136,8 @@ internal static class CraftingProjectionTests
             {
                 NativeUIProbe.ApplyCraftingChanges(new() { new() { cardID = "CS2_182", premium = TAG_PREMIUM.NORMAL,
                     count = 1, modificationType = CollectionManager.CardModification.ModificationType.Add } });
-                Check(native.GetSlots().All(slot => slot.Owned) && native.GetCardsWithCardID().Count == 2,
-                    "crafting final missing copy clears every ghost without dropping cards");
+                Check(native.GetSlots().Count == 1 && native.GetSlots().Single().Owned && native.GetSlots().Single().Count == 2,
+                    "crafting final missing copy stacks both owned copies in one row");
                 EditorSave(profile, native, saved);
                 Check(before.SequenceEqual(File.ReadAllBytes(splitPath)), "fully owned recipe remains unchanged on save");
             }
@@ -339,10 +360,83 @@ internal static class CraftingProjectionTests
 internal static partial class NativeUIProbe
 {
     private static readonly Dictionary<long, string> unrestoredCraftingRecipes = new();
+    private static bool active = true;
     private static LocalProfile Profile;
+    internal static void CheckCoreLockRendering(LocalProfile profile)
+    {
+        Profile = profile;
+        var renderer = new CollectionCardLock();
+        var classTile = new CollectionCardVisual("CORE_EX1_559");
+        var neutralTile = new CollectionCardVisual("Core_UNG_072");
+        void UnownedCardRefresh(CollectionCardVisual visual)
+        {
+            renderer.UpdateLockVisual(visual.GetActor(), CollectionCardVisual.LockType.NONE, null);
+            ProjectCoreLockReason(visual, CollectionCardVisual.LockType.NONE, renderer);
+        }
+        try
+        {
+            LocalUiText.LocaleProvider = () => "enUS";
+            UnownedCardRefresh(classTile);
+            if (renderer.Text != "Unlocks at Mage level 10") throw new Exception("English class Core lock was not rendered.");
+            UnownedCardRefresh(neutralTile);
+            if (renderer.Text != "Unlocks at combined class level 13") throw new Exception("English neutral Core lock was not rendered.");
+            GameStrings.Mage = "法师";
+            LocalUiText.LocaleProvider = () => "zhCN";
+            UnownedCardRefresh(classTile);
+            if (renderer.Text != "法师达到10级后解锁") throw new Exception("Chinese class Core lock was not rendered.");
+            UnownedCardRefresh(neutralTile);
+            if (renderer.Text != "职业总等级达到13级后解锁") throw new Exception("Chinese neutral Core lock was not rendered.");
+            CollectionManager.Get().Counts["Core_UNG_072"] = 1;
+            UnownedCardRefresh(neutralTile);
+            if (renderer.Text != null) throw new Exception("The lock plate must clear after the unlock reaches native ownership.");
+            CollectionManager.Get().Counts.Remove("Core_UNG_072");
+            neutralTile.Shown = false;
+            UnownedCardRefresh(neutralTile);
+            if (renderer.Text != null) throw new Exception("A hidden Core tile drew a lock plate.");
+            Console.WriteLine("PASS native Core lock projection renders English and Chinese and clears on unlock");
+        }
+        finally
+        {
+            LocalUiText.LocaleProvider = null;
+            GameStrings.Mage = "Mage";
+            Profile = null;
+        }
+    }
     private static readonly HashSet<string> Heroes = new(LocalDecks.PlayerHeroes, StringComparer.Ordinal);
     internal static LocalProfile RewardProfile => Profile;
     private static readonly Dictionary<long, LocalDeck> decks = new();
+    private static readonly NetCache.NetCacheDecks headers = new();
+    private static NetCache.NetCacheDecks DeckHeaders() => headers;
+    private static Exception renameError;
+    private static void ReportDeckError(string operation, long id, Exception error) => renameError = error;
+    private static void ReportSaveRefreshError(long id, Exception error) => throw error;
+
+    internal static void CheckRenameProjection(LocalProfile profile, LocalCustomDeck saved)
+    {
+        SetCraftingRecipe(profile, saved, false);
+        var working = new CollectionDeck(saved) { Name = "Handlock" };
+        var baseline = new CollectionDeck(saved);
+        CollectionManager.Get().Baselines[saved.Id] = baseline;
+        var header = new NetCache.DeckHeader { ID = saved.Id, Name = saved.Name };
+        headers.Decks.Add(header);
+        renameError = null;
+        SaveLocalDraftName(working, saved);
+        var reopened = new CollectionDeck(profile.GetDraft(saved.Id));
+        if (renameError != null || reopened.Name != "Handlock" || baseline.Name != reopened.Name || header.Name != reopened.Name)
+            throw new Exception("Done did not project the saved name to the editor, base deck and deck list.");
+        working.Name = "";
+        SaveLocalDraftName(working, profile.GetDraft(saved.Id));
+        var after = profile.GetDraft(saved.Id);
+        if (renameError is not ArgumentException || after.Name != reopened.Name || working.Name != reopened.Name
+            || baseline.Name != reopened.Name || header.Name != reopened.Name || working.NameCompletions != 2
+            || !after.Cards.SequenceEqual(saved.Cards) || after.SourceRecipeId != saved.SourceRecipeId
+            || SideboardSignature(after.Sideboards) != SideboardSignature(saved.Sideboards))
+            throw new Exception("Rejected rename must restore the prior name and preserve deck contents.");
+        CommitLocalDraftName(profile, after, saved.Name);
+        headers.Decks.Clear();
+        Console.WriteLine("PASS name-only save projects Done and restores the name after rejection");
+    }
+
     internal static void SetCraftingRecipe(LocalProfile profile, LocalCustomDeck saved, bool loaner)
     {
         Profile = profile;
@@ -357,6 +451,8 @@ internal static partial class NativeUIProbe
 internal sealed class CollectionDeck
 {
     internal CollectionDeck MainDeck;
+    internal int NameCompletions;
+    internal void OnNameChangeComplete() => NameCompletions++;
     internal long ID;
     internal string Name, HeroCardID;
     internal List<string> Cards;
@@ -440,6 +536,7 @@ internal sealed class CollectionDeck
 internal sealed class CollectionDeckSlot
 {
     internal string CardID;
+    internal int Index { get; set; }
     private Dictionary<TAG_PREMIUM, int> counts = new();
     internal int Count => counts.Values.Sum();
     internal int NumSubCards;
@@ -466,6 +563,8 @@ internal sealed class CollectionManager
     internal int GetNumCopiesInCollection(string id, TAG_PREMIUM premium, int variantId = 0) => premium == TAG_PREMIUM.NORMAL
         ? Counts.GetValueOrDefault(id) : PremiumCounts.GetValueOrDefault((id, premium));
     internal int GetOwnedCount(string id, TAG_PREMIUM premium) => GetNumCopiesInCollection(id, premium);
+    internal CollectibleCard CollectionCard(string id, TAG_PREMIUM premium) =>
+        new() { OwnedCount = GetOwnedCount(id, premium), TrialCount = GetTrialCardCount(id, premium) };
     internal int GetTrialCardCount(string id, TAG_PREMIUM premium, int variantId = 0) => 0;
     internal sealed class CardModification
     {
@@ -536,7 +635,33 @@ internal static partial class NativeCrafting
     private sealed class EmptyLedger : ICraftingLedger { public IReadOnlyDictionary<string, int> OwnedCounts() => new Dictionary<string, int>(); public int OwnedCount(string id) => 0; }
     internal static void Remove(string id) => Synchronize(new EmptyLedger(), new[] { id });
 }
-internal sealed class EntityDef { internal string CardId; }
+internal sealed class EntityDef { internal string CardId; internal string GetCardId() => CardId; }
+internal sealed class Actor(string id)
+{
+    internal EntityDef GetEntityDef() => new() { CardId = id };
+    internal TAG_PREMIUM GetPremium() => TAG_PREMIUM.NORMAL;
+}
+internal static class CollectionUtils { internal enum ViewMode { CARDS } }
+internal sealed class CollectionCardVisual(string id)
+{
+    internal enum LockType { NONE, NOT_PLAYABLE }
+    internal bool Shown = true;
+    internal bool IsShown() => Shown;
+    internal CollectionUtils.ViewMode GetVisualType() => CollectionUtils.ViewMode.CARDS;
+    internal Actor GetActor() => new(id);
+}
+internal sealed class CollectionCardLock
+{
+    internal string Text;
+    internal void UpdateLockVisual(Actor actor, CollectionCardVisual.LockType type, string reason) =>
+        Text = type == CollectionCardVisual.LockType.NONE ? null : reason;
+}
+internal sealed class CollectibleCard { internal int OwnedCount, TrialCount; }
+internal static class GameStrings
+{
+    internal static string Mage = "Mage";
+    internal static string Get(string key) => key == "GLOBAL_CLASS_MAGE" ? Mage : key;
+}
 internal sealed class CollectionDeckTray
 {
     internal static int Refreshes, IndicatorRefreshes;

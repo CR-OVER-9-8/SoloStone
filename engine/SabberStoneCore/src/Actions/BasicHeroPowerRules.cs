@@ -77,6 +77,11 @@ namespace SabberStoneCore.Actions
             if (power == null || power.Controller.Hero?.HeroPower != power) return;
             power.RevokeExtraUse();
             power.ActivatedTrigger?.Remove();
+            if (power.Card[GameTag.CHOOSE_BOTH] > 0 && power.OngoingEffect != null)
+            {
+                power.OngoingEffect.Remove();
+                power.Game.AuraUpdate();
+            }
             if (power.Card.Id != "BE_004p") return;
             power.OngoingEffect?.Remove();
             foreach (var actor in power.Controller.Hero.AppliedEnchantments?.Where(e => e.Creator?.Id == power.Id
@@ -114,9 +119,21 @@ namespace SabberStoneCore.Actions
             EnrollPowerAuras(controller, power);
         }
 
+        internal static void DetachPowerAuras(HeroPower power)
+        {
+            foreach (var aura in LeafAuras(power.Game.Auras).Where(a =>
+                a.Type == AuraType.HEROPOWER || a.Type == AuraType.OP_HEROPOWER).ToArray())
+                aura.DeApply(power);
+        }
+
         public static void EnrollPowerAuras(Controller c, HeroPower power)
         {
             ActivatePowerTrigger(power);
+            if (power.Card[GameTag.CHOOSE_BOTH] > 0 && power.OngoingEffect == null)
+            {
+                power.Power.Aura.Activate(power);
+                c.Game.AuraUpdate();
+            }
             foreach (var aura in LeafAuras(c.Game.Auras).Where(a =>
                 a.Type == AuraType.HEROPOWER && a.Owner.Controller == c ||
                 a.Type == AuraType.OP_HEROPOWER && a.Owner.Controller.Opponent == c).ToArray())

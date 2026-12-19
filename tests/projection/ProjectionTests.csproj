@@ -4,6 +4,9 @@
     <Compile Include="../../plugin/DeckStats.cs" Link="DeckStats.cs" /><Compile Include="../../plugin/LocalAchievements.cs" Link="LocalAchievements.cs"/><Compile Include="../../plugin/LocalProfileAchievements.cs" Link="LocalProfileAchievements.cs"/><Compile Include="../../plugin/LocalProfileCheats.cs"/><Compile Include="../../plugin/ProfileCatalog.cs"/><Compile Include="../../plugin/OfflineGuard.cs"/>
     <Compile Include="../../plugin/LocalClassRewards.cs" /><Compile Include="../../plugin/LocalDecks.cs"/><Compile Include="../../plugin/LocalDeckCards.cs"/><Compile Include="../../plugin/LocalEconomy.cs"/><Compile Include="../../plugin/StableSeed.cs" /><Compile Include="../../plugin/LocalCardCatalog.cs"/></ItemGroup><PropertyGroup><DefineConstants>$(DefineConstants);ENGINE_SOURCE</DefineConstants></PropertyGroup><ItemGroup><ProjectReference Include="../../engine/SabberStoneCore/SabberStoneCore.csproj" /></ItemGroup>
   <ItemGroup>
+    <Compile Include="../../plugin/LocalUiText.cs" />
+    <Compile Include="../../plugin/NativeStrings.cs" />
+    <EmbeddedResource Include="../../data/ui-strings/enUS.json;../../data/ui-strings/zhCN.json" LogicalName="SoloStone.Ui.%(Filename)%(Extension)" />
     <Compile Include="../../plugin/BoardChoice.cs" Link="BoardChoice.cs" />
     <Compile Include="../../plugin/RecipeLibrary.cs" Link="RecipeLibrary.cs" />
     <Compile Include="../../plugin/LocalShop.cs" Link="LocalShop.cs" />

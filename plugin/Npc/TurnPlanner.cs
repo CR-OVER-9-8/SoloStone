@@ -25,6 +25,9 @@ internal sealed class TurnLine
     private TurnLine parent;
     // The line this one extends (own beam only); kept so a released line can rebuild its clone.
     internal TurnLine Origin;
+    internal TurnLine FreeFaceParent;
+    internal double? ValueBeforeReply;
+    internal double SettledValue => ValueBeforeReply ?? Value;
     private string effectsKey, combatKey, attacksKey, survivorsKey, combatOutcomeKey;
     private int[] handIds;
     private string handCommitment;
@@ -33,6 +36,7 @@ internal sealed class TurnLine
     private int boardCount = -1;
     internal bool Expanded, Completed, UnverifiedWin, UncertifiedEndTurnWin;
     internal bool PublicBoardSafe;
+    internal BotAction EndTurnAction; // Keep finalization independent of released engine states.
     internal FairBotState State
     {
         get { while (!RebuildStep()) { } return state; }
@@ -113,6 +117,8 @@ internal sealed class TurnLine
     internal double Value, Preference;
     internal double PublicAttackMargin, PublicAttackDamage;
     internal double? Survival;
+    internal IReadOnlyList<ReplyLethalWitness> LethalWitnesses;
+    internal bool HasUntestedLoss, SurvivalOverrideVerified;
     internal double Resistance;
     internal long FaceDamage;
     internal int UnusedResources;
@@ -156,7 +162,7 @@ internal sealed class TurnBeam : INodeJob
     private readonly DeckPlanEvaluator plan;
     private readonly GoldenPublicInputs inputs;
     private readonly ArenaPlay arena;
-    private readonly bool endTurn, dedupe, prune, release, defensiveDiversity, allocation, faceTie, faceCounts;
+    private readonly bool endTurn, dedupe, prune, release, defensiveDiversity, allocation, keepAttacks, faceTie, faceCounts;
     private readonly long rootEnemyLife;
     private readonly HashSet<int> rootFriendlyMinions;
     private readonly int cap, width;
@@ -190,7 +196,8 @@ internal sealed class TurnBeam : INodeJob
         bool faceTieBreak = false, ArenaPlay arena = null)
     {
         this.arena = arena;
-        allocation = attackAllocation && !endTurn && state.Facts.Opponent.Board.Count > 0;
+        keepAttacks = attackAllocation && !endTurn;
+        allocation = keepAttacks && state.Facts.Opponent.Board.Count > 0;
         faceTie = faceTieBreak && !endTurn;
         if (faceTie) {
             rootEnemyLife = (long)state.Facts.Opponent.Hero.Health + state.Facts.Opponent.Hero.Armor;
@@ -250,7 +257,7 @@ internal sealed class TurnBeam : INodeJob
                 double? secretValue = verification.SecretHeuristicValue;
                 verification = null; pendingWin = null;
                 if (found) {
-                    if (projectedWin) winner.Actions.Add(winner.State.Actions.First(a => a.Type == PlayerTaskType.END_TURN));
+                    if (projectedWin) winner.Actions.Add(winner.EndTurnAction);
                     Win(winner); return;
                 }
                 // Secret replay supplies a heuristic expectation; other uncertified terminal samples keep their prefix estimate.
@@ -341,8 +348,11 @@ internal sealed class TurnBeam : INodeJob
                 (firstAction == null || node.Actions.Count > 0 || a.Equals(firstAction))
                 && (a.Type != PlayerTaskType.PLAY_CARD || !heldSources.Contains(a.Source))).ToArray(); node.Expanded = true;
             if (prune) legal = Prune(node.State.Facts, legal);
-            if (!endTurn && (firstAction == null || node.Actions.Count > 0)
-                && (legal.Any(a => a.Type == PlayerTaskType.END_TURN) || legal.Length == 0)) Leaves.Add(node);
+            if (!endTurn) {
+                node.EndTurnAction = legal.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
+                if ((firstAction == null || node.Actions.Count > 0) && (node.EndTurnAction != null || legal.Length == 0))
+                    Leaves.Add(node);
+            }
             if (legal.Length == 0) { node.Completed = true; if (endTurn) Leaves.Add(node); parent++; return; }
             // Bound action families first, then retain meaningful placements within each family.
             var facts = node.State.Facts;
@@ -352,7 +362,7 @@ internal sealed class TurnBeam : INodeJob
                 .Select(x => x.Action).GroupBy(a => a.WithoutPosition).ToArray();
             var selectedFamilies = families.Take(width * 2);
             // An available cheap hit must not disappear behind dozens of spell targets/placements.
-            if (allocation) selectedFamilies = selectedFamilies.Concat(families.Skip(width * 2).Where(g => TurnLine.IsAttack(g.First())));
+            if (keepAttacks) selectedFamilies = selectedFamilies.Concat(families.Skip(width * 2).Where(g => TurnLine.IsAttack(g.First())));
             actions = selectedFamilies.SelectMany(g => Placements(facts, g)).ToArray();
             action = 0;
         }
@@ -368,6 +378,9 @@ internal sealed class TurnBeam : INodeJob
         if (defensiveDiversity) SetAttackMargin(line, child.Facts);
         if (faceTie) line.TurnFace = TurnFace(child.Facts);
         line.Actions.Add(selected);
+        if (keepAttacks && selected.Type == PlayerTaskType.MINION_ATTACK && selected.Target == node.State.Facts.Opponent.Hero.EntityId
+            && child.CanExpand && !child.HasPendingChoice && FreeFaceHit(node.State.Facts, child.Facts, selected.Source))
+            line.FreeFaceParent = node;
         if (!endTurn) TurnSearchTrace.Observe?.Invoke("generated", line.Actions, line.Value);
         if (line.Actions.Count > Deepest) Deepest = line.Actions.Count;
         if (selected.Type == PlayerTaskType.CHOOSE && plan != null) {
@@ -391,6 +404,12 @@ internal sealed class TurnBeam : INodeJob
         else line.Release(dedupe && !ends, allocation);
         if (Nodes >= cap) { Capped = true; Finish(); }
     }
+    // A legal swing can still spend Stealth, trigger a Secret or cost a body. Check the actual fair
+    // child while both clones are held, before release and without another simulation.
+    private static bool FreeFaceHit(FairFacts before, FairFacts after, int source) =>
+        before.OpponentSecretCount == 0 && !before.Own.Board.Any(c => c.EntityId == source && c.Stealth)
+        && FastFinish.KeepsBoardOnFaceHit(before, after);
+
     // Coverage heuristic only; the unchanged reply search decides whether a public/prior threat is real.
     // Node accounting: a node is one built child state plus its evaluation. Like PublicBoardSurvives, margin is
     // per-node evaluation work (exact blocker allocation + cached public allowance), not a new state, so it adds no
@@ -417,7 +436,7 @@ internal sealed class TurnBeam : INodeJob
         if (endTurn) { Win(line); return; } // ReplyModel verifies opponent lethal itself.
         var witness = new List<BotAction>(line.Actions);
         if (projected) {
-            var end = line.State.Actions.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
+            var end = line.EndTurnAction = line.State.Actions.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
             // Unknown draws can still resolve an endpoint, but cannot provide a verified executable witness.
             if (end == null) { RejectWin(line); return; }
             witness.Add(end);
@@ -592,6 +611,10 @@ public sealed class TurnPlannerJob : INodeJob
     private readonly TurnBeam beam;
     private List<TurnLine> leaves;
     private ReplyJob reply;
+    private Queue<TurnLine> survivalOverrides;
+    private int witnessIndex;
+    private FairBotState witnessParentEnd;
+    private LethalJob witnessVerification;
     private int index, steps, originalFinalistCount;
     private readonly List<TurnLine> scored = new List<TurnLine>();
     internal static string HandCommitment(IEnumerable<int> hand, IReadOnlyDictionary<int, string> kinds) =>
@@ -714,6 +737,10 @@ public sealed class TurnPlannerJob : INodeJob
             if (replyLimit == 0) { Finish(); return; }
         }
         else if (replyLimit == 0) { Finish(); return; }
+        else if (survivalOverrides != null) {
+            StepSurvivalOverride();
+            if (survivalOverrides.Count == 0) { Finish(); return; }
+        }
         else if (leaves == null) {
             // Retain a hold line alongside different levels of commitment; static board value alone would prune every AoE escape.
             var sorted = beam.ScoredLeaves.Where(n => !n.UnverifiedWin).OrderByDescending(n => n.Value).ThenByDescending(n => n.Preference).ThenByDescending(n => n.TurnFace).ThenBy(n => n.Actions.Count).ThenBy(n => n.Key, StringComparer.Ordinal).ToList();
@@ -796,7 +823,10 @@ public sealed class TurnPlannerJob : INodeJob
                     // shared reserve (NodeAllowance adds a per-sample worst-case witness since 4a1a88d4, ~2.5x at master).
                     // An unadmitted, never-priced line must not stay a finalist.
                     if (index >= normalReplyLimit && cap - steps < finalist.RebuildNodes +
-                        ReplyModel.SearchAllowance(replyK, replyNodes, root.HasOwnSecrets)) { leaves.RemoveAt(index); Finish(); return; }
+                        ReplyModel.SearchAllowance(replyK, replyNodes, root.HasOwnSecrets)) {
+                        leaves.RemoveAt(index); StartSurvivalOverrides();
+                        return;
+                    }
                     if (!finalist.Holds) {
                         finalist.RebuildStep();
                         if (steps >= cap) Finish();
@@ -808,7 +838,9 @@ public sealed class TurnPlannerJob : INodeJob
             }
             if (!reply.IsDone) reply.StepNode();
             if (reply.IsDone) {
-                var line = leaves[index++]; line.Value = reply.Value; line.Survival = reply.Survival;
+                var line = leaves[index++]; line.ValueBeforeReply = line.Value;
+                line.Value = reply.Value; line.Survival = reply.Survival;
+                line.LethalWitnesses = reply.LethalWitnesses; line.HasUntestedLoss = reply.HasUntestedLoss;
                 if (line.Survival.HasValue && GoldenAblation.SoftVeto) {
                     // Probability-weighted loss instead of a lexicographic veto of every risky line.
                     line.Value = reply.Value - (1 - line.Survival.Value) * 400; line.Survival = null;
@@ -827,10 +859,8 @@ public sealed class TurnPlannerJob : INodeJob
                 scored.Add(line); reply = null;
             }
         }
-        else {
-            if (!ExtendHoldComparison() && !Refill()) { Finish(); return; }
-        }
-        if (steps >= cap) Finish();
+        else if (!ExtendHoldComparison() && !Refill()) StartSurvivalOverrides();
+        if (!IsDone && steps >= cap) Finish();
     }
     // Pass validation owns pass + static leader (or best continuation if pass leads). Resolve those
     // slots first; at three replies the optional hold must yield to defense, never the reserved defense.
@@ -909,7 +939,7 @@ public sealed class TurnPlannerJob : INodeJob
     }
     internal PlannedTurn StopSearch()
     {
-        if (!IsDone) Finish(true);
+        if (!IsDone) Finish(stopped: true);
         return Result;
     }
     private IEnumerable<TurnLine> Candidates()
@@ -927,18 +957,84 @@ public sealed class TurnPlannerJob : INodeJob
         }
         return uncertainWins.Length == 0 ? scored : scored.Concat(uncertainWins);
     }
+    private static bool HasBetterSettledValue(TurnLine hit) =>
+        !hit.UnverifiedWin && hit.FreeFaceParent != null && !hit.FreeFaceParent.UnverifiedWin
+        && hit.SettledValue > hit.FreeFaceParent.SettledValue;
+
+    private static bool ImprovesWithFreeFaceHit(TurnLine hit) =>
+        HasBetterSettledValue(hit) && CanOverrideSurvival(hit.FreeFaceParent, hit);
+
+    private static bool CanOverrideSurvival(TurnLine parent, TurnLine hit) =>
+        (hit.Survival ?? 1) >= (parent.Survival ?? 1) || hit.SurvivalOverrideVerified;
+
+    private void StartSurvivalOverrides()
+    {
+        if (steps >= cap) { Finish(); return; }
+        survivalOverrides = new Queue<TurnLine>(scored.Where(hit => HasBetterSettledValue(hit)
+            && (hit.Survival ?? 1) < (hit.FreeFaceParent.Survival ?? 1)
+            && !hit.HasUntestedLoss && hit.LethalWitnesses?.Count > 0));
+        if (survivalOverrides.Count == 0) Finish();
+    }
+
+    private void StepSurvivalOverride()
+    {
+        var hit = survivalOverrides.Peek();
+        // #596: bounded search can miss the same lethal against the parent. Replay each witness there.
+        // The planner charges parent rebuild, settlement, sample setup and each replay node separately.
+        try {
+            if (witnessParentEnd == null) {
+                var parent = hit.FreeFaceParent;
+                if (!parent.Holds) { parent.RebuildStep(); return; }
+                witnessParentEnd = parent.State.ForReplyEndTurn();
+                return;
+            }
+            if (witnessVerification == null) {
+                var witness = hit.LethalWitnesses[witnessIndex];
+                var root = ReplyModel.SampleRoots(witnessParentEnd, witness.Sample, witness.Seed, witness.KeepDeckOrder).Actual;
+                witnessVerification = LethalJob.Verify(root, witness.Line, ReplyModel.VerificationAllowance(witness.Line.Count),
+                    measureReplies: true);
+                return;
+            }
+            witnessVerification.StepNode();
+            if (!witnessVerification.IsDone) return;
+            if (witnessVerification.VerifiedReplyWinShare == 1 && witnessVerification.UntestedReplyShare == 0) {
+                witnessIndex++;
+                if (witnessIndex < hit.LethalWitnesses.Count) { witnessVerification = null; return; }
+                hit.SurvivalOverrideVerified = true;
+            }
+        }
+        catch (Exception error) when (!(error is OutOfMemoryException)) { }
+        survivalOverrides.Dequeue(); witnessIndex = 0; witnessParentEnd = null; witnessVerification = null;
+    }
+
+    internal static TurnLine SelectBest(IReadOnlyList<TurnLine> candidates) =>
+        ExtendWithFreeFaceHit(TurnLine.Rank(candidates).FirstOrDefault(), candidates);
+
+    private static TurnLine ExtendWithFreeFaceHit(TurnLine best, IReadOnlyList<TurnLine> candidates)
+    {
+        while (best != null) {
+            var extension = TurnLine.Rank(candidates.Where(n => n.FreeFaceParent == best))
+                .FirstOrDefault(ImprovesWithFreeFaceHit);
+            if (extension == null) break;
+            best = extension;
+        }
+        return best;
+    }
+
     private void Finish(bool stopped = false)
     {
+        witnessParentEnd = null; witnessVerification = null;
         var candidates = Candidates().ToList();
         var best = TurnLine.Rank(candidates).FirstOrDefault();
-        bool interrupted = steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
+        bool interrupted = stopped || steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
         var original = best;
         bool comparable = (profile.Arena != null || TurnSearchTrace.Finalists != null) &&
-            !interrupted && !stopped && !comparePass && !root.HasPendingChoice && !HasVerifiedLethal &&
+            !interrupted && !comparePass && !root.HasPendingChoice && !HasVerifiedLethal &&
             (scored.Count == 0 || candidates.All(scored.Contains));
         if (comparable && profile.Arena != null)
             best = profile.Arena.Pick(best, candidates, root.Facts);
         if (best != null) TurnSearchTrace.Finalists?.Invoke(original, candidates, best, comparable, root.Facts);
+        best = ExtendWithFreeFaceHit(best, candidates);
         if (best == null) {
             var action = root.OrderedActions.FirstOrDefault();
             Result.Line = action == null ? new BotAction[0] : new[] { action };
@@ -948,11 +1044,10 @@ public sealed class TurnPlannerJob : INodeJob
             bool finished = (!best.UnverifiedWin || best.UncertifiedEndTurnWin) && best.Actions.LastOrDefault()?.Type != PlayerTaskType.END_TURN
                 && best.Actions.Count < TurnBeam.MaxLineActions
                 && (best.UncertifiedEndTurnWin || best.Completed);
-            // A released finished line rebuilds its clone for END_TURN (at most MaxLineActions Applies, as OFF always does).
-            // Under the flag an unfinished prefix, such as a partially rebuilt finalist, is returned without rebuilding.
-            var end = finished || !profile.Fixes.On("attack-allocation")
-                ? best.State.Actions.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN) : null;
-            if (end != null && finished) line.Add(end);
+            // Replan after a prefix if the beam saw a useful hit that the final comparison omitted.
+            if (finished && line.Count > 0 && profile.Fixes.On("attack-allocation")
+                && beam.ScoredLeaves.Any(n => n.FreeFaceParent == best && ImprovesWithFreeFaceHit(n))) finished = false;
+            if (finished && best.EndTurnAction != null) line.Add(best.EndTurnAction);
             Result.Line = GoldenData.Copy(line); Result.Value = best.Value;
         }
         Result.Nodes = steps;

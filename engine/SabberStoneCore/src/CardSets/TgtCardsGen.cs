@@ -81,7 +81,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_132_HUNTER", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_STEADY_SHOT,0},{PlayReq.REQ_MINION_OR_ENEMY_HERO,0}}, new Power
 			{
-				PowerTask = new DamageTask(3, EntityType.OP_HERO)
+				PowerTask = new CustomTask(BallistaShotDamage)
 			}));
 
 			// -------------------------------------- HERO_POWER - MAGE
@@ -3317,5 +3317,8 @@ namespace SabberStoneCore.CardSets
 			Neutral(cards);
 			NeutralNonCollect(cards);
 		}
+
+		private static void BallistaShotDamage(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack) =>
+			new DamageTask(3, target != null ? EntityType.TARGET : EntityType.OP_HERO).Process(game, c, source, target, stack);
 	}
 }

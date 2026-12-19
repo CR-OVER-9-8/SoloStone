@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 
+using System.Collections.Concurrent;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Tasks;
@@ -31,6 +32,13 @@ namespace SabberStoneCore.Enchants
 		public Trigger Trigger { get; set; }
 
 		public ISimpleTask PowerTask { get; set; }
+
+		private static readonly ConcurrentDictionary<int, int> CardEffectIndices = new ConcurrentDictionary<int, int>();
+
+		internal static void RegisterEffectIndex(int dbfId, int effectIndex) => CardEffectIndices[dbfId] = effectIndex;
+
+		internal static int? EffectIndexFor(Model.Card card) =>
+			card != null && CardEffectIndices.TryGetValue(card.AssetId, out int idx) ? idx : (int?)null;
 
 		public LocationActivation LocationActivation { get; set; }
         public LocationTargetKind BattlecryLocationTarget { get; set; }

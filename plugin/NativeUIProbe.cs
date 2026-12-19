@@ -174,6 +174,9 @@ internal static partial class NativeUIProbe
         // #184: fold Wild Classic tiles into their Core counterparts within the filtered results.
         harmony.Patch(Required(typeof(CollectionManager), "FilterOutCardWithCoreOrWondersCounterparts", new[] { typeof(List<CollectibleCard>) }),
             postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(MergeClassicReprints)));
+        harmony.Patch(Required(typeof(CollectionCardVisual), nameof(CollectionCardVisual.ShowLock),
+            new[] { typeof(CollectionCardVisual.LockType), typeof(string), typeof(bool), typeof(CollectionDeck) }),
+            postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(ProjectCoreLockReason)));
         Hook(harmony, typeof(TutorialDeathKnightDeckBuilding), "HasSeenTutorial", nameof(DeathKnightTipSeen), new[] { typeof(GameSaveKeySubkeyId) });
         Hook(harmony, typeof(TutorialDeathKnightDeckBuilding), "SetTutorialSeen", nameof(MarkDeathKnightTipSeen), new[] { typeof(GameSaveKeySubkeyId) });
         Hook(harmony, typeof(BnetBarMenuButton), "UpdateHighlight", nameof(HiddenMenuHighlight), Type.EmptyTypes);
@@ -659,6 +662,28 @@ internal static partial class NativeUIProbe
     }
     private static bool CorePlayableDef(EntityDef __0, ref bool __result) => CorePlayable(__0?.GetCardId(), ref __result);
 #endif
+
+    private static void ProjectCoreLockReason(CollectionCardVisual __instance, CollectionCardVisual.LockType __0,
+        CollectionCardLock ___m_cardLock)
+    {
+        // Native clears the lock for zero-copy cards. Use its lock plate for the hint without changing the tile's lock state.
+        if (!active || Profile == null || ___m_cardLock == null || __0 != CollectionCardVisual.LockType.NONE
+            || !__instance.IsShown() || __instance.GetVisualType() != CollectionUtils.ViewMode.CARDS) return;
+        Actor actor = __instance.GetActor();
+        string id = actor?.GetEntityDef()?.GetCardId();
+        if (!LocalCoreProgression.IsAvailable(id) || actor.GetPremium() != TAG_PREMIUM.NORMAL) return;
+        var card = CollectionManager.Get()?.CollectionCard(id, TAG_PREMIUM.NORMAL);
+        if (card == null || card.OwnedCount + card.TrialCount > 0) return;
+        var unlock = NativeUIProjection.LockedCoreUnlock(id, (int)TAG_PREMIUM.NORMAL, Profile.OwnedCount(id));
+        if (unlock != null)
+            ___m_cardLock.UpdateLockVisual(actor, CollectionCardVisual.LockType.NOT_PLAYABLE, CoreLockText(unlock));
+    }
+
+    private static string CoreLockText(CoreUnlock unlock) => unlock.Hero.Length == 0
+        ? LocalUiText.Format("collection.core.combined-level", "Unlocks at combined class level {0}", unlock.Threshold)
+        : LocalUiText.Format("collection.core.class-level", "Unlocks at {0} level {1}",
+            NativeStrings.ClassName(LocalCoreProgression.ClassName(unlock.Hero)), unlock.Threshold);
+
 #if STANDARD_PROOF
     private static bool ProofCardPlayable(string __0, ref bool __result)
     {

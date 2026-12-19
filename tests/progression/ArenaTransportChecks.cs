@@ -216,6 +216,19 @@ internal static partial class NativeArena
             Time.frameCount++; Update();
             Check(delivered == 1 && replies.Count == 0 && !mutationPending && service.View().PremiumsDisabled,
                 "delivery clears the mutation and persists the opt-out");
+            for (int slot = 2; slot <= ArenaRun.ExtraPicks; slot++) service.Redraft(slot, 0);
+            var edit = service.View();
+            var staleDeck = edit.Deck.Skip(1).Select(id => new LocalDeckCard { Id = id }).Append(
+                new LocalDeckCard { Id = before.CurrentRedraft.Single(), Premium = 1 }).ToList();
+            Network.Receive = id => {
+                SaveArenaDeckResponse save = null;
+                Check(id == SaveId && !SaveReply(ref save) && save.Decks.Cards.All(card => card.Def.Premium == 0),
+                    "edit reply normalizes stale Golden tray copies");
+            };
+            Check(edit.Phase == ArenaPhase.Editing && SaveEdit(edit, staleDeck)
+                && service.View().Phase == ArenaPhase.Ready && service.View().DeckPremiums.All(premium => premium == 0),
+                "Underground redraft can finish after premium opt-out with a stale tray");
+            Time.frameCount++; Update();
         } finally {
             Options.PremiumsDisabled = false;
             Network.Receive = previousReceive;

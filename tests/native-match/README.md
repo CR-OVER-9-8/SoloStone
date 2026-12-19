@@ -60,6 +60,11 @@ grants Skeletal Sidekick a Deathrattle. Trading it into Stormrook summons Ancien
 Turn, the NPC finishes its turn, and the player receives options. This is a reconstruction from the
 reported actions. The original Arena save and report ZIP are absent from this fixture.
 
+Run `dotnet run --project tests/native-match -- --shuffle-fx-only` without a local client export
+to check when generated cards fly together and when an intervening effect splits the shuffle.
+It checks the serialized packets for both seats, including revealed and hidden cards with stored
+minions. The broader shuffle suites also validate card IDs against the client export.
+
 ## Where the fixtures come from
 
 - Games are played on the engine from seeds and decks written in the test code. `fixtures/invisible-greenwing.json` is

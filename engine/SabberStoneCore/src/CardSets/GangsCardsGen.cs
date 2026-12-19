@@ -2332,7 +2332,7 @@ namespace SabberStoneCore.CardSets
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
-			// [CFM_685] Don Han'Cho - COST:7 [ATK:5/HP:6]
+			// [CFM_685] Don Han'Cho
 			// - Set: gangs, Rarity: legendary
 			// --------------------------------------------------------
 			// Text: <b>Battlecry:</b> Give a random minion in your hand +5/+5.
