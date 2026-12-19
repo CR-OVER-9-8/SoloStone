@@ -13,10 +13,16 @@ internal static class NativeWeaponDurabilityGate
     [ThreadStatic]
     private static bool _inDeferredFlush;
 
+    private sealed class DeferredWeaponTaskEntry
+    {
+        public PowerTask Task;
+        public PowerTaskList Origin;
+    }
+
     private static readonly HashSet<int> _blockingWeapons = new HashSet<int>();
     private static readonly Dictionary<int, float> _blockDeadline = new Dictionary<int, float>();
-    private static readonly Dictionary<int, List<PowerTask>> _deferredTasks = new Dictionary<int, List<PowerTask>>();
-    private static readonly Dictionary<int, AttackSpellController> _controllerByWeapon = new Dictionary<int, AttackSpellController>();
+    private static readonly Dictionary<int, List<DeferredWeaponTaskEntry>> _deferredTasks = new Dictionary<int, List<DeferredWeaponTaskEntry>>();
+    private static readonly Dictionary<int, List<AttackSpellController>> _controllersByWeapon = new Dictionary<int, List<AttackSpellController>>();
     private static readonly HashSet<AttackSpellController> _waitingMoveBack = new HashSet<AttackSpellController>();
     private static readonly HashSet<AttackSpellController> _finishedControllers = new HashSet<AttackSpellController>();
     private static readonly HashSet<AttackSpellController> _regularControllers = new HashSet<AttackSpellController>();
@@ -69,6 +75,53 @@ internal static class NativeWeaponDurabilityGate
             postfix: postfix != null ? new HarmonyMethod(typeof(NativeWeaponDurabilityGate), postfix) : null);
     }
 
+    private static void AddDeferredTask(int weaponId, PowerTask task, PowerTaskList origin)
+    {
+        if (weaponId <= 0 || task == null) return;
+        if (!_deferredTasks.TryGetValue(weaponId, out List<DeferredWeaponTaskEntry> list))
+        {
+            list = new List<DeferredWeaponTaskEntry>();
+            _deferredTasks[weaponId] = list;
+        }
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (ReferenceEquals(list[i].Task, task))
+            {
+                if (list[i].Origin == null && origin != null) list[i].Origin = origin;
+                return;
+            }
+        }
+        list.Add(new DeferredWeaponTaskEntry { Task = task, Origin = origin });
+    }
+
+    private static PowerTaskList FindOwningTaskListOrigin(PowerProcessor pp, PowerTask task)
+    {
+        if (pp == null || task == null) return null;
+        PowerTaskList foundOrigin = null;
+        pp.ForEachTaskList((idx, tl) =>
+        {
+            if (foundOrigin != null || tl == null) return;
+            List<PowerTask> tlTasks = tl.GetTaskList();
+            if (tlTasks != null && tlTasks.Contains(task))
+                foundOrigin = tl.GetOrigin();
+        });
+        return foundOrigin;
+    }
+
+    private static PowerTaskList GetControllerOrigin(AttackSpellController ctrl)
+    {
+        if (ctrl == null) return null;
+        try
+        {
+            PowerTaskList tl = ctrl.GetPowerTaskList();
+            return tl != null ? tl.GetOrigin() : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     internal static void Update()
     {
         if (_blockingWeapons.Count == 0) return;
@@ -78,23 +131,48 @@ internal static class NativeWeaponDurabilityGate
             GameState gs = GameState.Get();
             PowerProcessor pp = gs != null ? gs.GetPowerProcessor() : null;
             List<int> toFlush = null;
+            List<KeyValuePair<int, PowerTaskList>> partialReleases = null;
 
             foreach (int wid in _blockingWeapons)
             {
                 bool expired = !_blockDeadline.TryGetValue(wid, out float deadline) || now > deadline;
                 Entity wEnt = gs != null ? gs.GetEntity(wid) : null;
                 bool invalid = wEnt == null || wEnt.GetZone() != TAG_ZONE.PLAY;
-                bool controllerDone = false;
-                if (_controllerByWeapon.TryGetValue(wid, out AttackSpellController boundCtrl))
+                bool allControllersDone = false;
+                if (_controllersByWeapon.TryGetValue(wid, out List<AttackSpellController> boundCtrls) && boundCtrls != null)
                 {
-                    bool finishedOrGone = boundCtrl == null || !boundCtrl || _finishedControllers.Contains(boundCtrl);
-                    if (finishedOrGone && (boundCtrl == null || !_waitingMoveBack.Contains(boundCtrl)) && !HasPendingHeroAttack(pp, wid))
-                        controllerDone = true;
+                    for (int i = boundCtrls.Count - 1; i >= 0; i--)
+                    {
+                        AttackSpellController boundCtrl = boundCtrls[i];
+                        bool finishedOrGone = boundCtrl == null || !boundCtrl || _finishedControllers.Contains(boundCtrl);
+                        if (finishedOrGone && (boundCtrl == null || !_waitingMoveBack.Contains(boundCtrl)))
+                        {
+                            PowerTaskList doneOrigin = GetControllerOrigin(boundCtrl);
+                            if (doneOrigin != null)
+                            {
+                                if (partialReleases == null) partialReleases = new List<KeyValuePair<int, PowerTaskList>>();
+                                partialReleases.Add(new KeyValuePair<int, PowerTaskList>(wid, doneOrigin));
+                            }
+                            boundCtrls.RemoveAt(i);
+                        }
+                    }
+                    if (boundCtrls.Count == 0 && !HasPendingHeroAttack(pp, wid))
+                        allControllersDone = true;
                 }
-                if (expired || invalid || controllerDone)
+                if (expired || invalid || allControllersDone)
                 {
                     if (toFlush == null) toFlush = new List<int>();
                     toFlush.Add(wid);
+                }
+            }
+
+            if (partialReleases != null)
+            {
+                for (int i = 0; i < partialReleases.Count; i++)
+                {
+                    var pr = partialReleases[i];
+                    if (toFlush == null || !toFlush.Contains(pr.Key))
+                        FlushDeferred(pr.Key, pr.Value, true);
                 }
             }
 
@@ -129,7 +207,16 @@ internal static class NativeWeaponDurabilityGate
         if (weaponId <= 0) return;
         _blockingWeapons.Add(weaponId);
         _blockDeadline[weaponId] = UnityEngine.Time.realtimeSinceStartup + LockTimeoutSeconds;
-        if (ctrl != null) _controllerByWeapon[weaponId] = ctrl;
+        if (ctrl != null)
+        {
+            if (!_controllersByWeapon.TryGetValue(weaponId, out List<AttackSpellController> ctrls))
+            {
+                ctrls = new List<AttackSpellController>();
+                _controllersByWeapon[weaponId] = ctrls;
+            }
+            if (!ctrls.Contains(ctrl))
+                ctrls.Add(ctrl);
+        }
         try
         {
             Actor wActor = weaponCard != null ? weaponCard.GetActor() : null;
@@ -281,24 +368,61 @@ internal static class NativeWeaponDurabilityGate
     private static void TryReleaseLock(AttackSpellController ctrl)
     {
         if (ctrl == null || _blockingWeapons.Count == 0) return;
-        List<int> toRelease = null;
-        foreach (var kv in _controllerByWeapon)
+        PowerTaskList ctrlOrigin = GetControllerOrigin(ctrl);
+        List<KeyValuePair<int, bool>> toRelease = null;
+        foreach (var kv in _controllersByWeapon)
         {
-            if (ReferenceEquals(kv.Value, ctrl))
+            List<AttackSpellController> ctrls = kv.Value;
+            if (ctrls == null) continue;
+            bool removed = false;
+            for (int i = ctrls.Count - 1; i >= 0; i--)
             {
-                if (toRelease == null) toRelease = new List<int>();
-                toRelease.Add(kv.Key);
+                if (ctrls[i] == null || !ctrls[i] || ReferenceEquals(ctrls[i], ctrl))
+                {
+                    if (ReferenceEquals(ctrls[i], ctrl)) removed = true;
+                    ctrls.RemoveAt(i);
+                }
+            }
+            if (removed)
+            {
+                if (toRelease == null) toRelease = new List<KeyValuePair<int, bool>>();
+                toRelease.Add(new KeyValuePair<int, bool>(kv.Key, ctrls.Count > 0));
             }
         }
         if (toRelease == null && TryGetHeroWeaponEntityId(ctrl.GetSource(), out int weaponId, out _) && _blockingWeapons.Contains(weaponId))
         {
-            if (!_controllerByWeapon.TryGetValue(weaponId, out AttackSpellController bound) || bound == null || ReferenceEquals(bound, ctrl))
-                toRelease = new List<int> { weaponId };
+            bool hasOthers = _controllersByWeapon.TryGetValue(weaponId, out List<AttackSpellController> boundCtrls)
+                && boundCtrls != null && boundCtrls.Count > 0;
+            toRelease = new List<KeyValuePair<int, bool>> { new KeyValuePair<int, bool>(weaponId, hasOthers) };
+        }
+        if (toRelease == null)
+        {
+            Card sourceCard = ctrl.GetSource();
+            Player srcCtrl = sourceCard != null ? sourceCard.GetController() : null;
+            GameState gs = GameState.Get();
+            if (srcCtrl != null && gs != null)
+            {
+                foreach (int wid in _blockingWeapons)
+                {
+                    bool hasBound = _controllersByWeapon.TryGetValue(wid, out List<AttackSpellController> boundCtrls)
+                        && boundCtrls != null && boundCtrls.Count > 0;
+                    if (hasBound) continue;
+                    Entity wEnt = gs.GetEntity(wid);
+                    if (wEnt != null && wEnt.GetController() == srcCtrl)
+                    {
+                        if (toRelease == null) toRelease = new List<KeyValuePair<int, bool>>();
+                        toRelease.Add(new KeyValuePair<int, bool>(wid, false));
+                    }
+                }
+            }
         }
         if (toRelease != null)
         {
             for (int i = 0; i < toRelease.Count; i++)
-                FlushDeferred(toRelease[i]);
+            {
+                var item = toRelease[i];
+                FlushDeferred(item.Key, item.Value ? ctrlOrigin : null, item.Value);
+            }
         }
     }
 
@@ -347,12 +471,8 @@ internal static class NativeWeaponDurabilityGate
                         _blockingWeapons.Add(candWeaponId);
                         _blockDeadline[candWeaponId] = UnityEngine.Time.realtimeSinceStartup + LockTimeoutSeconds;
                     }
-                    if (!_deferredTasks.TryGetValue(candWeaponId, out List<PowerTask> list))
-                    {
-                        list = new List<PowerTask>();
-                        _deferredTasks[candWeaponId] = list;
-                    }
-                    if (!list.Contains(__instance)) list.Add(__instance);
+                    PowerTaskList taskOrigin = FindOwningTaskListOrigin(pp, __instance);
+                    AddDeferredTask(candWeaponId, __instance, taskOrigin);
                     return false;
                 }
             }
@@ -370,15 +490,53 @@ internal static class NativeWeaponDurabilityGate
         return ent != null && ent.IsWeapon();
     }
 
-    private static void FlushDeferred(int weaponId)
+    private static void FlushDeferred(int weaponId, PowerTaskList targetOrigin = null, bool keepLockForRemaining = false)
     {
         if (weaponId <= 0) return;
-        _blockingWeapons.Remove(weaponId);
-        _blockDeadline.Remove(weaponId);
-        _controllerByWeapon.Remove(weaponId);
-        if (!_deferredTasks.TryGetValue(weaponId, out List<PowerTask> tasks)) return;
-        _deferredTasks.Remove(weaponId);
-        if (tasks == null || tasks.Count == 0) return;
+        bool partialFlush = keepLockForRemaining && targetOrigin != null;
+        if (!partialFlush)
+        {
+            _blockingWeapons.Remove(weaponId);
+            _blockDeadline.Remove(weaponId);
+            _controllersByWeapon.Remove(weaponId);
+        }
+        if (!_deferredTasks.TryGetValue(weaponId, out List<DeferredWeaponTaskEntry> entries) || entries == null || entries.Count == 0)
+        {
+            if (!partialFlush) _deferredTasks.Remove(weaponId);
+            return;
+        }
+
+        List<PowerTask> tasks = new List<PowerTask>();
+        if (partialFlush)
+        {
+            for (int i = 0; i < entries.Count; i++)
+            {
+                DeferredWeaponTaskEntry e = entries[i];
+                if (e == null || e.Task == null)
+                {
+                    entries.RemoveAt(i);
+                    i--;
+                    continue;
+                }
+                if (ReferenceEquals(e.Origin, targetOrigin) || e.Origin == null)
+                {
+                    tasks.Add(e.Task);
+                    entries.RemoveAt(i);
+                    i--;
+                }
+            }
+            if (entries.Count == 0) _deferredTasks.Remove(weaponId);
+            if (tasks.Count == 0) return;
+        }
+        else
+        {
+            _deferredTasks.Remove(weaponId);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (entries[i]?.Task != null) tasks.Add(entries[i].Task);
+            }
+            if (tasks.Count == 0) return;
+        }
 
         bool prevFlush = _inDeferredFlush;
         _inDeferredFlush = true;

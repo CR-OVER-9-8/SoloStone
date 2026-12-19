@@ -441,5 +441,12 @@ internal static class PluginSourcePins
             "NativeWeaponDurabilityGate.Update();" })
             if (!bridge.Contains(required, StringComparison.Ordinal))
                 failures.Add("ClientBridge lost weapon durability gate / hand zone position wiring: " + required);
+        string gate = File.ReadAllText(Path.Combine(root, "plugin/NativeWeaponDurabilityGate.cs"));
+        foreach (string required in new[] {
+            "class DeferredWeaponTaskEntry",
+            "_controllersByWeapon",
+            "keepLockForRemaining" })
+            if (!gate.Contains(required, StringComparison.Ordinal))
+                failures.Add("NativeWeaponDurabilityGate lost concurrent attack / origin-scoped flush guard: " + required);
     }
 }
