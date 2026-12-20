@@ -45,13 +45,17 @@ internal static class WeaponDurabilityGateSmoke
             UnrelatedDamageAndNonRegularAttack();
             EarlyBindAndNoDoubleAnimation();
             FocusPauseAndMatchReset();
+            DestroyedControllerReleaseAndNoRefire();
+            AbortedAttackReleasesOnFinishEverything();
+            ReplacementWeaponFlushesDeferredGraveyard();
+            FailedTransitionRetainedForRetry();
         }
         finally
         {
             NativeWeaponDurabilityGate.ResetMatch();
             harmony.UnpatchSelf();
         }
-        Console.WriteLine("PASS weapon durability gate under HarmonyX (overlap, detached origin, fault isolation, scoping, focus pause, reset)");
+        Console.WriteLine("PASS weapon durability gate under HarmonyX (overlap, detached origin, destroyed controllers, aborted attacks, replacement weapons, retry queue, fault isolation, scoping, focus pause, reset)");
     }
 
     private static void OverlappingAndDetachedOrigin()
@@ -69,6 +73,7 @@ internal static class WeaponDurabilityGateSmoke
         Check(actor.TextBlocked, "weapon text blocked during hero attack");
 
         pp.Current = origin1;
+        weaponEnt.Damage = 1;
         weapon.OnMetaData(new Network.HistMetaData { MetaType = 1 });
         Check(weapon.MetaCalls == 0, "damage meta suppressed while attack 1 is active");
 
@@ -79,10 +84,10 @@ internal static class WeaponDurabilityGateSmoke
         Check(actor.Births == 1, "attack 1 durability birth plays on its own release");
 
         ctrl2.SetTaskList(null);
-        weaponEnt.Damage = 1;
         ctrl2.OnHeroMoveBackFinished();
         Check(!actor.TextBlocked, "weapon text unblocks once all attacks finish");
         Check(actor.FullUpdates == 1 && actor.TextUpdates == 1, "weapon actor refreshes once unlocked");
+        Check(actor.Births == 1, "one durability damage across both overlapping attacks plays exactly one birth");
     }
 
     private static void VisualFaultIsolation(ManualLogSource log)
@@ -175,7 +180,7 @@ internal static class WeaponDurabilityGateSmoke
 
         weaponEnt2.Damage = 1;
         ctrl2.OnHeroMoveBackFinished();
-        Check(actor2.Births == 0, "release never replays durability animation after native pass-through");
+        Check(actor2.Births == 1, "unrelated damage meta pass-through does not suppress the bound attack's fallback birth when damage increases");
         Check(!actor2.TextBlocked && actor2.FullUpdates == 1 && actor2.TextUpdates == 1,
             "weapon text still unblocks and refreshes after native pass-through");
     }
@@ -205,5 +210,91 @@ internal static class WeaponDurabilityGateSmoke
         NativeWeaponDurabilityGate.ApplicationFocus(true);
         NativeWeaponDurabilityGate.Update(true, "match-2");
         Check(weapon.TransitionCalls == 0, "next match update does not replay stale transition");
+    }
+
+    private static void DestroyedControllerReleaseAndNoRefire()
+    {
+        var (_, _, hero, weapon, actor, weaponEnt) = Setup();
+        var origin = new PowerTaskList { Attack = AttackType.REGULAR };
+        var ctrl = new AttackSpellController { Source = hero, m_attackType = AttackType.REGULAR };
+        ctrl.SetTaskList(origin);
+        ctrl.InvokeProcess();
+        Check(actor.TextBlocked, "destroyed-controller test locks weapon");
+
+        weaponEnt.Damage = 1;
+        ctrl.Destroyed = true; // Unity fake-null: == null is true, ReferenceEquals(obj, null) is false
+        NativeWeaponDurabilityGate.Update(true, "match-1");
+        Check(!actor.TextBlocked, "destroyed controller releases its binding on the first update");
+        Check(actor.Births == 1, "destroyed controller release plays the pending durability birth once");
+
+        NativeWeaponDurabilityGate.Update(true, "match-2");
+        Check(actor.Births == 1 && actor.FullUpdates == 1 && actor.TextUpdates == 1,
+            "destroyed controller does not re-fire on a second update");
+    }
+
+    private static void AbortedAttackReleasesOnFinishEverything()
+    {
+        var (_, _, hero, weapon, actor, _) = Setup();
+        var origin = new PowerTaskList { Attack = AttackType.REGULAR };
+        var ctrl = new AttackSpellController { Source = hero, m_attackType = AttackType.REGULAR };
+        ctrl.SetTaskList(origin);
+        ctrl.InvokeProcess();
+        Check(actor.TextBlocked, "aborted attack locks weapon while processing");
+
+        // An aborted attack never calls MoveSourceHeroBack; FinishEverything alone must release it.
+        ctrl.InvokeFinishEverything();
+        Check(!actor.TextBlocked, "aborted attack releases immediately on FinishEverything");
+        Check(actor.Births == 0, "aborted attack without damage plays no birth");
+    }
+
+    private static void ReplacementWeaponFlushesDeferredGraveyard()
+    {
+        var (_, pp, hero, weapon, actor, _) = Setup();
+        var origin = new PowerTaskList { Attack = AttackType.REGULAR };
+        var ctrl = new AttackSpellController { Source = hero, m_attackType = AttackType.REGULAR };
+        ctrl.SetTaskList(origin);
+        ctrl.InvokeProcess();
+
+        // pp.Current stays unset: only the ZoneChange's parent task list can resolve the origin.
+        var graveyard = new ZoneGraveyard();
+        weapon.TransitionToZone(graveyard, new ZoneChange { ParentList = new ZoneChangeList { TaskList = origin } });
+        Check(weapon.TransitionCalls == 0, "graveyard transition deferred via the ZoneChange's parent origin");
+
+        var replacementActor = new Actor();
+        var replacement = new Card { Actor = replacementActor, Entity = new Entity { Id = 12, Weapon = true, Zone = TAG_ZONE.PLAY }, Controller = hero.Controller };
+        replacement.TransitionToZone(new ZoneWeapon(), new ZoneChange());
+        Check(weapon.TransitionCalls == 1, "replacement weapon entering ZoneWeapon flushes the old weapon's deferred graveyard transition");
+        Check(graveyard.LayoutUpdates == 1, "flushed graveyard transition refreshes zone layout");
+        Check(!actor.TextBlocked, "flushing the stale weapon releases its bound attack");
+        Check(!replacementActor.TextBlocked, "replacement weapon is never locked");
+    }
+
+    private static void FailedTransitionRetainedForRetry()
+    {
+        var (_, pp, hero, weapon, actor, weaponEnt) = Setup();
+        var origin = new PowerTaskList { Attack = AttackType.REGULAR };
+        var ctrl = new AttackSpellController { Source = hero, m_attackType = AttackType.REGULAR };
+        ctrl.SetTaskList(origin);
+        ctrl.InvokeProcess();
+
+        pp.Current = origin;
+        weapon.ThrowOnTransition = true;
+        var graveyard = new ZoneGraveyard();
+        weapon.TransitionToZone(graveyard, new ZoneChange());
+        Check(weapon.TransitionCalls == 0, "failed transition stays deferred");
+
+        weaponEnt.Damage = 1;
+        ctrl.OnHeroMoveBackFinished();
+        Check(weapon.TransitionCalls == 0, "transition fault on release does not drop the move");
+        Check(NativeWeaponDurabilityGate._pendingGraveyardRetries.Count == 1
+            && NativeWeaponDurabilityGate._pendingGraveyardRetries[0].WeaponId == weaponEnt.Id
+            && NativeWeaponDurabilityGate._pendingGraveyardRetries[0].RetriesRemaining == 3,
+            "Step C failure is retained in the graveyard retry list");
+
+        weapon.ThrowOnTransition = false;
+        NativeWeaponDurabilityGate.Update(true, "match-1");
+        Check(weapon.TransitionCalls == 1, "pending graveyard retry completes on the next update");
+        Check(graveyard.LayoutUpdates == 1, "completed retry refreshes graveyard layout");
+        Check(NativeWeaponDurabilityGate._pendingGraveyardRetries.Count == 0, "retry list drains after success");
     }
 }

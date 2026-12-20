@@ -10,11 +10,19 @@ internal static class NativeWeaponDurabilityGate
 {
     private const float LockTimeoutSeconds = 3.5f;
 
-    private sealed class DeferredZoneTransition
+    internal sealed class DeferredZoneTransition
     {
         public Card Card;
         public Zone TargetZone;
         public ZoneChange Change;
+    }
+
+    internal sealed class PendingGraveyardRetry
+    {
+        public int WeaponId;
+        public DeferredZoneTransition Deferred;
+        public int RetriesRemaining;
+        public string Reason;
     }
 
     private sealed class BoundAttack
@@ -26,6 +34,7 @@ internal static class NativeWeaponDurabilityGate
         public int InitialDamage;
         public bool WaitingMoveBack;
         public bool Finished;
+        public bool Released;
         public bool SawDamageMeta;
         public bool NativeMetaPassedThrough;
         public float ElapsedSeconds;
@@ -45,6 +54,8 @@ internal static class NativeWeaponDurabilityGate
         new Dictionary<AttackSpellController, BoundAttack>();
     private static readonly Dictionary<int, List<BoundAttack>> _attacksByWeapon =
         new Dictionary<int, List<BoundAttack>>();
+    private static readonly Dictionary<int, int> _lastVisualizedDamageByWeapon = new Dictionary<int, int>();
+    internal static readonly List<PendingGraveyardRetry> _pendingGraveyardRetries = new List<PendingGraveyardRetry>();
 
     private static readonly FieldInfo _attackTypeField =
         AccessTools.Field(typeof(AttackSpellController), "m_attackType");
@@ -142,6 +153,8 @@ internal static class NativeWeaponDurabilityGate
         {
             _attacksByController.Clear();
             _attacksByWeapon.Clear();
+            _lastVisualizedDamageByWeapon.Clear();
+            _pendingGraveyardRetries.Clear();
             _lastTickTime = -1f;
             _activeMatchId = null;
         }
@@ -157,7 +170,9 @@ internal static class NativeWeaponDurabilityGate
         }
         if (matchId != null) _activeMatchId = matchId;
 
-        if (_attacksByController.Count == 0)
+        ProcessPendingGraveyardRetries();
+
+        if (_attacksByController.Count == 0 && _pendingGraveyardRetries.Count == 0)
         {
             _lastTickTime = -1f;
             return;
@@ -325,7 +340,10 @@ internal static class NativeWeaponDurabilityGate
                 WeaponCard = weaponCard,
                 Origin = boundOrigin,
                 InitialDamage = weaponEnt.GetDamage(),
-                WaitingMoveBack = true,
+                // WaitingMoveBack starts false: an aborted attack that never starts moving back
+                // (BeforeMoveSourceHeroBack sets it) releases immediately on FinishEverything
+                // instead of sitting until the timeout.
+                WaitingMoveBack = false,
                 Finished = false,
                 SawDamageMeta = false,
                 NativeMetaPassedThrough = false,
@@ -338,6 +356,8 @@ internal static class NativeWeaponDurabilityGate
                 _attacksByWeapon[weaponId] = list;
             }
             list.Add(attack);
+            if (!_lastVisualizedDamageByWeapon.ContainsKey(weaponId))
+                _lastVisualizedDamageByWeapon[weaponId] = weaponEnt.GetDamage();
 
             try
             {
@@ -410,12 +430,11 @@ internal static class NativeWeaponDurabilityGate
         }
     }
 
-    private static BoundAttack FindMatchingAttack(int weaponId, Card card, object powerPayload, bool allowUnscopedSingle)
+    private static BoundAttack FindMatchingAttack(int weaponId, Card card, PowerTaskList taskOrigin, bool allowUnscopedSingle)
     {
         if (!_attacksByWeapon.TryGetValue(weaponId, out List<BoundAttack> list) || list == null || list.Count == 0)
             return null;
 
-        PowerTaskList taskOrigin = powerPayload != null ? GetPayloadOrigin(powerPayload) : GetCurrentOrigin();
         if (taskOrigin != null)
         {
             for (int i = 0; i < list.Count; i++)
@@ -433,6 +452,25 @@ internal static class NativeWeaponDurabilityGate
         return null;
     }
 
+    // The ZoneChange's own parent task list names the history entry the move belongs to; only fall
+    // back to the processor's current list when the change carries no parent.
+    private static PowerTaskList GetZoneChangeOrigin(ZoneChange change)
+    {
+        if (change != null)
+        {
+            try
+            {
+                PowerTaskList tl = change.GetParentList()?.GetTaskList();
+                PowerTaskList origin = tl != null ? tl.GetOrigin() : null;
+                if (origin != null) return origin;
+            }
+            catch
+            {
+            }
+        }
+        return GetCurrentOrigin();
+    }
+
     private static bool BeforeCardOnMetaData(Card __instance, Network.HistMetaData __0)
     {
         if (_inDeferredFlush || __instance == null || __0 == null || _attacksByWeapon.Count == 0)
@@ -444,18 +482,20 @@ internal static class NativeWeaponDurabilityGate
             if (ent == null || !ent.IsWeapon()) return true;
 
             int weaponId = ent.GetEntityId();
-            BoundAttack attack = FindMatchingAttack(weaponId, __instance, __0, allowUnscopedSingle: false);
+            PowerTaskList taskOrigin = GetPayloadOrigin(__0);
+            BoundAttack attack = FindMatchingAttack(weaponId, __instance, taskOrigin, allowUnscopedSingle: false);
             if (attack == null)
             {
-                if (_attacksByWeapon.TryGetValue(weaponId, out List<BoundAttack> boundList) && boundList != null)
-                {
-                    for (int i = 0; i < boundList.Count; i++)
-                        boundList[i].NativeMetaPassedThrough = true;
-                }
+                // An unrelated pass-through only records the damage the client already showed
+                // natively; it must not suppress a bound attack's own fallback birth.
+                if (_lastVisualizedDamageByWeapon.TryGetValue(weaponId, out int nativeVisualized))
+                    _lastVisualizedDamageByWeapon[weaponId] = Math.Max(nativeVisualized, ent.GetDamage());
                 return true;
             }
 
             attack.SawDamageMeta = true;
+            if (_lastVisualizedDamageByWeapon.TryGetValue(weaponId, out int visualized))
+                _lastVisualizedDamageByWeapon[weaponId] = Math.Max(visualized, ent.GetDamage());
             return false;
         }
         catch (Exception error)
@@ -467,14 +507,24 @@ internal static class NativeWeaponDurabilityGate
 
     private static bool BeforeCardTransitionToZone(Card __instance, Zone __0, ZoneChange __1)
     {
-        if (_inDeferredFlush || __instance == null || !(__0 is ZoneGraveyard) || _attacksByWeapon.Count == 0)
+        if (_inDeferredFlush || __instance == null || _attacksByWeapon.Count == 0)
             return true;
         try
         {
+            if (__0 is ZoneWeapon)
+            {
+                // A different weapon entering ZoneWeapon means the bound one left play; flush the
+                // stale weapon's deferred graveyard move before the replacement equips, so
+                // Player.GetWeaponCard() never serves the broken weapon mid-attack.
+                FlushStaleWeaponsBeforeEquip(__instance);
+                return true;
+            }
+            if (!(__0 is ZoneGraveyard)) return true;
+
             Entity ent = __instance.GetEntity();
             if (ent == null || !ent.IsWeapon()) return true;
 
-            BoundAttack attack = FindMatchingAttack(ent.GetEntityId(), __instance, null, allowUnscopedSingle: true);
+            BoundAttack attack = FindMatchingAttack(ent.GetEntityId(), __instance, GetZoneChangeOrigin(__1), allowUnscopedSingle: true);
             if (attack == null) return true;
 
             attack.DeferredGraveyard = new DeferredZoneTransition
@@ -492,20 +542,56 @@ internal static class NativeWeaponDurabilityGate
         }
     }
 
+    private static void FlushStaleWeaponsBeforeEquip(Card incoming)
+    {
+        Player controller = incoming != null ? incoming.GetController() : null;
+        if (controller == null) return;
+        List<BoundAttack> toFlush = null;
+        foreach (var kv in _attacksByWeapon)
+        {
+            List<BoundAttack> list = kv.Value;
+            if (list == null) continue;
+            for (int i = 0; i < list.Count; i++)
+            {
+                BoundAttack attack = list[i];
+                if (attack == null || attack.Released || attack.DeferredGraveyard == null) continue;
+                if (ReferenceEquals(attack.WeaponCard, incoming)) continue;
+                Player boundController = attack.WeaponCard != null ? attack.WeaponCard.GetController() : null;
+                if (!ReferenceEquals(boundController, controller)) continue;
+                if (toFlush == null) toFlush = new List<BoundAttack>();
+                toFlush.Add(attack);
+            }
+        }
+        if (toFlush == null) return;
+        for (int i = 0; i < toFlush.Count; i++)
+            ReleaseAttack(toFlush[i], "replacementWeapon");
+    }
+
     private static void ReleaseAttack(BoundAttack attack, string reason)
     {
-        if (attack == null) return;
+        if (attack == null || attack.Released) return;
+        attack.Released = true;
         int weaponId = attack.WeaponId;
 
-        if (attack.Controller != null)
+        // ReferenceEquals: a destroyed Unity controller compares == null, so the old null check
+        // leaked the binding here and re-fired its release every frame.
+        if (!ReferenceEquals(attack.Controller, null))
             _attacksByController.Remove(attack.Controller);
 
         bool stillLocked = false;
+        // Read last-visualized before any removal: Step B below needs the value even when
+        // this was the last bound attack and the entry is being cleaned up.
+        int lastVisualized = _lastVisualizedDamageByWeapon.TryGetValue(weaponId, out int seenDamage)
+            ? seenDamage
+            : attack.InitialDamage;
         if (_attacksByWeapon.TryGetValue(weaponId, out List<BoundAttack> list))
         {
             list.Remove(attack);
             if (list.Count == 0)
+            {
                 _attacksByWeapon.Remove(weaponId);
+                _lastVisualizedDamageByWeapon.Remove(weaponId);
+            }
             else
                 stillLocked = true;
         }
@@ -530,9 +616,11 @@ internal static class NativeWeaponDurabilityGate
             }
         }
 
-        // Step B: play durability visual birth once if we suppressed it (never replay after native pass-through).
+        // Step B: play durability visual birth once if we suppressed it. The last-visualized
+        // bookkeeping keeps a second overlapping attack from replaying the same single tick.
+        int currentDamage = ent != null ? ent.GetDamage() : 0;
         bool shouldPlayBirth = attack.SawDamageMeta
-            || (!attack.NativeMetaPassedThrough && ent != null && ent.GetDamage() > attack.InitialDamage);
+            || (!attack.NativeMetaPassedThrough && ent != null && currentDamage > lastVisualized);
         if (shouldPlayBirth && wActor != null)
         {
             try
@@ -546,6 +634,16 @@ internal static class NativeWeaponDurabilityGate
                 _log?.LogWarning($"WEAPON_DURABILITY_GATE_VISUAL_FAILED weapon={weaponId} reason={reason} error={error.Message}");
             }
         }
+        if (shouldPlayBirth && stillLocked)
+        {
+            // SawDamageMeta means a durability visual played for this swing even if its tag change
+            // has not landed yet, so advance at least past InitialDamage + 1 without overshooting
+            // past currentDamage when damage already ticked up before release.
+            int visualized = attack.SawDamageMeta
+                ? Math.Max(lastVisualized, Math.Max(currentDamage, attack.InitialDamage + 1))
+                : Math.Max(lastVisualized, currentDamage);
+            _lastVisualizedDamageByWeapon[weaponId] = visualized;
+        }
 
         // Step C: mandatory deferred graveyard transition, cleared only after execution completes.
         DeferredZoneTransition deferred = attack.DeferredGraveyard;
@@ -557,15 +655,73 @@ internal static class NativeWeaponDurabilityGate
             {
                 deferred.Card.TransitionToZone(deferred.TargetZone, deferred.Change);
                 attack.DeferredGraveyard = null;
+                TryUpdateZoneLayout(deferred.TargetZone, weaponId, reason);
             }
             catch (Exception error)
             {
                 _log?.LogWarning($"WEAPON_DURABILITY_GATE_TRANSITION_FAILED weapon={weaponId} reason={reason} error={error.Message}");
+                _pendingGraveyardRetries.Add(new PendingGraveyardRetry
+                {
+                    WeaponId = weaponId,
+                    Deferred = deferred,
+                    RetriesRemaining = 3,
+                    Reason = reason
+                });
             }
             finally
             {
                 _inDeferredFlush = prevFlush;
             }
+        }
+    }
+
+    private static void ProcessPendingGraveyardRetries()
+    {
+        if (_pendingGraveyardRetries.Count == 0) return;
+        for (int i = _pendingGraveyardRetries.Count - 1; i >= 0; i--)
+        {
+            PendingGraveyardRetry retry = _pendingGraveyardRetries[i];
+            DeferredZoneTransition deferred = retry?.Deferred;
+            if (deferred == null || deferred.Card == null)
+            {
+                _pendingGraveyardRetries.RemoveAt(i);
+                continue;
+            }
+            bool prevFlush = _inDeferredFlush;
+            _inDeferredFlush = true;
+            try
+            {
+                deferred.Card.TransitionToZone(deferred.TargetZone, deferred.Change);
+                TryUpdateZoneLayout(deferred.TargetZone, retry.WeaponId, "retry");
+                _pendingGraveyardRetries.RemoveAt(i);
+            }
+            catch (Exception error)
+            {
+                retry.RetriesRemaining--;
+                if (retry.RetriesRemaining <= 0)
+                {
+                    _pendingGraveyardRetries.RemoveAt(i);
+                    _log?.LogWarning($"WEAPON_DURABILITY_GATE_TRANSITION_RETRIES_EXHAUSTED weapon={retry.WeaponId} reason={retry.Reason} error={error.Message}");
+                }
+                else
+                {
+                    _log?.LogWarning($"WEAPON_DURABILITY_GATE_TRANSITION_RETRY_FAILED weapon={retry.WeaponId} remaining={retry.RetriesRemaining} error={error.Message}");
+                }
+            }
+            finally
+            {
+                _inDeferredFlush = prevFlush;
+            }
+        }
+    }
+
+    private static void TryUpdateZoneLayout(Zone zone, int weaponId, string reason)
+    {
+        if (zone == null) return;
+        try { zone.UpdateLayout(); }
+        catch (Exception error)
+        {
+            _log?.LogWarning($"WEAPON_DURABILITY_GATE_ZONE_LAYOUT_FAILED weapon={weaponId} reason={reason} error={error.Message}");
         }
     }
 }

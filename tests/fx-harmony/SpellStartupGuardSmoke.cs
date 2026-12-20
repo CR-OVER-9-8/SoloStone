@@ -200,9 +200,23 @@ internal sealed class Actor
 
 internal enum SpellType { NONE, DAMAGE }
 internal enum TAG_ZONE { INVALID, PLAY, GRAVEYARD, HAND }
-internal class Zone { }
+internal class Zone
+{
+    internal int LayoutUpdates;
+    public void UpdateLayout() => LayoutUpdates++;
+}
 internal sealed class ZoneGraveyard : Zone { }
-internal sealed class ZoneChange { }
+internal sealed class ZoneWeapon : Zone { }
+internal sealed class ZoneChangeList
+{
+    internal PowerTaskList TaskList;
+    public PowerTaskList GetTaskList() => TaskList;
+}
+internal sealed class ZoneChange
+{
+    internal ZoneChangeList ParentList;
+    public ZoneChangeList GetParentList() => ParentList;
+}
 
 internal sealed class Player
 {
@@ -244,6 +258,7 @@ internal sealed class Card
     internal bool Attacking;
     internal int MetaCalls;
     internal int TransitionCalls;
+    internal bool ThrowOnTransition;
     public void EnableAttacking(bool value) => Attacking = value;
     internal bool TryClick() => !Attacking;
     public Actor GetActor() => Actor;
@@ -252,7 +267,11 @@ internal sealed class Card
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void OnMetaData(Network.HistMetaData meta) { MetaCalls++; }
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public void TransitionToZone(Zone zone, ZoneChange change) { TransitionCalls++; }
+    public void TransitionToZone(Zone zone, ZoneChange change)
+    {
+        if (ThrowOnTransition) throw new InvalidOperationException("injected zone transition fault");
+        TransitionCalls++;
+    }
 }
 
 internal class SpellController
@@ -320,6 +339,15 @@ internal class SpellController
     public PowerTaskList GetPowerTaskList() => task;
     internal void SetTaskList(PowerTaskList list) => task = list;
     public static implicit operator bool(SpellController ctrl) => ctrl != null && !ctrl.Destroyed;
+    // Simulates Unity's fake-null: a destroyed controller compares == null while staying
+    // reference-non-null, which is what ReferenceEquals must see through.
+    public static bool operator ==(SpellController left, SpellController right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (ReferenceEquals(right, null)) return !ReferenceEquals(left, null) && left.Destroyed;
+        return false;
+    }
+    public static bool operator !=(SpellController left, SpellController right) => !(left == right);
     internal bool Destroyed;
 }
 

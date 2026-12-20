@@ -4108,6 +4108,9 @@ public sealed class NativeMatch
                     packet.List.Add(clearReveal);
                     TrackVisibility(clearReveal);
                 }
+#if ENGINE_SOURCE
+                AppendHandFullEntityPosition(packet, native, entries, index);
+#endif
                 TrackVisibility(native);
                 if (firstPowerTransfer && native.HasTagChange)
                     AppendTransferredPowerIdentity(packet, native.TagChange.Entity);
@@ -6210,6 +6213,44 @@ public sealed class NativeMatch
             Entity = id, Tag = (int)GameTag.ZONE_POSITION, Value = position } };
         packet.List.Add(update);
         TrackVisibility(update);
+    }
+#endif
+
+#if ENGINE_SOURCE
+    // AddLackeyTask / Generic.AddToHand emit FULL_ENTITY with ZONE=HAND but the engine assigns the slot only in a
+    // later ZONE_POSITION TagChange within the same block. The client needs the slot on the packet itself or the
+    // card sorts wrong until that change lands. ZONE_POSITION is public even on hidden hand cards (it passes
+    // IsPublicHiddenTag), so filling it in leaks nothing about the hidden card's identity.
+    private void AppendHandFullEntityPosition(NativePowerHistory packet, PowerHistoryData native, List<IPowerHistoryEntry> entries, int index)
+    {
+        if (!native.HasFullEntity) return;
+        var full = native.FullEntity;
+        int zone = 0, position = 0;
+        foreach (var tag in full.Tags)
+        {
+            if (tag.Name == (int)GameTag.ZONE) zone = tag.Value;
+            else if (tag.Name == (int)GameTag.ZONE_POSITION) position = tag.Value;
+        }
+        if (zone != (int)EngineZone.HAND || position > 0) return;
+        int id = full.Entity;
+        // The slot must arrive in this same block: a nested block is a separate client task list.
+        for (int ahead = index + 1; ahead < entries.Count; ahead++)
+        {
+            if (entries[ahead] is PowerHistoryBlockStart || entries[ahead] is PowerHistoryBlockEnd) break;
+            if (entries[ahead] is SabberStoneCore.Kettle.PowerHistoryTagChange next && next.EntityId == id)
+            {
+                if (next.Tag == GameTag.ZONE_POSITION)
+                {
+                    if (next.Value > 0)
+                    {
+                        full.Tags.RemoveAll(tag => tag.Name == (int)GameTag.ZONE_POSITION);
+                        full.Tags.Add(new NativeTag { Name = (int)GameTag.ZONE_POSITION, Value = next.Value });
+                    }
+                    return;
+                }
+                if (next.Tag == GameTag.ZONE || next.Tag == GameTag.CONTROLLER) return;
+            }
+        }
     }
 #endif
 
