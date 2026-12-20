@@ -7780,18 +7780,19 @@ public sealed class NativeMatch
             && !tags.Any(tag => tag.Name == (int)GameTag.CREATOR_DBID && tag.Value != 0))
         {
             int creatorId = TagValue(entity.Tags, GameTag.CREATOR);
+            // The reveal exception covers only an explicitly revealed opponent Secret; a bounced opponent minion
+            // stays hidden in its new hand/deck zone and must keep its buff thumbnail anonymous.
             bool creatorVisible = creatorId > 0
                 && (!IsHiddenFromHuman(creatorId, null, resetEntities)
-                    || (resetEntities == null && revealedEntities.Contains(creatorId)));
+                    || (resetEntities == null && revealedEntities.Contains(creatorId)
+                        && historicalZones.TryGetValue(creatorId, out var creatorZone) && creatorZone == EngineZone.SECRET));
             if (creatorVisible)
             {
                 EngineHistoryEntity creatorSnapshot = null;
                 if (resetEntities != null) resetEntities.TryGetValue(creatorId, out creatorSnapshot);
 #if ENGINE_SOURCE
+                // Non-ENGINE_SOURCE builds have no identity history; they omit CREATOR_DBID rather than read live entity state.
                 else creatorSnapshot = IdentityAt(identityPosition, creatorId, true, true, definitionOnly: true);
-#else
-                else if (Game?.IdEntityDic != null && Game.IdEntityDic.TryGetValue(creatorId, out var creatorEntity))
-                    creatorSnapshot = new EngineHistoryEntity { Id = creatorId, Name = creatorEntity.Card?.Id };
 #endif
                 int creatorDbid = LookupCard(creatorSnapshot?.Name)?.AssetId ?? 0;
                 if (creatorDbid > 0)
