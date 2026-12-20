@@ -391,24 +391,38 @@ namespace SabberStoneCore.CardSets.Standard
 					{
 						if (!(s is Enchantment actor) || !(actor.Target is IPlayable held))
 							return;
-						if (held.Zone != c.HandZone || !(t is Minion) || t.Controller != c || t.Id == held.Id || t.Card == null)
+						if (held.Zone != c.HandZone || !(t is Minion) || t.Id == held.Id)
 							return;
 
-						if (held.AppliedEnchantments != null)
+						Card playedCard = null;
+						bool matchedPlay = false;
+						for (int i = c.PlayHistory.Count - 1; i >= 0; i--)
 						{
-							for (int i = held.AppliedEnchantments.Count - 1; i >= 0; i--)
+							var entry = c.PlayHistory[i];
+							if (entry.SourceId == t.Id)
 							{
-								if (held.AppliedEnchantments[i]?.Card?.Id == "BOT_434e2")
-									held.AppliedEnchantments[i].Remove();
+								if (entry.SourceController != c.PlayerId)
+									return;
+								playedCard = entry.SourceCard;
+								matchedPlay = true;
+								break;
 							}
 						}
+						if (!matchedPlay && c.PlayHistory.Count > 0)
+						{
+							var last = c.PlayHistory[c.PlayHistory.Count - 1];
+							if (last.SourceController == c.PlayerId && last.SourceCard?.Type == CardType.MINION && last.SourceId != held.Id)
+								playedCard = last.SourceCard;
+						}
+						playedCard ??= t.Card;
+						if (playedCard == null || playedCard.Type != CardType.MINION)
+							return;
 
-						var result = Generic.ChangeEntityBlock(c, held, t.Card, false);
+						var result = HandProgressRules.TransformHeld(held, playedCard, actor);
 						if (result == null)
 							return;
 
 						Generic.AddEnchantmentBlock(g, Cards.FromId("BOT_434e2"), result, result);
-						result[GameTag.SHIFTING_MINION] = 1;
 						CostRules.RefreshHandAuras(g);
 					})
 				}
