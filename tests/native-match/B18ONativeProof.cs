@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using PegasusGame;
@@ -8,6 +9,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
+using EngineEnchantment = SabberStoneCore.Model.Entities.Enchantment;
 
 internal static partial class Program
 {
@@ -30,6 +32,11 @@ internal static partial class Program
         Check(NativeHistory(capture).Any(row=>row.HasTagChange && row.TagChange.Tag==7 && row.TagChange.Value==15),"retail TIMEOUT player tag projected");
         capture.SerializeAll();
         Unpinned_IllusionPrivacyAndEmotes();
+        OpposingIllusionCopyStaysPrivate();
+        RepeatedIllusionBattlecriesShowEachDesignation();
+        IllusionChoicesFollowHotSeat();
+        IllusionChoicesSurviveRewindReplaySilence();
+        OpponentPrepareShowsManaSpent();
         Unpinned_TimeoutChoice();
         Unpinned_DelayedNativeTurn();
     }
@@ -82,8 +89,21 @@ internal static partial class Program
             typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match,g);
             FlushHistory(match);g.PowerHistory.Last.Clear();capture.Packets.Clear();
             var source=Generic.DrawCard(p,Cards.FromId("EDR_780"));
-            Check(g.Process(PlayCardTask.Any(p,source)),"native Illusionist play");
-            FlushHistory(match);g.PowerHistory.Last.Clear();
+            if (enemy)
+            {
+                Check(g.Process(PlayCardTask.Any(p, source)), "opponent Illusionist play");
+                FlushHistory(match);
+            }
+            else
+            {
+                FlushHistory(match);
+                g.PowerHistory.Last.Clear();
+                typeof(NativeMatch).GetMethod("SendHumanOptions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(match, null);
+                var options = capture.Last<AllOptions>(14);
+                int index = options.Options.FindIndex(o => o.MainOption?.Id == source.Id);
+                match.SendOption(options.Id, index, 0, -1, 1);
+            }
+            g.PowerHistory.Last.Clear();
             var payloadIds=g.IdEntityDic.Values.Where(PayloadRules.IsStored).Select(e=>e.Id).ToHashSet();
             foreach(var row in NativeHistory(capture))
             {
@@ -96,6 +116,21 @@ internal static partial class Program
             }
             var actors=NativeHistory(capture).Where(r=>r.ShowEntity?.Name=="EDR_780e1").Select(r=>r.ShowEntity).ToArray();
             Check(actors.Select(a=>a.Entity).Distinct().Count()==2 && actors.All(a=>!a.Tags.Any(t=>t.Name==2 && t.Value!=0)),"both public actors equally ambiguous: "+string.Join(",",actors.Select(a=>a.Entity+":"+string.Join("/",a.Tags.Select(t=>t.Name+"="+t.Value)))));
+            var choices = IllusionChoices(capture).Where(choice => choice.Value != 0).ToArray();
+            if (enemy) Check(choices.Length == 0, "opponent Illusionist emits no nonzero HIDDEN_CHOICE");
+            else
+            {
+                foreach (var actor in actors)
+                {
+                    var host = ((EngineEnchantment)g.IdEntityDic[actor.Entity]).Target;
+                    int designation = PayloadRules.Entries(host, NativeTailRules.IllusionKey).Single()[PayloadRules.Value];
+                    Check(choices.Where(choice => choice.Entity == actor.Entity).Select(choice => choice.Value)
+                            .SequenceEqual(new[] { designation == 1 ? 62722 : 62723 }),
+                        "friendly Illusionist enchantment receives its owner's choice");
+                }
+                Check(choices.Select(choice => choice.Value).OrderBy(value => value).SequenceEqual(new[] { 62722, 62723 }),
+                    "friendly Illusionist exposes one illusion and one real copy");
+            }
             // A copied hidden stored card shuffled to the opponent deck must not be exposed by the new facility.
             capture.Packets.Clear();
             var stored=PayloadRules.Entries(source,NativeTailRules.IllusionKey).Single();
@@ -135,6 +170,208 @@ internal static partial class Program
             capture.SerializeAll();
         }
     }
+
+    private static IEnumerable<(int Entity, int Value)> IllusionChoices(Capture capture)
+    {
+        const int hiddenChoice = (int)GameTag.HIDDEN_CHOICE;
+        var history = NativeHistory(capture);
+        return history.SelectMany(row => new[] { row.FullEntity, row.ShowEntity, row.ChangeEntity }
+                .Where(entity => entity != null)
+                .SelectMany(entity => entity.Tags.Where(tag => tag.Name == hiddenChoice)
+                    .Select(tag => (Entity: entity.Entity, tag.Value))))
+            .Concat(history.Where(row => row.HasTagChange && row.TagChange.Tag == hiddenChoice)
+                .Select(row => (row.TagChange.Entity, row.TagChange.Value)));
+    }
+
+    private static void OpposingIllusionCopyStaysPrivate()
+    {
+        var g = NativeTailGame();
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send);
+        typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, g);
+        var human = g.Player1;
+        var opponent = g.Player2;
+        Check(g.Process(EndTurnTask.Any(human)), "opponent turn for Illusionist");
+        opponent.BaseMana = 10;
+        var source = Generic.DrawCard(opponent, Cards.FromId("EDR_780"));
+        Check(g.Process(PlayCardTask.Any(opponent, source)) && g.Process(EndTurnTask.Any(opponent)),
+            "opponent plays Illusionist and returns turn to human");
+        human.BaseMana = 10;
+        var faceless = (Minion)Generic.DrawCard(human, Cards.FromId("EX1_564"));
+        FlushHistory(match);
+        g.PowerHistory.Last.Clear();
+        capture.Packets.Clear();
+
+        Check(g.Process(PlayCardTask.MinionTarget(human, faceless, (Minion)source)), "human copies opponent Illusionist");
+        var copied = g.IdEntityDic[faceless.Id];
+        var actor = copied.AppliedEnchantments.Single(e => e.Card.Id == "EDR_780e1");
+        Check(actor.Controller == human
+            && PayloadRules.Entries(copied, NativeTailRules.IllusionKey).Single()[PayloadRules.OriginPlayer] == opponent.PlayerId,
+            "friendly copy kept the opponent's designation");
+        FlushHistory(match);
+        Check(NativeHistory(capture).Any(row => row.ShowEntity?.Entity == actor.Id && row.ShowEntity.Name == "EDR_780e1"),
+            "copied enchantment appears on the wire");
+        Check(IllusionChoices(capture).All(choice => choice.Value == 0),
+            "copying an opposing Illusionist emits no nonzero HIDDEN_CHOICE");
+        capture.SerializeAll();
+    }
+
+    private static void RepeatedIllusionBattlecriesShowEachDesignation()
+    {
+        var g = NativeTailGame();
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send);
+        typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, g);
+        var owner = g.Player1;
+        owner.BaseMana = 10;
+        owner.ExtraBattlecry = true;
+        var source = Generic.DrawCard(owner, Cards.FromId("EDR_780"));
+        Check(g.Process(PlayCardTask.Any(owner, source)), "Illusionist resolves two Battlecries");
+        FlushHistory(match);
+        var choices = IllusionChoices(capture).Where(choice => choice.Value != 0).ToLookup(choice => choice.Entity, choice => choice.Value);
+        Check(owner.BoardZone.Count == 3 && choices.Count == 5,
+            "double Battlecry creates three bodies with five designation enchantments");
+        bool differentDesignationsOnOneBody = false;
+        foreach (var body in owner.BoardZone)
+        {
+            var actors = body.AppliedEnchantments.Where(e => e.Card.Id == "EDR_780e1").OrderBy(e => e.Id).ToArray();
+            var designations = PayloadRules.Entries(body, NativeTailRules.IllusionKey)
+                .OrderBy(e => e.Id).Select(e => e[PayloadRules.Value] == 1 ? 62722 : 62723).ToArray();
+            differentDesignationsOnOneBody |= designations.Distinct().Count() > 1;
+            Check(actors.SelectMany(actor => choices[actor.Id]).SequenceEqual(designations)
+                && actors.All(actor => choices[actor.Id].Count() == 1), "each enchantment shows its own pair's designation");
+        }
+        Check(differentDesignationsOnOneBody, "fixture exercises two different designations on a single body");
+        capture.SerializeAll();
+    }
+
+    private static void IllusionChoicesFollowHotSeat()
+    {
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, "mage", "mage", 42) {
+            DebugScenario = DebugScenario.Parse("hotSeat=1\nhumanSeat=first"), StartingPlayer = 1 };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        var g = match.Game;
+        var owner = g.Player1;
+        owner.BaseMana = 10;
+        var source = Generic.DrawCard(owner, Cards.FromId("EDR_780"));
+        Check(g.Process(PlayCardTask.Any(owner, source)), "first hot-seat player casts Illusionist");
+        FlushHistory(match);
+        g.PowerHistory.Last.Clear();
+        var expected = IllusionChoices(capture).Where(choice => choice.Value != 0).ToHashSet();
+        Check(expected.Select(choice => choice.Value).OrderBy(value => value).SequenceEqual(new[] { 62722, 62723 }),
+            "first seat saw both designations before handover");
+
+        capture.Packets.RemoveAll(packet => packet.Id == 19);
+        SendEndTurn(match, capture);
+        var opposingChoices = IllusionChoices(capture).ToArray();
+        Check(match.LocalSeat == 2 && NativeHistory(capture).Any(row => row.HasResetGame)
+            && opposingChoices.All(choice => choice.Value == 0)
+            && expected.All(choice => opposingChoices.Contains((choice.Entity, 0))), "handover clears both choices for the opposing seat");
+
+        capture.Packets.RemoveAll(packet => packet.Id == 19);
+        SendEndTurn(match, capture);
+        Check(match.LocalSeat == 1
+            && NativeHistory(capture).Any(row => row.HasResetGame)
+            && expected.SetEquals(IllusionChoices(capture).Where(choice => choice.Value != 0)),
+            "handover restores both designations for the returning owner");
+        capture.SerializeAll();
+    }
+
+    private static void IllusionChoicesSurviveRewindReplaySilence()
+    {
+        var g = NativeTailGame();
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send);
+        typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, g);
+        FlushHistory(match);
+        g.PowerHistory.Last.Clear();
+
+        var human = g.Player1;
+        human.BaseMana = 10;
+        var source = Generic.DrawCard(human, Cards.FromId("EDR_780"));
+        Check(g.Process(PlayCardTask.Any(human, source)), "human plays Illusionist before Rewind");
+        FlushHistory(match);
+        var expected = IllusionChoices(capture).Where(choice => choice.Value != 0).Distinct().ToArray();
+        Check(expected.Select(choice => choice.Value).OrderBy(value => value).SequenceEqual(new[] { 62722, 62723 }),
+            "human sees both Illusionist choices before Rewind");
+        var humanBodies = human.BoardZone.Select(minion => minion.Id).ToArray();
+
+        Check(g.Process(EndTurnTask.Any(human)), "opponent turn for Rewind");
+        FlushHistory(match);
+        var opponent = g.Player2;
+        opponent.BaseMana = 10;
+        var opposingSource = Generic.DrawCard(opponent, Cards.FromId("EDR_780"));
+        Check(g.Process(PlayCardTask.Any(opponent, opposingSource)), "opponent plays Illusionist before Rewind");
+        var opposingActors = opponent.BoardZone.SelectMany(minion => minion.AppliedEnchantments)
+            .Where(actor => actor.Card.Id == "EDR_780e1").Select(actor => actor.Id).ToArray();
+        Check(opposingActors.Length == 2, "opponent has two Illusionist choices to keep private");
+        FlushHistory(match);
+        g.PowerHistory.Last.Clear();
+
+        var cease = Generic.DrawCard(opponent, Cards.FromId("TIME_433"));
+        Check(g.Process(PlayCardTask.Any(opponent, cease)) && g.Rewind?.RewindEntityId > 0,
+            "Cease to Exist opens Rewind choice");
+        FlushHistory(match);
+        capture.Packets.Clear();
+
+        Check(g.Process(ChooseTask.Pick(opponent, g.Rewind.RewindEntityId)), "opponent rewinds Cease to Exist");
+        Check(humanBodies.Count(id => g.IdEntityDic[id] is Minion { IsSilenced: true } minion
+            && minion.Zone == g.Player1.GraveyardZone) == 1, "replay silences and destroys an Illusionist before history is sent");
+        FlushHistory(match);
+
+        var history = NativeHistory(capture);
+        int start = history.FindIndex(row => row.HasPowerStart && (int)row.PowerStart.Type == (int)BlockType.GAME_RESET);
+        Check(start >= 0 && start + 1 < history.Count && history[start + 1].HasResetGame
+            && history[start + 1].ResetGame.SourceIsRewind,
+            "Rewind emits GAME_RESET");
+        int end = history.FindIndex(start + 1, row => row.HasPowerStart || row.HasPowerEnd);
+        Check(end >= 0 && history[end].HasPowerEnd, "GAME_RESET closes before replay blocks");
+        var resetRows = history.Skip(start + 1).Take(end - start - 1).ToArray();
+        const int hiddenChoice = (int)GameTag.HIDDEN_CHOICE;
+        var resetChoices = resetRows.Where(row => row.FullEntity?.Name == "EDR_780e1")
+            .SelectMany(row => row.FullEntity.Tags.Where(tag => tag.Name == hiddenChoice)
+                .Select(tag => (Entity: row.FullEntity.Entity, tag.Value)));
+        var expectedReset = expected.Concat(opposingActors.Select(id => (Entity: id, Value: 0)));
+        Check(resetChoices.OrderBy(choice => choice.Entity).SequenceEqual(expectedReset.OrderBy(choice => choice.Entity)),
+            "GAME_RESET snapshots preserve both human choices and clear both opposing choices");
+        Check(!resetRows.Any(row => row.HasTagChange && row.TagChange.Tag == hiddenChoice
+            && row.TagChange.Value != 0 && opposingActors.Contains(row.TagChange.Entity)),
+            "GAME_RESET emits no nonzero opposing HIDDEN_CHOICE delta");
+        capture.SerializeAll();
+    }
+
+    private static void OpponentPrepareShowsManaSpent()
+    {
+        var g = NativeTailGame();
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send);
+        typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, g);
+        Check(g.Process(EndTurnTask.Any(g.Player1)), "opponent turn for Prepare");
+        var opponent = g.Player2;
+        opponent.BaseMana = 3;
+        opponent.TemporaryMana = 2;
+        var card = Generic.DrawCard(opponent, Cards.FromId("CS2_187"));
+        PrepareRules.Grant(card);
+        FlushHistory(match);
+        g.PowerHistory.Last.Clear();
+        capture.Packets.Clear();
+
+        Check(card.Cost == 5 && g.Process(PrepareCardTask.Any(opponent, card)), "opponent prepares a five-cost card");
+        Check(opponent.TemporaryMana == 0 && opponent.UsedMana == 2, "Prepare pays four mana across both pools");
+        FlushHistory(match);
+        var rows = NativeHistory(capture).ToArray();
+        int start = Array.FindIndex(rows, row => row.HasPowerStart && (int)row.PowerStart.Type == (int)BlockType.DECK_ACTION
+            && row.PowerStart.Source == card.Id);
+        Check(start >= 0 && rows.Skip(start + 1).TakeWhile(row => !row.HasPowerEnd).Any(row => row.HasTagChange
+            && row.TagChange.Entity == card.Id && row.TagChange.Tag == (int)GameTag.PREPARE_REVEALED && row.TagChange.Value == 4),
+            "hidden opponent Prepare reports four mana inside its DECK_ACTION");
+        Check(rows.SelectMany(row => new[] { row.FullEntity, row.ShowEntity, row.ChangeEntity }).All(entity =>
+            entity == null || entity.Entity != card.Id || string.IsNullOrEmpty(entity.Name)), "Prepare keeps the opponent card hidden");
+        capture.SerializeAll();
+    }
+
     private static void Unpinned_TimeoutChoice()
     {
         var g=NativeTailGame(true);var p=g.Player1;p.BaseMana=10;

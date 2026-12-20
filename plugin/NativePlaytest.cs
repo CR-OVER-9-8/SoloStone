@@ -149,7 +149,11 @@ internal static class NativePlaytest
         if (advice.Target != 0 && !minion) to = Point(front.GetEntity(advice.Target)?.GetCard()?.GetActor()?.GetCollider());
         else
         {
-            var zone = front.GetFriendlySidePlayer().GetBattlefieldZone();
+            var player = front.GetFriendlySidePlayer();
+#if ENGINE_SOURCE || STANDARD_PROOF
+            if (match.IsOpposingBoardPlay(advice)) player = front.GetOpposingSidePlayer();
+#endif
+            var zone = player.GetBattlefieldZone();
             var plane = Board.Get()?.FindCollider("DragPlane");
             if (plane == null) return Block("drop plane missing");
             var world = plane.bounds.center;
@@ -166,7 +170,7 @@ internal static class NativePlaytest
         return "ready=true\nphase=main\nnonce=" + nonce + "\naction=drag\nfrom=" + Coordinates(from) + "\nto=" + Coordinates(to)
 #if STANDARD_PROOF
             + "\noptionId=" + options + "\noptionIndex=" + match.ProofOptionIndex(advice)
-            + "\nkeyword=" + (advice.Type == PlayerTaskType.TRADE_CARD ? 1720 : 0)
+            + "\nkeyword=" + match.ProofOptionKeyword(advice)
             + "\nsource=" + advice.Source + "\ncardId=" + match.Game.IdEntityDic[advice.Source].Card.Id
 #endif
             ;

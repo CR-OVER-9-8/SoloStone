@@ -30,7 +30,33 @@ namespace SabberStoneCore.Actions
 			{
 				using var resolution = c.Game.Resolution.Sequence(ResolutionKind.Attack, c.Game, source);
 				Game g = c.Game;
+				// Only the outer attack controls the turn. Even a canceled attack may have run a
+				// nested AttackPhase that switched the game to MAIN_COMBAT before cancellation.
+				int depth = g[CombatRules.AttackEntryDepth];
+				Step entry = g.Step;
+				g[CombatRules.AttackEntryDepth] = depth + 1;
+				try
+				{
+					return RunAttackBlock(c, source, target, skipPrePhase, skipDeathPhase, depth == 0 && entry != Step.MAIN_END);
+				}
+				finally
+				{
+					if (depth == 0)
+					{
+						g.NativeTags.Remove(CombatRules.AttackEntryDepth);
+						if ((entry == Step.MAIN_END || entry == Step.MAIN_ACTION)
+							&& g.Step == Step.MAIN_COMBAT && g.State != State.COMPLETE)
+							g.Step = entry;
+					}
+					else
+						g[CombatRules.AttackEntryDepth] = depth;
+				}
+			};
 
+		private static bool RunAttackBlock(Controller c, ICharacter source, ICharacter target,
+			bool skipPrePhase, bool skipDeathPhase, bool returnToAction)
+		{
+				Game g = c.Game;
 				if (skipPrePhase)
 				{
 					if (g.History)
@@ -68,7 +94,7 @@ namespace SabberStoneCore.Actions
 				{
 					historyAttack.SetTarget((ICharacter)g.CurrentEventData.EventTarget);
                     historyAttack.Finish(false);
-                    if (deathPasses >= 2 && !historyAttack.IsForced)
+                    if (!historyAttack.IsForced && (g.CurrentEventData.LethalPreAttackHit || deathPasses >= 2))
                     {
                         source.NumAttacksThisTurn++;
                         if (!skipDeathPhase && source.NumAttacksThisTurn >= CombatRules.AttackLimit(source)) source.IsExhausted = true;
@@ -89,7 +115,7 @@ namespace SabberStoneCore.Actions
                     if (g.History) EndAttackHistory(g);
                     if (!skipDeathPhase) g.DeathProcessingAndAuraUpdate();
                     g.CurrentEventData = null;
-                    g.NextStep = Step.MAIN_ACTION;
+                    if (returnToAction) g.NextStep = Step.MAIN_ACTION;
                     return true;
                 }
 				Trigger.ValidateTriggers(g, source, SequenceType.Target);
@@ -124,12 +150,16 @@ namespace SabberStoneCore.Actions
 				if (!skipDeathPhase)
 					g.DeathProcessingAndAuraUpdate();
 				g.CurrentEventData = null;
-				g.NextStep = Step.MAIN_ACTION;
+				if (returnToAction) g.NextStep = Step.MAIN_ACTION;
 				CthunRules.AfterAttack(g, c);
                 AfterAttackRules.Flush(g);
 
 				return true;
-			};
+		}
+
+		private static bool HeroLost(Hero hero) =>
+			hero == null || hero.Health <= 0 || hero.ToBeDestroyed
+			|| hero.Zone != null && hero.Zone.Type != Zone.PLAY;
 
 		private static void EndAttackHistory(Game game)
 		{
@@ -203,9 +233,12 @@ namespace SabberStoneCore.Actions
                     g.TaskQueue.EndEvent();
 
                     var actual = g.CurrentEventData.ForgetfulRedirected ? (ICharacter)g.CurrentEventData.EventTarget : defending;
+                    // A Secret can kill a Hero while it resolves; combat damage must not run into a game whose
+                    // attacker or defender seat already lost (or is losing) its Hero.
                     if (DeathContextRules.ConsumeAttackCancellation(source) || source.ToBeDestroyed || actual.ToBeDestroyed
                         || source.Zone != null && source.Zone.Type != Zone.PLAY
-                        || actual.Zone != null && actual.Zone.Type != Zone.PLAY)
+                        || actual.Zone != null && actual.Zone.Type != Zone.PLAY
+                        || HeroLost(source.Controller.Hero) || HeroLost(source.Controller.Opponent.Hero))
                     {
                         source.NativeTags[GameTag.ATTACKING] = 0;
                         defending.NativeTags[GameTag.DEFENDING] = 0;

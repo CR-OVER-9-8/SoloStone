@@ -173,19 +173,19 @@ internal static class ReviewRegressions
             Directory.CreateDirectory(path + ".tmp");
             int refreshes = 0;
             bool rejected = false;
-            try { NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => refreshes++, out _); }
+            try { NativeUIProjection.AcknowledgeAndRefreshRewards(profile, match.Id, bonusCardId => refreshes++, out _); }
             catch (IOException) { rejected = true; }
             catch (UnauthorizedAccessException) { rejected = true; }
             Check(rejected && refreshes == 0 && profile.PendingRewardPresentation != null, "refresh ran before failed commit");
             Directory.Delete(path + ".tmp");
             bool sawCommitted = false;
-            Check(NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => {
+            Check(NativeUIProjection.AcknowledgeAndRefreshRewards(profile, match.Id, bonusCardId => {
                 sawCommitted = Read(path).PendingRewardPresentationId == null;
                 throw new InvalidOperationException("native unavailable");
             }, out var error), "ack was not committed");
             Check(sawCommitted && error?.Message == "native unavailable" && profile.PendingRewardPresentation == null,
                 "refresh failure lost acknowledgement or error");
-            Check(!NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => refreshes++, out error)
+            Check(!NativeUIProjection.AcknowledgeAndRefreshRewards(profile, match.Id, bonusCardId => refreshes++, out error)
                 && error == null, "retry must remain acknowledged");
             Check(profile.Begin("mage", "priest", 8) != null, "refresh failure blocked match start");
         });

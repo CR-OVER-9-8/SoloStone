@@ -15,8 +15,16 @@ internal static partial class NativeUIProbe
         // No contraband ownership prefix: retail CanCardBeAddedAsOwned owns sideboard cards only through the collection.
         InitializeSideboardSubset(harmony);
         InitializeWildFormat(harmony);
+        harmony.Patch(AccessTools.Method(typeof(CollectionManagerDisplay), "UpdateSetFilters",
+                new[] { typeof(FormatType), typeof(bool), typeof(bool), typeof(bool) }),
+            prefix: new HarmonyMethod(typeof(NativeUIProbe), nameof(LocalDeckSetFilters)));
+        harmony.Patch(AccessTools.Method(typeof(CollectionDeck), "SendDeckRenameChange",
+                new[] { typeof(CollectionDeck), typeof(bool), typeof(DeckType), typeof(DeckSourceType) }),
+            prefix: new HarmonyMethod(typeof(NativeUIProbe), nameof(LocalDeckRename)));
         Hook(harmony, typeof(DeckRule_CountCopiesOfEachCard), "GetCopiesInDeck", nameof(LocalDeckCopyCount),
             new[] { typeof(string), typeof(CollectionDeck), typeof(bool) });
+        harmony.Patch(NativeClientApi.CanAddCardMethod,
+            prefix: new HarmonyMethod(typeof(NativeUIProbe), nameof(EnforcePersonalCopyLimit)));
     }
 
     // Use the same counterpart groups for the native editor and its invalid-deck UI.
@@ -29,10 +37,20 @@ internal static partial class NativeUIProbe
         return false;
     }
 
-    internal static void RefreshCoreProgression()
+    private static bool EnforcePersonalCopyLimit(CollectionDeck __instance, EntityDef __0, ref bool __result)
+    {
+        if (!active || __instance is SideboardDeck || !NativeUIProjection.IsPersonalId(__instance.ID)
+            || Profile.GetDraft(__instance.ID) == null) return true;
+        string id = __0?.GetCardId();
+        if (id == null || !NativeUIProjection.DeckCopyLimitReached(__instance.GetCardsWithCardID(), id)) return true;
+        __result = false;
+        return false;
+    }
+
+    internal static void RefreshCoreProgression(string bonusCardId = null)
     {
         var manager = CollectionManager.Get() ?? throw new InvalidOperationException("Native collection unavailable for Core unlocks.");
-        var grants = NativeUIProjection.CoreGrantCounts(Profile.Collection, id => manager.GetOwnedCount(id, TAG_PREMIUM.NORMAL));
+        var grants = NativeUIProjection.MatchGrantCounts(Profile.Collection, id => manager.GetOwnedCount(id, TAG_PREMIUM.NORMAL), bonusCardId);
         AddNativeGrants(grants);
         AddNativePremiumGrants();
         RefreshCosmetics();
@@ -43,6 +61,25 @@ internal static partial class NativeUIProbe
     private static string lastDeckError = "";
     private static readonly HashSet<long> preparedDeletes = new HashSet<long>();
     private static readonly HashSet<long> deletedDrafts = new HashSet<long>();
+
+    private sealed class DraftSaveFailure : Exception
+    {
+        internal DraftSaveFailure(Exception cause) : base(cause.Message, cause) { }
+    }
+
+    private static Exception KeepDraftEditorAfterFailedSave(CollectionDeckTray __instance, Exception __exception, ref bool __result)
+    {
+        if (__exception is not DraftSaveFailure) return __exception;
+        // The native exit has not switched trays yet. Keep the unsaved working copy available for correction.
+        __result = false;
+        try
+        {
+            __instance.GetCardsContent()?.UpdateCardList();
+            __instance.UpdateDoneButtonText();
+        }
+        catch (Exception error) { log.LogError("NATIVE_DECK editor refresh failed: " + error); }
+        return null;
+    }
 
     private sealed class NativeRankTarget
     {
@@ -222,6 +259,12 @@ internal static partial class NativeUIProbe
             CollectionDeck prior = CollectionManager.Get().GetBaseDeck(id);
             if (!ExactProjectedDeck(prior, id) || !ExactProjectedHeader(id))
                 throw new InvalidOperationException("Unsupported local deck variant or sideboard.");
+            if ((__0 == CollectionDeck.ChangeSource.SaveCurrentDeck || __0 == CollectionDeck.ChangeSource.PocoSetDeckName
+                || __0 == CollectionDeck.ChangeSource.OnScenePreUnload) && IsNameOnlyDraftSave(__instance, prior))
+            {
+                SaveLocalDraftName(__instance, persisted);
+                return false;
+            }
             if (IsUnrestoredCraftingRecipe(__instance, persisted))
                 throw new InvalidOperationException("Crafting reconciliation is incomplete. Reopen the collection before saving this deck.");
             CommitLocalDraft(Profile, __instance, prior);
@@ -248,6 +291,7 @@ internal static partial class NativeUIProbe
                 return false;
             }
             ReportDeckError("save", id, error);
+            if (__0 == CollectionDeck.ChangeSource.SaveCurrentDeck) throw new DraftSaveFailure(error);
             throw;
         }
         try { WriteStatus(); }
@@ -255,9 +299,28 @@ internal static partial class NativeUIProbe
         return false;
     }
 
+    private static void SaveLocalDraftName(CollectionDeck edited, LocalCustomDeck draft)
+    {
+        string name = draft.Name;
+        try { name = CommitLocalDraftName(Profile, draft, edited.Name); }
+        catch (Exception error) { ReportDeckError("rename", draft.Id, error); }
+
+        try
+        {
+            if (edited.Name != name) edited.Name = name;
+            CollectionDeck baseDeck = CollectionManager.Get().GetBaseDeck(draft.Id);
+            if (baseDeck != null && baseDeck.Name != name) baseDeck.Name = name;
+            DeckHeaders().Decks.Single(header => header.ID == draft.Id).Name = name;
+            if (name != draft.Name)
+                decks[draft.Id] = LocalProfile.LedgerDeck(name, draft.Hero, draft.Cards, draft.Sideboards, false, draft.Format);
+            edited.OnNameChangeComplete();
+        }
+        catch (Exception error) { ReportSaveRefreshError(draft.Id, error); }
+    }
+
     internal static bool IsUnrestoredCraftingRecipe(CollectionDeck native, LocalCustomDeck saved)
     {
-        return saved != null && native.Name == saved.Name && NativeBaseHero(native) == saved.Hero
+        return saved != null && NativeBaseHero(native) == saved.Hero
             && unrestoredCraftingRecipes.TryGetValue(saved.Id, out string reduced)
             && CraftingRecipeSignature(native) == reduced;
     }
@@ -409,6 +472,16 @@ internal static partial class NativeUIProbe
             __0.ShowDeleteButton(true);
         }
         catch (Exception error) { log.LogWarning("NATIVE_DECK starter delete button: " + error.Message); }
+    }
+
+    private static void HideStarterDeleteButton(CollectionDeckBoxVisual __0)
+    {
+        if (!active || !CurrentCollectionScene() || __0 == null || !__0.IsLocked()
+            || NativeUIProjection.HideableLoanerKey(__0.GetDeckID()) == null) return;
+        var input = UniversalInputManager.Get();
+        if (input != null && !input.IsTouchMode() && __0.m_deleteButton != null
+            && !input.InputIsOver(__0.m_deleteButton.gameObject))
+            __0.ShowDeleteButton(false);
     }
 
     // The native delete confirm (CollectionDeckBoxVisual.OnDeleteButtonPressed) says "delete"; for a starter it hides.
@@ -642,26 +715,10 @@ internal static partial class NativeUIProbe
         finally { first.SortOrder = sort; }
     }
 
-    private static bool SameNativeEnvelope(CollectionDeck first, CollectionDeck second) =>
-        first.ID == second.ID && first.Type == second.Type && first.Name == second.Name
-        && first.HeroCardID == second.HeroCardID && first.HeroOverridden == second.HeroOverridden
-        && first.CosmeticCoinID == second.CosmeticCoinID && first.RandomCoinUseFavorite == second.RandomCoinUseFavorite
-        && first.CardBackID == second.CardBackID && first.NeedsName == second.NeedsName
-        && first.SeasonId == second.SeasonId && first.BrawlLibraryItemId == second.BrawlLibraryItemId
-        && first.FormatType == second.FormatType && first.SortOrder == second.SortOrder
-        && first.SourceType == second.SourceType && first.UIHeroOverrideCardID == second.UIHeroOverrideCardID
-        && first.UIHeroOverridePremium == second.UIHeroOverridePremium && first.PetID == second.PetID
-        && first.PetVariantID == second.PetVariantID && first.RandomPetUseFavorite == second.RandomPetUseFavorite
-        && first.RandomHeroUseFavorite == second.RandomHeroUseFavorite && first.Locked == second.Locked
-        && first.GetRuneOrder().SequenceEqual(second.GetRuneOrder())
-        && first.GetCardsWithCardID().OrderBy(card => card, StringComparer.Ordinal)
-            .SequenceEqual(second.GetCardsWithCardID().OrderBy(card => card, StringComparer.Ordinal))
-        && SameSideboards(first, second)
-        && first.GetSlots().All(slot => slot != null) && second.GetSlots().All(slot => slot != null);
-
     private static bool ReorderLocalDrafts(DeckTrayReorderableContent __instance, out bool __state)
     {
-        __state = OwnsCollectionReorder(__instance);
+        // Native calls StopDragToReorder on ordinary releases too, including while a draft is being edited.
+        __state = __instance.DraggingDeckBox != null && OwnsCollectionReorder(__instance);
         if (!__state) return true;
         var list = (DeckTrayDeckListContent)__instance;
         bool runOriginal = false;
@@ -703,6 +760,9 @@ internal static partial class NativeUIProbe
         }
         catch (Exception error)
         {
+            long heldId = (__instance.DraggingDeckBox as CollectionDeckBoxVisual)?.GetDeckID() ?? 0;
+            // Return the held tile before repositioning the tray or rebuilding its sections.
+            CleanupLocalReorder(__instance);
             if (synchronizing)
             {
                 string recovery = RecoverReorderDisplay(list, committed);
@@ -711,9 +771,8 @@ internal static partial class NativeUIProbe
             }
             else
             {
-                long heldId = (__instance.DraggingDeckBox as CollectionDeckBoxVisual)?.GetDeckID() ?? 0;
                 string recovery = RestoreAndRefresh(list);
-                ReportDeckError("save", heldId, RecoveryError(error, recovery));
+                ReportReorderRefreshError(false, "Deck " + heldId + ": " + Unwrap(error).Message + recovery);
             }
             return false;
         }
@@ -728,11 +787,10 @@ internal static partial class NativeUIProbe
     private static Exception FinishLocalReorder(DeckTrayReorderableContent __instance, Exception __exception, bool __state)
     {
         if (__exception == null || !__state) return __exception;
+        CleanupLocalReorder(__instance);
         string recovery = RestoreAndRefresh((DeckTrayDeckListContent)__instance);
-        if (recovery.Length != 0) log.LogError("NATIVE_DECK reorder finalizer recovery failed:" + recovery);
-        try { CleanupLocalReorder(__instance); }
-        catch (Exception cleanupError) { log.LogError("NATIVE_DECK reorder cleanup failed: " + cleanupError); }
-        return __exception;
+        ReportReorderRefreshError(false, Unwrap(__exception).Message + recovery);
+        return null;
     }
 
     private static bool LocalCollectionContext()
@@ -843,9 +901,6 @@ internal static partial class NativeUIProbe
 
     private static Exception Unwrap(Exception error) => error is TargetInvocationException && error.InnerException != null
         ? error.InnerException : error;
-
-    private static Exception RecoveryError(Exception error, string recovery) => recovery.Length == 0 ? error
-        : new InvalidOperationException(Unwrap(error).Message + ". Display recovery also failed:" + recovery, error);
 
     private static void ReportReorderRefreshError(bool committed, string detail)
     {

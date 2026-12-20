@@ -195,13 +195,19 @@ namespace SabberStoneCore.Model.Events
             frame.DecisionId = 0;
             var choice = game.ControllerById(frame.ControllerId).Choice;
             DarkGifts.ApplyChosen(choice, game.IdEntityDic[selected]);
-            if (completedDiscover) Actions.DiscoverRealRules.Completed(choice, selected);
+            var step = EffectFrameRecipes.Resolve(frame.RecipeKey)[frame.NextStep - 1];
+            // Capture rejected offers before the deck changes. Notify listeners with the delivered entity.
+            bool boundDiscover = completedDiscover && step is DiscoverThenContinueTask { EntitySource: not null };
+            if (boundDiscover) Actions.AutoPlayRules.CaptureDiscover(choice, selected);
+            else if (completedDiscover) Actions.DiscoverRealRules.Completed(choice, selected);
             game.ControllerById(frame.ControllerId).Choice = null;
             bool repeat = false;
-            if (EffectFrameRecipes.Resolve(frame.RecipeKey)[frame.NextStep - 1] is DiscoverThenContinueTask discover)
+            if (step is DiscoverThenContinueTask discover)
                 selected = discover.Resolve(game.ControllerById(frame.ControllerId), frame.SourceId,
-                    choice, selected, out repeat);
-            if (EffectFrameRecipes.Resolve(frame.RecipeKey)[frame.NextStep - 1] is DiscoverEntitiesWithDarkGiftThenContinueTask)
+                    choice, selected, boundDiscover, out repeat);
+            // Let Shatter use the available hand slots before the Discover Quest grants its reward.
+            if (boundDiscover) Actions.AutoPlayRules.AdvanceDiscoverQuest(choice.Controller);
+            if (step is DiscoverEntitiesWithDarkGiftThenContinueTask)
             {
                 var chosen = game.IdEntityDic[selected];
                 Actions.Generic.Draw(game.ControllerById(frame.ControllerId), chosen);
@@ -379,7 +385,8 @@ namespace SabberStoneCore.Model.Events
                         bool matches = type == SequenceType.Target ? trigger.Type == TriggerType.TARGET :
                             type == SequenceType.PlayCard ? trigger.Type == TriggerType.PLAY_CARD || trigger.Type == TriggerType.AFTER_PLAY_CARD :
                             type == SequenceType.PlayMinion ? trigger.Type == TriggerType.PLAY_MINION || trigger.Type == TriggerType.AFTER_PLAY_MINION :
-                            trigger.Type == TriggerType.CAST_SPELL || trigger.Type == TriggerType.AFTER_CAST;
+                            trigger.Type == TriggerType.CAST_SPELL || trigger.Type == TriggerType.AFTER_CAST
+                            || trigger.Type == TriggerType.SPELLBURST;
                         if (matches) { member.Validated = trigger.Validated; state.Members[n] = member; }
                     }
                 return;

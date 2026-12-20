@@ -32,6 +32,9 @@ namespace SabberStoneCore.Actions
             && (k != GameTag.RUSH || minion.Game.CurrentPlayer == minion.Controller
                 && minion.NumAttacksThisTurn == 0 && !minion.CanAttack)).ToArray();
 
+        internal static bool HideGrant(Card card, IPlayable creator) =>
+            creator?.Card.Id == "EDR_849" && Actors.Contains(card.Id);
+
         public static int GiveRandom(Minion target, IPlayable source, int count)
         {
             if (target == null || source == null || target.Game != source.Game) throw new ArgumentException("Bonus Effect requires one game.");

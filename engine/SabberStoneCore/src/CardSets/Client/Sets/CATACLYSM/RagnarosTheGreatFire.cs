@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
-            ColossalRules.Declare(card, "CATA_150t", "CATA_150t1");
+            ColossalRules.DeclareLayout(card, new[] { 1, 0 }, "CATA_150t1", "CATA_150t");
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 SingleTask = new CustomTask((g, c, s, t, stack) => {
                     // Lean: snapshot left-to-right; the end-turn checkpoint resolves deaths after all activations.

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>latest</LangVersion><DefineConstants>$(DefineConstants);SOLOSTONE_TEST_HOOKS;SOLOSTONE_WINDOWS_CLIENT</DefineConstants></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><StartupObject>Program</StartupObject><TargetFramework>net10.0</TargetFramework><LangVersion>latest</LangVersion><DefineConstants>$(DefineConstants);SOLOSTONE_TEST_HOOKS;SOLOSTONE_WINDOWS_CLIENT</DefineConstants></PropertyGroup>
   <PropertyGroup Condition="'$(Installer)' != 'false'"><DefineConstants>$(DefineConstants);SOLOSTONE_INSTALLER</DefineConstants></PropertyGroup>
   <PropertyGroup><TestedClientFile>$(MSBuildThisFileDirectory)../tested-client.json</TestedClientFile></PropertyGroup>
   <Import Project="../BuildInputs.targets" />
@@ -52,7 +52,8 @@
     <Compile Include="../SoloStone.Launcher/UpdateEngine.cs" Link="UpdateEngine.cs" />
     <Compile Include="../SoloStone.Launcher/LaunchGate.cs" Link="LaunchGate.cs" />
     <Compile Include="../SoloStone.Launcher/ClientIdentity.cs" Link="ClientIdentity.cs" />
-    <!-- The Linux launcher's prefix and host (not its Main). -->
+    <!-- The Linux launcher, exercised without Wine. -->
+    <Compile Include="../SoloStone.Linux/LinuxProgram.cs" Link="Linux/LinuxProgram.cs" />
     <Compile Include="../SoloStone.Linux/WinePrefix.cs" Link="Linux/WinePrefix.cs" />
     <Compile Include="../SoloStone.Linux/LinuxHost.cs" Link="Linux/LinuxHost.cs" />
     <Compile Include="../SoloStone.Linux/Desktop.cs" Link="Linux/Desktop.cs" />

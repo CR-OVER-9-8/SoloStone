@@ -20,6 +20,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Loader;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Model.Zones;
 
 namespace SabberStoneCore.Model.Entities
@@ -201,7 +202,8 @@ namespace SabberStoneCore.Model.Entities
 				// state stored here, must not be published. 4806 is the Silver Hand Recruit health bonus (MEND_801)
 				// that the client's card-text builder reads.
 				if (_history && ((int)t < 1000 || t == Actions.HeraldRules.Progress || t == Actions.HeraldRules.Profile || t == GameTag.IMBUE ||
-					t == GameTag.CORPSES || t == GameTag.CORPSES_SPENT_THIS_GAME || t == (GameTag)4806 || t == Actions.BasicHeroPowerRules.SecondaryEntity))
+					t == GameTag.CORPSES || t == GameTag.CORPSES_SPENT_THIS_GAME || t == (GameTag)4806 || t == Actions.BasicHeroPowerRules.SecondaryEntity ||
+					t == GameTag.PROXY_GALAKROND))
 					if (value + ControllerAuraEffects[t] != this[t])
 						Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Id, t, value));
 
@@ -584,7 +586,7 @@ namespace SabberStoneCore.Model.Entities
 				{
 					//	REQ_MINION_CAP
 					case CardType.LOCATION when BoardZone.IsFull:
-					case CardType.MINION when BoardZone.IsFull:
+					case CardType.MINION when BoardZone.IsFull && !MagneticTask.CanAttach((Minion)playable):
 						return;
 					case CardType.SPELL when (chooseOnePlayable ?? playable) is Spell spell && !SecretZone.CanPlay(spell):
 						return;
@@ -615,6 +617,15 @@ namespace SabberStoneCore.Model.Entities
                     {
                         var source = playable;
                         targets = targets.Where(t => card.SourceTargetingPredicate(source, t)).ToArray();
+                    }
+
+                    if (BoardZone.IsFull && playable is Minion magnetic)
+                    {
+                        if (targets != null && (targets.Length != 0 || card.MustHaveTargetToPlay)) return;
+                        for (int i = 0; i < BoardZone.SlotCount; i++)
+                            if (MagneticTask.HostAt(magnetic, i) != null)
+                                allOptions.Add(PlayCardTask.Any(this, magnetic, null, i, subOption, skipPrePhase));
+                        return;
                     }
 
 					// Card doesn't require any targets
@@ -1349,7 +1360,7 @@ namespace SabberStoneCore.Model.Entities
 		/// </summary>
 		public bool ChooseBoth
 		{
-			get => ControllerAuraEffects[GameTag.CHOOSE_BOTH] == 1;
+			get => this[GameTag.CHOOSE_BOTH] > 0;
 			set => ControllerAuraEffects[GameTag.CHOOSE_BOTH] = value ? 1 : 0;
 		}
 

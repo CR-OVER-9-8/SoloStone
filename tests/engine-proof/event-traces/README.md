@@ -178,3 +178,10 @@ unchanged.
 | 19 | `0dab20f316f4` | `145e9b4b9a8d` |
 | 42 | `d2818492c76f` | `f61191da34b1` |
 | 123 | `4015876433c6` | `70de593ab926` |
+
+On 2026-12-20, hero death presentation (#681) renewed the four live history
+hashes. The pre-change engine reproduced all four original hashes. Comparing
+expanded histories for all four seeds and their clones showed exactly three
+new rows per lethal finish. The rows are a DEATHS block start, the defeated hero's
+`ZONE=GRAVEYARD` before `LOSING`, and the block end. Callback traces, final states
+and archived clone hashes match the prior contract.

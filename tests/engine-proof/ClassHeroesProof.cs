@@ -127,11 +127,19 @@ internal static class ClassHeroesProof
         var legacyMinions = Offer(legacyMage, legacyMage.Player1, new DiscoverTask(DiscoverType.MINION));
         long legacyMinionRng = legacyMage.Random.NextLong();
         Offer(legacyMage, legacyMage.Player1, new DiscoverTask(DiscoverType.OP_HERO));
+        // NewGame uses unversioned replay. Independently exclude post-legacy Wild waves (Wave 7 + Scholomance) from the pre-wave roster.
+        var outland = new HashSet<string>();
+        SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple.BtDemonHunterCards.Apply(
+            (_, id, _) => { if (Cards.FromId(id).Collectible) outland.Add(id); });
+        Check(outland.Count == 24, "Wave 7 adds 24 Demon Hunter collectibles");
+        SabberStoneCore.CardSets.Client.Sets.Wild.ScholomanceDemonHunterCards.Apply(
+            (_, id, _) => { if (Cards.FromId(id).Collectible) outland.Add(id); });
+        Check(outland.Count == 37, "Wave 7 + Scholomance add 37 Demon Hunter collectibles");
         foreach (var format in new[] { FormatType.FT_WILD, FormatType.FT_STANDARD, FormatType.FT_WILD })
         foreach (int seed in new[] { 7, 123 })
         {
             var expectedClass = Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
-                && c.Class == CardClass.DEMONHUNTER
+                && c.Class == CardClass.DEMONHUNTER && !outland.Contains(c.Id)
                 && (format != FormatType.FT_STANDARD || Cards.StandardSets.Contains(c.Set))).ToArray();
             string deckCard = expectedClass.FirstOrDefault()?.Id ?? "CS2_179";
             var game = NewGame(CardClass.DEMONHUNTER, format: format, seed: seed, deckCard: deckCard);
@@ -148,7 +156,7 @@ internal static class ClassHeroesProof
                     : Array.Empty<string>());
             Check(requiredClassIds.All(id => pool.Any(c => c.Id == id)), "DH pool retains independently required integration IDs");
             Check(pool.Where(c => c.Class == CardClass.DEMONHUNTER).SequenceEqual(expectedClass),
-                "DH own pool includes implemented collectible, excludes hero/unimplemented");
+                "DH replay pool matches the pre-Outland implemented class roster");
             foreach (var type in new[] { CardType.SPELL, CardType.MINION, CardType.HERO })
                 CheckDiscover(game, p, new DiscoverTask(type, CardClass.DEMONHUNTER),
                     expectedClass.Where(c => c.Type == type).ToArray(), "explicit typed DH Discover");

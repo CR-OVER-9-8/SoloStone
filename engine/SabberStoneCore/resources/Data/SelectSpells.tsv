@@ -1,0 +1,18 @@
+# SoloStone select-spell data (retail 2024-2026 XML traces; implemented cards with observed EFFECT_SELECTIONs).
+# One row per (card, block, effect_index); a single unambiguous observed selection ('0'/'1') is the default
+# emission, and a multi-branch row ('0;1') stays out: only an explicit SelectEffect emits for it.
+# card	block	effect_index	observed_selections	count
+AV_218t	POWER	0	1	1
+BAR_547	POWER	0	0;1	4
+BAR_735	POWER	0	0;1	13
+BOT_299	POWER	0	1	2
+BOT_406	TRIGGER	0	0;1	5
+BOT_424	TRIGGER	0	0	2
+BOT_552	POWER	0	1	1
+BOT_559	TRIGGER	0	0;1	9
+CORE_TRL_339	POWER	0	0	3
+DAL_352	POWER	0	1	1
+SCH_350	POWER	0	0	25
+SW_310	TRIGGER	0	0	2
+TLC_434	POWER	0	0	2
+TRL_339	POWER	0	0	2

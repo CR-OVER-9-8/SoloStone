@@ -1,6 +1,8 @@
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -16,8 +18,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                foreach (var minion in c.BoardZone.GetAll().Where(m => m != s && !m.Untouchable).ToArray())
-                    Generic.AddEnchantmentBlock(g, Cards.FromId("JAIL_457e"), (IPlayable)s, minion);
+                var recipients = c.BoardZone.Interactable.Where(m => m != s).ToArray();
+                if (recipients.Length == 0) return;
+                if (g.History) g.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, s.Id, "", -1, 0,
+                    effectIndex: 0, triggerKeyword: 4533));
+                using (g.History ? g.PowerHistory.SubSpell(
+                    "ReuseFX_Mech_BuffImpact_Gears_Sparks_Super:d1b9562bdb2e2dc429b4eece6c0d95a1", 0) : null)
+                    foreach (var minion in recipients)
+                        Generic.AddEnchantmentBlock(g, Cards.FromId("JAIL_457e"), (IPlayable)s, minion);
+                if (g.History) g.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
             }) };
         }
 

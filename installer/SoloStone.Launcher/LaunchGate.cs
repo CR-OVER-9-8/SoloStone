@@ -208,6 +208,8 @@ namespace SoloStone
         [DataMember(Name="heldReason")] public string HeldReason;
         [DataMember(Name="journalPhase")] public string JournalPhase;
         [DataMember(Name="backups")] public string[] Backups;
+        internal string[] RetainedBackupIds;
+        internal string RestoreRecoveryProblem { get; set; }
         [DataMember(Name="updateNote")] public string UpdateNote;
         [DataMember(Name="clientSourcePath")] public string ClientSourcePath;
         [DataMember(Name="clientBackupVersion")] public string ClientBackupVersion;
@@ -236,7 +238,8 @@ namespace SoloStone
             var held=engine.Held();
             report.HeldVersion=held?.Version; report.HeldReason=held?.Reason;
             report.JournalPhase=engine.Journal?.Phase; report.PreviousVersion=engine.PreviousVersion();
-            report.Backups=new Backups(root).List().Select(b=>b.Id).ToArray();
+            report.Backups=engine.ListSaveBackups().Select(b=>b.Id).ToArray();
+            report.RetainedBackupIds=new Backups(root).List().Select(b=>b.Id).ToArray();
             return report;
         }
         static string ReadError(Exception e) => e is InvalidOperationException?e.Message:"The SoloStone installation could not be read.";

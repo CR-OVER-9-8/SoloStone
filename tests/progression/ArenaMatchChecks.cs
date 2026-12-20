@@ -225,7 +225,7 @@ internal static class ArenaMatchChecks
         var saveError = new IOException("HUB acknowledgement injected");
         bool AcknowledgeAndRoute(string matchId) => LocalRewardRoute.TryAcknowledgeAndRoute(flow, matchId, () => {
             attempts++;
-            NativeUIProjection.AcknowledgeAndRefreshCore(profile, matchId, () => refreshes++, out _);
+            NativeUIProjection.AcknowledgeAndRefreshRewards(profile, matchId, bonusCardId => refreshes++, out _);
         }, errors.Add, routeToArena => {
             Check(profile.PendingRewardPresentation == null && flow.Phase == LocalResultsPhase.RouteChoice
                 && (!routeToArena.HasValue || profile.ArenaRun.Phase == ArenaPhase.RewardPending), "navigation follows the saved acknowledgement");

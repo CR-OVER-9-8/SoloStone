@@ -1,5 +1,6 @@
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
@@ -68,9 +69,20 @@ internal static class B16C16FoodChainProof
     private static void Unpinned_ExactAttackSnapshot(Game g, Controller p, string id)
     {
         var quest=(Spell)Play(g,p,id);
+        int cursor = g.PowerHistory.Full.Count;
         Play(g,p,"CS2_172"); // three Attack Beast
+        var seven = (Minion)Add(p, "CS2_172");
+        seven[GameTag.ATK] = 7;
+        PlayEntity(g, p, seven);
         Play(g,p,"CS2_172");
-        Core2026Proof.Check(quest.QuestProgress==1,"exact requirement cannot count twice");
+        var flags = new[] { GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.TAG_SCRIPT_DATA_NUM_2,
+            GameTag.TAG_SCRIPT_DATA_NUM_3, GameTag.TAG_SCRIPT_DATA_NUM_4 };
+        Core2026Proof.Check(quest.QuestProgress == 2 && flags.Select(tag => quest[tag]).SequenceEqual(new[] { 0, 1, 0, 1 }),
+            "only the two completed tiers are checked");
+        var emitted = g.PowerHistory.Full.Skip(cursor).OfType<PowerHistoryTagChange>()
+            .Where(change => change.EntityId == quest.Id && flags.Contains(change.Tag)).ToArray();
+        Core2026Proof.Check(emitted.Select(change => change.Tag).SequenceEqual(new[] { flags[1], flags[3] })
+            && emitted.All(change => change.Value == 1), "each completed tier is published once, including high native tags");
         int mask=quest[PayloadRules.Value];
         B15QuestClosureProof.RewindState(g);
         p=g.Player1; quest=(Spell)g.IdEntityDic[quest.Id];
@@ -78,14 +90,15 @@ internal static class B16C16FoodChainProof
         foreach(var branch in new[]{g.CloneExact(),Game.LoadSnapshot(g.SaveSnapshot()),g})
         {
             var owner=branch.Player1;
-            foreach(int attack in new[]{1,5,7})
+            foreach(int attack in new[]{1,5})
             {
                 StandardSetsProof.ParkBoard(owner);
                 var beast=(Minion)Add(owner,"CS2_172"); beast[GameTag.ATK]=attack;
                 owner.BaseMana=10; owner.UsedMana=0;
                 Core2026Proof.Check(branch.Process(PlayCardTask.Any(owner,beast)),"play handbuffed Beast");
             }
-            Core2026Proof.Check(((Spell)branch.IdEntityDic[quest.Id]).QuestProgress==4
+            var finished = (Spell)branch.IdEntityDic[quest.Id];
+            Core2026Proof.Check(finished.QuestProgress==4 && flags.All(tag => finished[tag] == 1)
                 && owner.HandZone.Count(c=>c.Card.Id=="TLC_830t")==1,"frozen exact Attack requirements survive clone/load and grant Shokk");
         }
     }

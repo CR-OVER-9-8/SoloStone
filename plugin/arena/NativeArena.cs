@@ -537,11 +537,8 @@ internal static partial class NativeArena
 
     private static bool SaveEdit(ArenaView before, List<LocalDeckCard> cards)
     {
-        if (before.PremiumsDisabled && cards.Any(card => card.Premium != 0))
-        {
-            Fail("Arena premiums are disabled for this run.");
-            return false;
-        }
+        // An open redraft tray can still submit premium rows after the run has switched to Normal.
+        // The service validates the picks against the current draft pool and assigns their current premiums.
         var view = Mutate(service => ((IArenaRedraft)service).SaveDeck(cards.Select(card => card.Id).ToList(),
             before.PremiumsDisabled ? null : cards.Select(card => card.Premium).ToList()), refreshOnError: false);
         if (view?.Phase != ArenaPhase.Ready || view.RunId != before.RunId)

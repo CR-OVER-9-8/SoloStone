@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-internal enum LocalRewardKind { Gold, Pack, Dust }
+internal enum LocalRewardKind { Gold, Pack, Dust, Card, CardBack, HeroSkin }
 internal enum LocalRewardPhase { Idle, Summary, LoadingRewardBoxes, Revealing, DoneReady, Closing, Acknowledging, RouteChoice, NativeFallback, SaveError }
 internal enum LocalRewardEscapeAction { Passthrough, Consume, NavigateBack }
 
@@ -11,12 +11,16 @@ internal sealed class LocalRewardItem
     public LocalRewardKind Kind { get; }
     public int Amount { get; }
     public string PackType { get; }   // Pack only: the saved receipt's pack set (null = native booster 1)
+    public string CardId { get; }     // Card and HeroSkin only (a hero skin is its hero card id)
+    public int? CardBackId { get; }   // CardBack only
 
-    public LocalRewardItem(LocalRewardKind kind, int amount, string packType = null)
+    public LocalRewardItem(LocalRewardKind kind, int amount, string packType = null, string cardId = null, int? cardBackId = null)
     {
         Kind = kind;
         Amount = amount;
         PackType = packType;
+        CardId = cardId;
+        CardBackId = cardBackId;
     }
 }
 
@@ -300,6 +304,10 @@ internal static class LocalRewardPresentation
         }
         if (standardPacks > 0) items.Add(new LocalRewardItem(LocalRewardKind.Pack, standardPacks, FairPackRules.Standard));
         if (dust > 0) items.Add(new LocalRewardItem(LocalRewardKind.Dust, dust));
+        string bonus = BonusText(match);
+        if (match.BonusCardId != null) items.Add(new LocalRewardItem(LocalRewardKind.Card, 1, cardId: match.BonusCardId));
+        else if (match.BonusCardBackId != 0) items.Add(new LocalRewardItem(LocalRewardKind.CardBack, 1, cardBackId: match.BonusCardBackId));
+        else if (match.BonusHeroSkinId != null) items.Add(new LocalRewardItem(LocalRewardKind.HeroSkin, 1, cardId: match.BonusHeroSkinId));
 
         var baseRewards = new List<string>();
         if (match.Gold > 0) baseRewards.Add(match.Gold + " gold");
@@ -324,6 +332,7 @@ internal static class LocalRewardPresentation
         if (participationLoss && (baseRewards.Count > 0 || achievements.Count > 0))
             reason += "\n" + LocalEconomy.LossRewardDetails(match.RewardFacts);
         if (match.RivalGold > 0) reason += "\n" + RivalryText(match);
+        if (bonus != null) reason += "\nBonus drop: " + bonus;
         string achievementText = achievements.Count == 0 ? "" : "\n\nAchievements:\n"
             + (achievements.Count <= InlineAchievementDetailLimit ? achievements.Details
                 : achievements.Count + " achievement rewards saved.\n"
@@ -339,6 +348,27 @@ internal static class LocalRewardPresentation
         if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl)) name = "your rival";
         return "Rivalry settled with " + name + ": +" + match.RivalGold + " gold";
     }
+
+    // #602 bonus post-game drop: display name of the receipt's granted item, null when the match dropped none. A shop
+    // cosmetic reads its catalogue description; anything else falls back to the raw id.
+    internal static string BonusText(LocalMatchRecord match)
+    {
+        if (match?.BonusCardId != null)
+        {
+            string id = match.BonusCardId;
+            try { return "Card: " + (SabberStoneCore.Model.Cards.FromId(id)?.Name ?? id); }
+            catch (KeyNotFoundException) { return "Card: " + id; }
+        }
+        if (match?.BonusCardBackId > 0)
+            return "Card back: " + (ShopProduct("CardBack", match.BonusCardBackId)?.Description ?? "card back " + match.BonusCardBackId);
+        if (match?.BonusHeroSkinId != null)
+            return "Hero skin: " + (ShopProduct("HeroSkin", null, match.BonusHeroSkinId)?.Description ?? match.BonusHeroSkinId);
+        return null;
+    }
+
+    private static LocalShopProduct ShopProduct(string kind, int? cardBack = null, string heroSkin = null) =>
+        LocalShop.Default.Products.FirstOrDefault(product => product.Kind == kind
+            && (cardBack.HasValue && product.CardBack == cardBack || heroSkin != null && product.HeroSkin == heroSkin));
 
     // Reward V3: only a win rolls gold, dust or both; the bonus lands on the gold when there is gold, else on the dust.
     private static LocalRewardSummary RolledSummary(LocalMatchRecord match, string header, string progression, List<LocalRewardItem> items)

@@ -39,7 +39,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     SingleTask = new CustomTask((g, c, s, t, stack) => {
                         var progress = PayloadRules.Entries(s, BulbDbfId).SingleOrDefault()
                             ?? PayloadRules.StoreValue(s, BulbDbfId, 1, PayloadPolicy.Copy);
-                        progress[PayloadRules.Value] = checked(progress[PayloadRules.Value] + 1);
+                        // Tier stops at 10: there are no 11-Cost spells to cast.
+                        progress[PayloadRules.Value] = Math.Min(progress[PayloadRules.Value] + 1, 10);
                         s[GameTag.TAG_SCRIPT_DATA_NUM_1] = progress[PayloadRules.Value];
                     })
                 },

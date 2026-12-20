@@ -32,11 +32,39 @@ internal static class NpcMilestoneChecks
         try {
             Challengers(root);
             LegendNumbers(root);
+            LegendWinAcrossDrift(root);
             BrokenSeams(root);
             AbandonPaysNoLegendNumber(root);
         }
         finally { Reset(); }
         Console.WriteLine("PASS NPC milestones: band Challengers, Legend top-100 and #1 from the field, NPC names, seams never block settlement, abandon pays no Legend-number milestone");
+    }
+
+    static void LegendWinAcrossDrift(string root)
+    {
+        string path = Path.Combine(root, "legend-drift.xml");
+        SeedBelow(path, LadderRules.LegendIndex);
+        LocalProfile.NpcLegendNumber = (_, _) => 265;
+        int boundary;
+        using (var p = new LocalProfile(path))
+        {
+            while (!p.Ladder.LegendReached) Play(p, "Won", "npc.legend", p.Ladder.Rating);
+            boundary = p.RankedHistory.Count;
+            LocalProfile.NpcLegendNumber = (_, index) => index > boundary ? 268 : 265;
+            var match = Play(p, "Won", "npc.legend", p.Ladder.Rating + 10);
+            Check(match.Ladder.RatingAfter > match.Ladder.RatingBefore, "Legend win gains rating across a drift boundary");
+        }
+        var last = System.Xml.Linq.XDocument.Load(path).Descendants("Ladder").Last();
+        Check((int?)last.Element("LegendNumberBefore") == 265 && (int?)last.Element("LegendNumberAfter") == 265,
+            "Legend win persists its prior rank when the new NPC epoch would worsen it");
+        LocalProfile.NpcLegendNumber = (_, _) => 261;
+        using var reloaded = new LocalProfile(path);
+        Check(reloaded.CurrentLegendNumber(LocalProfile.StandardFormat) == 265,
+            "reload shows settled rank without recomputing it from the changed field");
+        var next = Play(reloaded, "Won", "npc.legend", reloaded.Ladder.Rating);
+        Check(next.Ladder.LegendNumberBefore == 265 && next.Ladder.LegendNumberAfter == 261
+            && reloaded.CurrentLegendNumber(LocalProfile.StandardFormat) == 261,
+            "next match starts from the settled rank and persists the new improvement");
     }
 
     static void Challengers(string root)

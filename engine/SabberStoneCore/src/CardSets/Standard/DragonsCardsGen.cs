@@ -3919,9 +3919,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("DRG_052", new CardDef(new Power
 			{
-				// TODO [DRG_052] Draconic Lackey && Test: Draconic Lackey_DRG_052
-				//PowerTask = null,
-				//Trigger = null,
+				PowerTask = new DiscoverTask(DiscoverType.DRAGON)
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

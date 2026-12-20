@@ -94,23 +94,18 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					});
 			}
 
-			int amount = _amount;
-			int remaining = controller.RemainingMana;
-			int oldMaximum=controller.BaseMana;
-			controller.UsedMana = amount > remaining ? amount - remaining : 0;
-			controller.BaseMana = amount;
-			game.Facts.BaseManaChanged(controller,oldMaximum,source);
-
-			if (_both)
-			{
-				remaining = controller.Opponent.RemainingMana;
-				oldMaximum=controller.Opponent.BaseMana;
-				controller.Opponent.UsedMana = amount > remaining ? amount - remaining : 0;
-				controller.Opponent.BaseMana = amount;
-				game.Facts.BaseManaChanged(controller.Opponent,oldMaximum,source);
-			}
-
+			SetCrystals(controller, source);
+			if (_both) SetCrystals(controller.Opponent, source);
 			return TaskState.COMPLETE;
+		}
+
+		private void SetCrystals(Controller player, IEntity source)
+		{
+			// Only permanent crystals change. RemainingMana already accounts for Overload and temporary mana.
+			int oldMaximum = player.BaseMana;
+			player.UsedMana = System.Math.Max(0, player.UsedMana + _amount - oldMaximum);
+			player.BaseMana = _amount;
+			player.Game.Facts.BaseManaChanged(player, oldMaximum, source);
 		}
 	}
 

@@ -48,8 +48,10 @@ namespace SoloStone
             if(arg.Contains('%')) throw new InvalidOperationException("The applications menu can't start a program whose path holds %: "+arg+". Move the SoloStone folder somewhere without %, then run: solostone desktop-entry");
             return "\""+string.Concat(arg.Select(c=>c=='\\'?@"\\\\":"\"`$".IndexOf(c)>=0?@"\\"+c:c.ToString()))+"\"";
         }
-        internal static string Text(string exe,string icon) => "[Desktop Entry]\nType=Application\nName=SoloStone\nComment=Play Hearthstone offline against computer opponents\n"
-            +"Exec="+Quote(exe)+" play --desktop\n"+(icon!=null?"Icon="+icon+"\n":"")+"Terminal=false\nCategories=Game;CardGame;\n";
+        internal static string Text(string exe,string icon) => "[Desktop Entry]\nType=Application\nName=SoloStone\nComment=Play Hearthstone offline against computer opponents. "
+            +Texts.FreeNoticeWithUrl+"\n"
+            +"Exec="+Quote(exe)+" play --desktop\n"+(icon!=null?"Icon="+icon+"\n":"")+"Terminal=false\nCategories=Game;CardGame;\n"
+            +"Actions=project;\n\n[Desktop Action project]\nName=SoloStone on GitHub\nExec=xdg-open "+Texts.ProjectUrl+"\n";
         internal static void Write(string exe,string icon) {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             File.WriteAllText(FilePath,Text(exe,icon!=null && File.Exists(icon)?icon:null));

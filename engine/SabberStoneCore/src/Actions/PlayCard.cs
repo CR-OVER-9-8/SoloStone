@@ -37,6 +37,14 @@ namespace SabberStoneCore.Actions
 			{
 				if (EitherSideRules.Supports(source.Card) && !EitherSideRules.Valid(c, source, target, zonePosition, chooseOne)) return false;
 				if (!ImbueRules.CanPlay(c, source.Card)) return false;
+                // Cached options can skip PrePlayPhase. Validate the Magnetic drop before any payment.
+                Minion magneticHost = null;
+                if (source is Minion magnetic && c.BoardZone.IsFull && !EitherSideRules.Supports(source.Card))
+                {
+                    if (source.Zone != c.HandZone || target != null || !MagneticTask.CanAttach(magnetic)) return false;
+                    magneticHost = MagneticTask.HostAt(magnetic, zonePosition);
+                    if (magneticHost == null) return false;
+                }
                 // Options may be retained with skipPrePhase; revalidate the shared area before payment.
                 if (source is Spell zoneSpell && !c.SecretZone.CanPlay(zoneSpell)) return false;
                 if (PrepareRules.BlocksPlay(source)) return false;
@@ -142,7 +150,7 @@ namespace SabberStoneCore.Actions
 						PlayHero.Invoke(c, game, hero, target as ICharacter, chooseOne);
 						break;
 					case Minion minion:
-						PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, playedFromHand);
+						PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, playedFromHand, magneticHost);
 						break;
 					case Weapon weapon:
 						PlayWeapon.Invoke(c, game, weapon, target as ICharacter, chooseOne);
@@ -208,7 +216,9 @@ namespace SabberStoneCore.Actions
 			=> delegate (Controller c, IPlayable source, IPlayable target, int zonePosition, int chooseOne)
 			{
 				// can't play because we got already board full
-				if ((source is Minion || source is BoardObject) && (EitherSideRules.Supports(source.Card) ? EitherSideRules.Destination(c, chooseOne).BoardZone.IsFull : c.BoardZone.IsFull))
+				if ((source is Minion || source is BoardObject) && (EitherSideRules.Supports(source.Card) ? EitherSideRules.Destination(c, chooseOne).BoardZone.IsFull : c.BoardZone.IsFull)
+                    && !(source is Minion magnetic && source.Zone == c.HandZone && target == null
+                        && MagneticTask.CanAttach(magnetic) && MagneticTask.HostAt(magnetic, zonePosition) != null))
 				{
 					c.Game.Log(LogLevel.WARNING, BlockType.ACTION, "PrePlayPhase", !c.Game.Logging? "":$"Board has already {c.BoardZone.MaxSize} minions.");
 					return false;
@@ -330,6 +340,7 @@ namespace SabberStoneCore.Actions
             PlayerboundHeroTags.Give(hero, playerbound);
             CorpseRules.CarryPlayerDeathrattle(oldHero, hero);
             HeroSwapRules.RebindAuras(c, oldHero, hero);
+            GalakrondRules.OnHeroInstalled(c, hero);
         }
 
         private static void FinishHeroPlay(Controller c,Game game,Hero hero)
@@ -393,7 +404,7 @@ namespace SabberStoneCore.Actions
                 PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, false);
 
         private static bool PlayMinionCore(Controller c, Game game, Minion minion, IPlayable target,
-            int zonePosition, int chooseOne, bool playedFromHand)
+            int zonePosition, int chooseOne, bool playedFromHand, Minion magneticHost = null)
             {
 				using var resolution = game.Resolution.Sequence(ResolutionKind.PlayMinion, game, minion);
 				Trigger.ValidateTriggers(game, minion, SequenceType.PlayMinion);
@@ -403,7 +414,23 @@ namespace SabberStoneCore.Actions
 						 $"{(zonePosition > -1 ? "position " + zonePosition : "")}.");
 
 				c.NumMinionsPlayedThisTurn++;
-				if (EitherSideRules.Supports(minion.Card)) EitherSideRules.Place(c, minion, zonePosition, chooseOne);
+                if (playedFromHand)
+                {
+                    // Fresh Soldiers use printed tier. Realized Soldiers recover the tier Cost cleared on hand exit.
+                    HeraldRules.ConfigureSummon(minion, 0);
+                    if (HeraldRules.SoldierFactor(minion) > 1)
+                        minion.SetCostValue(HeraldRules.TierCost(minion), persistent: false);
+                }
+                if (magneticHost != null)
+                {
+                    // The client pairs its predicted drop with this transit. The source never occupies an engine slot.
+                    if (game.History)
+                    {
+                        game.PowerHistory.Add(PowerHistoryBuilder.TagChange(minion.Id, GameTag.ZONE, (int)Zone.PLAY));
+                        game.PowerHistory.Add(PowerHistoryBuilder.TagChange(minion.Id, GameTag.ZONE_POSITION, zonePosition + 1));
+                    }
+                }
+				else if (EitherSideRules.Supports(minion.Card)) EitherSideRules.Place(c, minion, zonePosition, chooseOne);
                 else c.BoardZone.Add(minion, zonePosition, applyEntrySetters: true);
 				ColossalRules.OnBodyEntered(minion);
                 QuestRules.BeforeMinionBattlecry(c, minion);
@@ -421,6 +448,19 @@ namespace SabberStoneCore.Actions
 					game.TriggerManager.OnPlayMinionTrigger(minion);
 					OnPlayTrigger.Invoke(game, minion);
 				}
+
+                if (magneticHost != null)
+                {
+                    using (game.Resolution.Enter(ResolutionKind.Battlecry))
+                    {
+                        if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, minion.Id, "", -1, magneticHost.Id));
+                        if (magneticHost.Zone == c.BoardZone) MagneticTask.Attach(game, minion, magneticHost);
+                        else c.SetasideZone.Add(minion);
+                        if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+                    }
+                    FinishMinionPlay(c, game, minion, summoned: false);
+                    return true;
+                }
 
 				// - Summon Resolution Step (Work in Process)
 				using (game.Resolution.Enter(ResolutionKind.SummonOn))
@@ -510,7 +550,7 @@ namespace SabberStoneCore.Actions
                 return true;
             }
 
-        private static void FinishMinionPlay(Controller c, Game game, Minion minion)
+        private static void FinishMinionPlay(Controller c, Game game, Minion minion, bool summoned = true)
         {
                 // Primary power is over (a suspended registered effect parks it for its own resume).
                 OutcastRules.EndPrimary(minion);
@@ -535,7 +575,7 @@ namespace SabberStoneCore.Actions
 				{
 					game.TaskQueue.StartEvent();
 					game.TriggerManager.OnAfterPlayCardTrigger(minion);
-					AfterSummonTrigger.Invoke(game, minion, null);
+					if (summoned) AfterSummonTrigger.Invoke(game, minion, null);
 					game.ProcessTasks();
 					game.TaskQueue.EndEvent();
 				}
@@ -567,6 +607,7 @@ namespace SabberStoneCore.Actions
                 CompositeLocationRules.ApplyNextSpell(spell);
                 var handProgress = HandProgressRules.CaptureCast(spell);
 				using var historyCast = game.Facts.Cast(spell, HistoryCastKind.Player);
+                int playIndex = c.PlayHistory.Count - 1;
 				Trigger.ValidateTriggers(game, spell, SequenceType.PlaySpell);
 				game.Resolution.CaptureValidation(SequenceType.PlaySpell);
 
@@ -625,6 +666,9 @@ namespace SabberStoneCore.Actions
 						if (target.Id != spell.CardTarget)
 						{
 							target = (ICharacter)spell.Game.IdEntityDic[spell.CardTarget];
+                            // Keep the original hand position and mode, but credit the resolved target.
+                            if (playIndex >= 0 && c.PlayHistory[playIndex].SourceId == spell.Id)
+                                c.PlayHistory[playIndex] = new PlayHistoryEntry(c.PlayHistory[playIndex], target);
 							game.Log(LogLevel.DEBUG, BlockType.ACTION, "PlaySpell", !game.Logging ? "" : $"trigger Spellbender Phase. Target of {spell} is changed to {target}.");
 						}
 					}

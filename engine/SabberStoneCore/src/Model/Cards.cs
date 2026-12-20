@@ -140,9 +140,8 @@ namespace SabberStoneCore.Model
             WildCostMinionCards = LegacyGenerationV1.Names.Where(n => n.StartsWith("Wild/Cost/", StringComparison.Ordinal))
                 .ToDictionary(n => int.Parse(n.Substring("Wild/Cost/".Length), System.Globalization.CultureInfo.InvariantCulture), n => LegacyGenerationV1.Get(n).ToList());
 
-			// DH has no V1 frozen entry; its live pools must not expand any legacy nine-class input.
 			var demonHunterCards = All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO &&
-				(c.Class == CardClass.DEMONHUNTER ||
+				(c.Class == CardClass.DEMONHUNTER && CardSets.Client.WildModules.IsLegacyDemonHunter(c.Id) ||
 				 !c.ExcludeFromLegacyRandomPools && c.Class == CardClass.NEUTRAL && c.MultiClassGroup == 0)).ToArray();
 			Standard[CardClass.DEMONHUNTER] = demonHunterCards.Where(c => StandardSets.Contains(c.Set)).ToList().AsReadOnly();
 			Wild[CardClass.DEMONHUNTER] = demonHunterCards.ToList().AsReadOnly();
@@ -360,6 +359,15 @@ namespace SabberStoneCore.Model
 		public static Card FromId(string cardId)
 		{
 			return Data.Cards[cardId];
+		}
+
+		/// <summary>
+		/// Returns the card with the given ID, or null when no such card is loaded. A plain dictionary lookup,
+		/// so it stays correct under parallel first use (no lazily built index).
+		/// </summary>
+		public static bool TryFromId(string cardId, out Card card)
+		{
+			return Data.Cards.TryGetValue(cardId, out card);
 		}
 
 		/// <summary>

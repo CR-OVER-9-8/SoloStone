@@ -240,7 +240,16 @@ namespace SabberStoneCore.Model
                         if (handler.Target is Trigger trigger)
                             target = trigger.CloneDetached(game);
                         else if (handler.Target is AdaptiveCostEffect effect)
+                        {
                             target = effect.CloneDetached(game);
+                            if (target == null)
+                            {
+                                if (!game.IsSearchCopy)
+                                    throw new InvalidOperationException("Cannot clone adaptive cost subscription without its owner.");
+                                rebound++;
+                                continue;
+                            }
+                        }
                         else
                             throw new InvalidOperationException($"Cannot clone engine handler {handler.Method.DeclaringType}.{handler.Method.Name}: missing target mapping.");
                         copies.Add(handler.Target, target);
@@ -264,7 +273,11 @@ namespace SabberStoneCore.Model
 
 	    internal void OnDealDamageTrigger(IEntity sender)
 	    {
-		    Events.Raise(new DealDamageEvent(sender));
+            // Keep the event frame for stable replay sequence IDs. Fatigue has no dealer
+            // so no "when you deal damage" listener can react to the placeholder hero.
+            var hit = new DealDamageEvent(sender);
+            if (sender.Game.CurrentEventData?.IsFatigue == true) Events.RaiseFiltered(hit, _ => false);
+            else Events.Raise(hit);
 	    }
 
 		internal void OnDamageTrigger(IEntity sender)

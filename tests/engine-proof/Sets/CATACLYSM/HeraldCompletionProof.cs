@@ -170,17 +170,19 @@ internal static class HeraldCompletionProof
             var held = (Minion)Add(p, id);
             Check(p.HandZone.Count == 1 && p.BoardZone.SlotCount == 0, "hand entry never triggers generation");
             PlayEntity(g, p, held);
-            Check(held.AttackDamage == 4 && held.BaseHealth == 4 && p.HandZone.Count == 1, "hand play configures before summon trigger");
+            Check(held.AttackDamage == 1 && held.BaseHealth == 1 && p.HandZone.Count == 1,
+                "hand play keeps printed tier and runs summon trigger (#553)");
+            var herald4 = HeraldProof.Herald(g, p);
             p[HeraldRules.Progress] = 0;
-            var copy = (Minion)Generic.Copy(p, held, held, Zone.PLAY); g.DeathProcessingAndAuraUpdate();
-            Check(copy.BaseHealth == 4 && copy[HeraldRules.RealizedFactor] == 4 && p.HandZone.Count == 2,
+            var copy = (Minion)Generic.Copy(p, herald4, herald4, Zone.PLAY); g.DeathProcessingAndAuraUpdate();
+            Check(copy.BaseHealth == 4 && copy[HeraldRules.RealizedFactor] == 4 && p.HandZone.Count == 3,
                 "copy keeps creation tier and repeats its own summon ability");
             copy.Silence(); var silentCopy = (Minion)Generic.Copy(p, copy, copy, Zone.PLAY); g.DeathProcessingAndAuraUpdate();
-            Check(silentCopy.IsSilenced && p.HandZone.Count == 2, "silenced copy generates nothing");
-            new ReturnHandTask(EntityType.TARGET).Process(g, p, p.Hero, held, new TaskStack());
-            PlayEntity(g, p, held);
-            Check(held.BaseHealth == 1 && held[GameTag.TAG_SCRIPT_DATA_NUM_1] == (cls == CardClass.ROGUE ? 1 : 2)
-                && p.HandZone.Count == 3 && HeraldRules.Count(p) == 0, "bounce/replay realizes current tier without Herald progression");
+            Check(silentCopy.IsSilenced && p.HandZone.Count == 3, "silenced copy generates nothing");
+            new ReturnHandTask(EntityType.TARGET).Process(g, p, p.Hero, herald4, new TaskStack());
+            PlayEntity(g, p, herald4);
+            Check(herald4.BaseHealth == 1 && herald4[GameTag.TAG_SCRIPT_DATA_NUM_1] == (cls == CardClass.ROGUE ? 1 : 2)
+                && p.HandZone.Count == 4 && HeraldRules.Count(p) == 0, "bounce/replay keeps reset hand tier without Herald progression");
             Check(Canonical.State(g) == Canonical.State(Game.LoadSnapshot(g.SaveSnapshot())), "generated grants survive lifecycle snapshot");
         }
     }

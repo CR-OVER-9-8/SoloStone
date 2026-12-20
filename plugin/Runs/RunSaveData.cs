@@ -47,6 +47,7 @@ public static class RunSaveData
         int playerHealth, Func<string, int> dbf, Func<string, int> classId, Func<string, int> health, string previewFirstBoss = null)
     {
         var values = Owned().ToDictionary(subkey => subkey, subkey => new long[0]);
+        if (!definition.Enabled) return values;
         long[] Ids(IEnumerable<string> cards) => cards.Select(id => (long)dbf(id)).ToArray();
         long[] Heroes(IEnumerable<string> bosses) => Ids(bosses.Select(id => definition.Boss(id).Hero));
         foreach (RunClassWinCount win in wins ?? Enumerable.Empty<RunClassWinCount>())
@@ -57,7 +58,7 @@ public static class RunSaveData
             }
         // An ended run shows once (the client's run-end sequence); after it was seen — or after a retire, which has no
         // run-end sequence — the display starts over, as with no run.
-        if (run != null && (run.Status == RunStatus.Retired || (run.Status != RunStatus.Active && run.RunEndSeen))) run = null;
+        if (run?.OnDisplay != true) run = null;
         values[IsRunActive] = new long[] { run != null && run.Status == RunStatus.Active ? 1 : 0 };
         values[IsRunRetired] = new long[] { 0 };
         values[ChosenLoot] = new long[] { 0 };
@@ -82,7 +83,7 @@ public static class RunSaveData
         values[HeroHealth] = new long[] { playerHealth };
         values[BossesDefeated] = Heroes(run.Defeated);
         values[BossesFoughtList] = Heroes(run.BossesFought);
-        values[ScenarioId] = new long[] { definition.Client.Scenario };
+        values[ScenarioId] = new long[] { definition.ScenarioFor(run.ChapterId) };
         values[SeenRunComplete] = new long[] { run.RunEndSeen ? 1 : 0 };
         if (run.LostTo != null) values[BossLostTo] = new long[] { dbf(definition.Boss(run.LostTo).Hero) };
         if (run.Status == RunStatus.Active)

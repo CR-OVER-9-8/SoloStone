@@ -269,6 +269,19 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_02c",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_02",
+      "HeroSkin": "HERO_02c",
+      "Description": "The Thunder King",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_06b",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -321,6 +334,32 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_04e",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_04",
+      "HeroSkin": "HERO_04e",
+      "Description": "Second War Uther",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_05d",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_05",
+      "HeroSkin": "HERO_05d",
+      "Description": "Warsong Rexxar",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_10b",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -360,6 +399,71 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_10c",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_10",
+      "HeroSkin": "HERO_10c",
+      "Description": "Demonbane Illidan",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_06e",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_06",
+      "HeroSkin": "HERO_06e",
+      "Description": "Cenarion Malfurion",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_09d",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_09",
+      "HeroSkin": "HERO_09d",
+      "Description": "Anduin of Prophecy",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_03d",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_03",
+      "HeroSkin": "HERO_03d",
+      "Description": "Nightslayer Valeera",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_02g",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_02",
+      "HeroSkin": "HERO_02g",
+      "Description": "Thrall, Son of Durotan",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_06f",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -373,6 +477,19 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_08l",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_08",
+      "HeroSkin": "HERO_08l",
+      "Description": "Lady Katrana Prestor",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_04l",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -381,6 +498,19 @@
       "Class": "HERO_04",
       "HeroSkin": "HERO_04l",
       "Description": "Yrel",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_03j",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_03",
+      "HeroSkin": "HERO_03j",
+      "Description": "Agent Scabbs",
       "verify": true,
       "Tier": "Classic",
       "Curation": "Alternate"
@@ -412,6 +542,19 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_05o",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_05",
+      "HeroSkin": "HERO_05o",
+      "Description": "Robin Hood Rexxar",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
       "Id": "heroskin-HERO_03m",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -421,6 +564,32 @@
       "HeroSkin": "HERO_03m",
       "Description": "Edwin VanCleef",
       "verify": false,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_02p",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_02",
+      "HeroSkin": "HERO_02p",
+      "Description": "Barrens Bru'kan",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_06r",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_06",
+      "HeroSkin": "HERO_06r",
+      "Description": "Xuen",
+      "verify": true,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -451,6 +620,19 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_04w",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_04",
+      "HeroSkin": "HERO_04w",
+      "Description": "Sir Finley Mrrgglton",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_03s",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -464,6 +646,19 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_08z",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_08",
+      "HeroSkin": "HERO_08z",
+      "Description": "Eternal Medivh",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_08aa",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -473,6 +668,32 @@
       "HeroSkin": "HERO_08aa",
       "Description": "Kael'thas Sunstrider",
       "verify": false,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_01v",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_01",
+      "HeroSkin": "HERO_01v",
+      "Description": "Sire Denathrius",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_02aa",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_02",
+      "HeroSkin": "HERO_02aa",
+      "Description": "Baroness Vashj",
+      "verify": true,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -542,6 +763,84 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_08ah",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_08",
+      "HeroSkin": "HERO_08ah",
+      "Description": "Runemage Khadgar",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_03z",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_03",
+      "HeroSkin": "HERO_03z",
+      "Description": "Edwin the Renegade",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_10x",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_10",
+      "HeroSkin": "HERO_10x",
+      "Description": "Omen",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_05ab",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_05",
+      "HeroSkin": "HERO_05ab",
+      "Description": "Huln Highmountain",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_09aa",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_09",
+      "HeroSkin": "HERO_09aa",
+      "Description": "Champion Tyrande",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_11d",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_11",
+      "HeroSkin": "HERO_11d",
+      "Description": "Daring Darion",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
       "Id": "heroskin-HERO_01aa",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -551,6 +850,19 @@
       "HeroSkin": "HERO_01aa",
       "Description": "Varian Wrynn",
       "verify": false,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_09ab",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_09",
+      "HeroSkin": "HERO_09ab",
+      "Description": "Hedanis",
+      "verify": true,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -581,6 +893,19 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_02ak",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_02",
+      "HeroSkin": "HERO_02ak",
+      "Description": "Daring Fireheart",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_07ag",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -590,6 +915,19 @@
       "HeroSkin": "HERO_07ag",
       "Description": "Sargeras",
       "verify": false,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_11k",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_11",
+      "HeroSkin": "HERO_11k",
+      "Description": "Gladiator Mograine",
+      "verify": true,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -646,6 +984,19 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_10ak_Kailene",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_10",
+      "HeroSkin": "HERO_10ak_Kailene",
+      "Description": "Kailene Evergaze",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_03ak_Patches",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -672,6 +1023,32 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_02at_Nerzhul_hl",
+      "Kind": "HeroSkin",
+      "Price": 1800,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_02",
+      "HeroSkin": "HERO_02at_Nerzhul_hl",
+      "Description": "Ner'zhul",
+      "verify": true,
+      "Tier": "Diamond",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_11u_Arfus",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_11",
+      "HeroSkin": "HERO_11u_Arfus",
+      "Description": "Arfus",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_09ar",
       "Kind": "HeroSkin",
       "Price": 1800,
@@ -682,6 +1059,32 @@
       "Description": "Talanji",
       "verify": false,
       "Tier": "Diamond",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_11v",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_11",
+      "HeroSkin": "HERO_11v",
+      "Description": "Poxi",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_04au",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_04",
+      "HeroSkin": "HERO_04au",
+      "Description": "Aponi Brightmane",
+      "verify": true,
+      "Tier": "Classic",
       "Curation": "Primary"
     },
     {
@@ -724,6 +1127,19 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_01au",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_01",
+      "HeroSkin": "HERO_01au",
+      "Description": "Warlord Draka",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_10am",
       "Kind": "HeroSkin",
       "Price": 1800,
@@ -735,6 +1151,32 @@
       "verify": false,
       "Tier": "Diamond",
       "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_07at",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_07",
+      "HeroSkin": "HERO_07at",
+      "Description": "N'Zoth, Last Resort",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_06as",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_06",
+      "HeroSkin": "HERO_06as",
+      "Description": "Leyara",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
     },
     {
       "Id": "heroskin-HERO_05as",
@@ -763,6 +1205,45 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_01av",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_01",
+      "HeroSkin": "HERO_01av",
+      "Description": "Captain Varian",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_09av",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_09",
+      "HeroSkin": "HERO_09av",
+      "Description": "Medic Elise",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_11ac",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_11",
+      "HeroSkin": "HERO_11ac",
+      "Description": "Northrend Arthas",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_01aw",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -787,6 +1268,45 @@
       "verify": false,
       "Tier": "Diamond",
       "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_01ax",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_01",
+      "HeroSkin": "HERO_01ax",
+      "Description": "Jim Raynor",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_07ax",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_07",
+      "HeroSkin": "HERO_07ax",
+      "Description": "Queen Tamsin",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_01az",
+      "Kind": "HeroSkin",
+      "Price": 1800,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_01",
+      "HeroSkin": "HERO_01az",
+      "Description": "Genn Greymane",
+      "verify": true,
+      "Tier": "Diamond",
+      "Curation": "Alternate"
     },
     {
       "Id": "heroskin-HERO_06aw",
@@ -828,6 +1348,45 @@
       "Curation": "Primary"
     },
     {
+      "Id": "heroskin-HERO_11ae",
+      "Kind": "HeroSkin",
+      "Price": 1800,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_11",
+      "HeroSkin": "HERO_11ae",
+      "Description": "Ursoc",
+      "verify": true,
+      "Tier": "Diamond",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_07az",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_07",
+      "HeroSkin": "HERO_07az",
+      "Description": "Xavius",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_06ay",
+      "Kind": "HeroSkin",
+      "Price": 1800,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_06",
+      "HeroSkin": "HERO_06ay",
+      "Description": "Winter Queen",
+      "verify": true,
+      "Tier": "Diamond",
+      "Curation": "Alternate"
+    },
+    {
       "Id": "heroskin-HERO_11ag",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -854,6 +1413,84 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_02bf",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_02",
+      "HeroSkin": "HERO_02bf",
+      "Description": "Lord Ahune",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_07bb",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_07",
+      "HeroSkin": "HERO_07bb",
+      "Description": "Spiritsinger Umbra",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_04ba",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_04",
+      "HeroSkin": "HERO_04ba",
+      "Description": "Holy Fire Tirion",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_03bc",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_03",
+      "HeroSkin": "HERO_03bc",
+      "Description": "Artanis",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_10az",
+      "Kind": "HeroSkin",
+      "Price": 2500,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_10",
+      "HeroSkin": "HERO_10az",
+      "Description": "Felfire Ragnaros",
+      "verify": true,
+      "Tier": "Legendary",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_05az",
+      "Kind": "HeroSkin",
+      "Price": 2500,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_05",
+      "HeroSkin": "HERO_05az",
+      "Description": "Kerrigan",
+      "verify": true,
+      "Tier": "Legendary",
+      "Curation": "Alternate"
+    },
+    {
       "Id": "heroskin-HERO_05ba",
       "Kind": "HeroSkin",
       "Price": 1800,
@@ -865,6 +1502,45 @@
       "verify": true,
       "Tier": "Diamond",
       "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_08bk",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_08",
+      "HeroSkin": "HERO_08bk",
+      "Description": "Aegwynn",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_01bf",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_01",
+      "HeroSkin": "HERO_01bf",
+      "Description": "Shandris Feathermoon",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_10bb",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_10",
+      "HeroSkin": "HERO_10bb",
+      "Description": "Dirdra",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
     },
     {
       "Id": "heroskin-HERO_09bd",
@@ -893,6 +1569,19 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_09be",
+      "Kind": "HeroSkin",
+      "Price": 2500,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_09",
+      "HeroSkin": "HERO_09be",
+      "Description": "Empress Alexstrasza",
+      "verify": true,
+      "Tier": "Legendary",
+      "Curation": "Alternate"
+    },
+    {
       "Id": "heroskin-HERO_10bc",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -902,6 +1591,71 @@
       "HeroSkin": "HERO_10bc",
       "Description": "Broxigar",
       "verify": false,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_08bo",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_08",
+      "HeroSkin": "HERO_08bo",
+      "Description": "Timewalker Chromie",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_06bf",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_06",
+      "HeroSkin": "HERO_06bf",
+      "Description": "Ysera the Awakened",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_03bi",
+      "Kind": "HeroSkin",
+      "Price": 2500,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_03",
+      "HeroSkin": "HERO_03bi",
+      "Description": "Mob Boss Valeera",
+      "verify": true,
+      "Tier": "Legendary",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_04bf",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_04",
+      "HeroSkin": "HERO_04bf",
+      "Description": "Gelbin Mekkatorque",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_05bg",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_05",
+      "HeroSkin": "HERO_05bg",
+      "Description": "Ranger Lord Nathanos",
+      "verify": true,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -919,6 +1673,19 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_10be",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_10",
+      "HeroSkin": "HERO_10be",
+      "Description": "Demon Hunter Malfurion",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_04bk",
       "Kind": "HeroSkin",
       "Price": 2500,
@@ -929,6 +1696,19 @@
       "Description": "Turalyon",
       "verify": false,
       "Tier": "Legendary",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_05bh",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_05",
+      "HeroSkin": "HERO_05bh",
+      "Description": "Banshee Queen Sylvanas",
+      "verify": true,
+      "Tier": "Classic",
       "Curation": "Primary"
     },
     {
@@ -945,6 +1725,84 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_07bj",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_07",
+      "HeroSkin": "HERO_07bj",
+      "Description": "Wilfred Fizzlebang",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_09bj",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_09",
+      "HeroSkin": "HERO_09bj",
+      "Description": "Velen the Bronze",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_03bk",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_03",
+      "HeroSkin": "HERO_03bk",
+      "Description": "Sinestra",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_07bl",
+      "Kind": "HeroSkin",
+      "Price": 2500,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_07",
+      "HeroSkin": "HERO_07bl",
+      "Description": "Darkmoon Yogg-Saron",
+      "verify": true,
+      "Tier": "Legendary",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_09bk",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_09",
+      "HeroSkin": "HERO_09bk",
+      "Description": "Medivh, Master of Doves",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_08cb",
+      "Kind": "HeroSkin",
+      "Price": 1800,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_08",
+      "HeroSkin": "HERO_08cb",
+      "Description": "Duality Azshara",
+      "verify": true,
+      "Tier": "Diamond",
+      "Curation": "Alternate"
+    },
+    {
       "Id": "heroskin-HERO_11ax",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -956,6 +1814,32 @@
       "verify": true,
       "Tier": "Classic",
       "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_06bm",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_06",
+      "HeroSkin": "HERO_06bm",
+      "Description": "Merithra",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_11ay",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_11",
+      "HeroSkin": "HERO_11ay",
+      "Description": "Blackrock Sheriff Reska",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
     },
     {
       "Id": "heroskin-HERO_03bm",
@@ -997,6 +1881,19 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_01bt",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_01",
+      "HeroSkin": "HERO_01bt",
+      "Description": "Gazlowe",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_09bn",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -1010,6 +1907,32 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_04bo",
+      "Kind": "HeroSkin",
+      "Price": 2500,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_04",
+      "HeroSkin": "HERO_04bo",
+      "Description": "Lightlord Ragnaros",
+      "verify": true,
+      "Tier": "Legendary",
+      "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_10br",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_10",
+      "HeroSkin": "HERO_10br",
+      "Description": "Irida Sinseeker",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_08ck",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -1021,6 +1944,45 @@
       "verify": true,
       "Tier": "Classic",
       "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_04cb",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_04",
+      "HeroSkin": "HERO_04cb",
+      "Description": "Arator the Redeemer",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_03by",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_03",
+      "HeroSkin": "HERO_03by",
+      "Description": "Aya Blackpaw",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
+      "Id": "heroskin-HERO_06bv",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_06",
+      "HeroSkin": "HERO_06bv",
+      "Description": "Eonar",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
     },
     {
       "Id": "heroskin-HERO_06bw",
@@ -1049,6 +2011,19 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_08cx",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_08",
+      "HeroSkin": "HERO_08cx",
+      "Description": "Aman'Thul",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Alternate"
+    },
+    {
       "Id": "heroskin-HERO_11bl",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -1062,6 +2037,19 @@
       "Curation": "Alternate"
     },
     {
+      "Id": "heroskin-HERO_07cf",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_07",
+      "HeroSkin": "HERO_07cf",
+      "Description": "Dark Wanderer",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
+    },
+    {
       "Id": "heroskin-HERO_10cb",
       "Kind": "HeroSkin",
       "Price": 1000,
@@ -1073,6 +2061,19 @@
       "verify": true,
       "Tier": "Classic",
       "Curation": "Alternate"
+    },
+    {
+      "Id": "heroskin-HERO_05ce",
+      "Kind": "HeroSkin",
+      "Price": 1000,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Class": "HERO_05",
+      "HeroSkin": "HERO_05ce",
+      "Description": "Vereesa Windrunner",
+      "verify": true,
+      "Tier": "Classic",
+      "Curation": "Primary"
     },
     {
       "Id": "cardback-1",
@@ -5079,14 +6080,454 @@
       "RecipeId": "wild-cagehead-deathrattle-dk",
       "Format": "Wild",
       "Description": "Recipe plus missing Wild cards: Wild Cage Head Deathrattle DK"
+    },
+    {
+      "Id": "recipe-wild-outland-tempo-dh",
+      "Kind": "Recipe",
+      "NativeId": 122,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-outland-tempo-dh",
+      "Format": "Wild",
+      "Description": "Aggressive Ashes of Outland Demon Hunter powered by Twin Slice, Altruis the Outcast, Skull of Gul'dan, Warglaives of Azzinoth, and Kayn Sunfury."
+    },
+    {
+      "Id": "deck-wild-outland-tempo-dh",
+      "Kind": "Deck",
+      "NativeId": 122,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-outland-tempo-dh",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Outland Tempo Demon Hunter"
+    },
+    {
+      "Id": "recipe-wild-pure-libram-paladin",
+      "Kind": "Recipe",
+      "NativeId": 123,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-pure-libram-paladin",
+      "Format": "Wild",
+      "Description": "Discount Libram of Wisdom, Justice, and Hope with Aldor Attendant and Truthseeker, then refill your hand with Lady Liadrin and Murgurgle Prime."
+    },
+    {
+      "Id": "deck-wild-pure-libram-paladin",
+      "Kind": "Deck",
+      "NativeId": 123,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-pure-libram-paladin",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Pure Libram Paladin"
+    },
+    {
+      "Id": "recipe-wild-kaelthas-spell-druid",
+      "Kind": "Recipe",
+      "NativeId": 124,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-kaelthas-spell-druid",
+      "Format": "Wild",
+      "Description": "Ramp with Overgrowth and Nourish, draw with Fungal Fortunes, flood with Glowfly Swarm, and chain massive spells via Kael'thas Sunstrider and Ysiel Windsinger."
+    },
+    {
+      "Id": "deck-wild-kaelthas-spell-druid",
+      "Kind": "Deck",
+      "NativeId": 124,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-kaelthas-spell-druid",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Kael'thas Spell Druid"
+    },
+    {
+      "Id": "recipe-wild-hanar-secret-rogue",
+      "Kind": "Recipe",
+      "NativeId": 125,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-hanar-secret-rogue",
+      "Format": "Wild",
+      "Description": "Chain cross-class Secrets with Shadowjeweler Hanar, bounce threats with Blackjack Stunner, and close games with Akama Prime and Maiev Shadowsong."
+    },
+    {
+      "Id": "deck-wild-hanar-secret-rogue",
+      "Kind": "Deck",
+      "NativeId": 125,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-hanar-secret-rogue",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Hanar Secret Tempo Rogue"
+    },
+    {
+      "Id": "recipe-wild-bomb-warrior",
+      "Kind": "Recipe",
+      "NativeId": 126,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-bomb-warrior",
+      "Format": "Wild",
+      "Description": "Shuffle explosive Bombs with Wrenchcalibur and Clockwork Goblin, tutor your weapon via Corsair Cache, survive with Bulwark and Bladestorm, and finish with Blastmaster Boom."
+    },
+    {
+      "Id": "deck-wild-bomb-warrior",
+      "Kind": "Deck",
+      "NativeId": 126,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-bomb-warrior",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Bomb Warrior"
+    },
+    {
+      "Id": "recipe-wild-outland-spell-mage",
+      "Kind": "Recipe",
+      "NativeId": 127,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-outland-spell-mage",
+      "Format": "Wild",
+      "Description": "Zero-minion Ashes of Outland Spell Mage: discount your whole deck with Incanter's Flow, generate threats via Font of Power and Apexis Blast, and close with Deep Freeze."
+    },
+    {
+      "Id": "deck-wild-outland-spell-mage",
+      "Kind": "Deck",
+      "NativeId": 127,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-outland-spell-mage",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Outland Spell Mage"
+    },
+    {
+      "Id": "recipe-wild-uldum-druid",
+      "Kind": "Recipe",
+      "NativeId": 128,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-druid",
+      "Format": "Wild",
+      "Description": "Leave one mana unspent on four turns for Untapped Potential."
+    },
+    {
+      "Id": "deck-wild-uldum-druid",
+      "Kind": "Deck",
+      "NativeId": 128,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-druid",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Quest Druid"
+    },
+    {
+      "Id": "recipe-wild-uldum-hunter",
+      "Kind": "Recipe",
+      "NativeId": 129,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-hunter",
+      "Format": "Wild",
+      "Description": "Use Desert Spear to set up trades and Pressure Plate to protect your lead."
+    },
+    {
+      "Id": "deck-wild-uldum-hunter",
+      "Kind": "Deck",
+      "NativeId": 129,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-hunter",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Highlander Hunter"
+    },
+    {
+      "Id": "recipe-wild-uldum-paladin",
+      "Kind": "Recipe",
+      "NativeId": 130,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-paladin",
+      "Format": "Wild",
+      "Description": "Play five Reborn minions for Making Mummies."
+    },
+    {
+      "Id": "deck-wild-uldum-paladin",
+      "Kind": "Deck",
+      "NativeId": 130,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-paladin",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Reborn Paladin"
+    },
+    {
+      "Id": "recipe-wild-uldum-priest",
+      "Kind": "Recipe",
+      "NativeId": 131,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-priest",
+      "Format": "Wild",
+      "Description": "Injured Tol'vir gives you a healing target for Activate the Obelisk."
+    },
+    {
+      "Id": "deck-wild-uldum-priest",
+      "Kind": "Deck",
+      "NativeId": 131,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-priest",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Obelisk Priest"
+    },
+    {
+      "Id": "recipe-wild-uldum-shaman",
+      "Kind": "Recipe",
+      "NativeId": 132,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-shaman",
+      "Format": "Wild",
+      "Description": "Play cheap Battlecry cards for Corrupt the Waters."
+    },
+    {
+      "Id": "deck-wild-uldum-shaman",
+      "Kind": "Deck",
+      "NativeId": 132,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-shaman",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Battlecry Shaman"
+    },
+    {
+      "Id": "recipe-wild-uldum-warlock",
+      "Kind": "Recipe",
+      "NativeId": 133,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-warlock",
+      "Format": "Wild",
+      "Description": "Flood the board with Lackeys and eggs, then swing with EVIL Recruiter and Dark Pharaoh Tekahn."
+    },
+    {
+      "Id": "deck-wild-uldum-warlock",
+      "Kind": "Deck",
+      "NativeId": 133,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-warlock",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Lackey Zoo Warlock"
+    },
+    {
+      "Id": "recipe-wild-uldum-mage",
+      "Kind": "Recipe",
+      "NativeId": 134,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-mage",
+      "Format": "Wild",
+      "Description": "Stabilize with Zephrys the Great and Reno the Relicologist, then take over with Tortollan Pilgrim and Puzzle Box of Yogg-Saron."
+    },
+    {
+      "Id": "deck-wild-uldum-mage",
+      "Kind": "Deck",
+      "NativeId": 134,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-mage",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Highlander Mage"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-rogue",
+      "Kind": "Recipe",
+      "NativeId": 135,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-rogue",
+      "Format": "Wild",
+      "Description": "Invoke Galakrond, the Nightmare with Praise Galakrond! and Seal Fate for Lackey tempo, then draw four zero-cost cards and close with Kronx Dragonhoof."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-rogue",
+      "Kind": "Deck",
+      "NativeId": 135,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-rogue",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Rogue"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-warrior",
+      "Kind": "Recipe",
+      "NativeId": 136,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-warrior",
+      "Format": "Wild",
+      "Description": "Pressure with Pirates and Ritual Chopper, multiply Scion of Ruin after two Invokes, and buff four minions by +4/+4 with Galakrond, the Unbreakable."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-warrior",
+      "Kind": "Deck",
+      "NativeId": 136,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-warrior",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Warrior"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-warlock",
+      "Kind": "Recipe",
+      "NativeId": 137,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-warlock",
+      "Format": "Wild",
+      "Description": "Flood Imps with Dragonblight Cultist and Fiendish Rites, reload with Veiled Worshipper, and swing late boards with Galakrond, the Wretched."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-warlock",
+      "Kind": "Deck",
+      "NativeId": 137,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-warlock",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Warlock"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-shaman",
+      "Kind": "Recipe",
+      "NativeId": 138,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-shaman",
+      "Format": "Wild",
+      "Description": "Freeze foes with Invocation of Frost, double-Invoke with Corrupt Elementalist, protect boards with Dragon's Pack, and unleash 8/8 Rush Storms from Galakrond, the Tempest."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-shaman",
+      "Kind": "Deck",
+      "NativeId": 138,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-shaman",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Shaman"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-priest",
+      "Kind": "Recipe",
+      "NativeId": 139,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-priest",
+      "Format": "Wild",
+      "Description": "Control boards with Breath of the Infinite and Chronobreaker, discount your hand via Fate Weaver, and outvalue foes with Galakrond, the Unspeakable."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-priest",
+      "Kind": "Deck",
+      "NativeId": 139,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-priest",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Priest"
+    },
+    {
+      "Id": "recipe-wild-drg-dragon-hunter",
+      "Kind": "Recipe",
+      "NativeId": 140,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-dragon-hunter",
+      "Format": "Wild",
+      "Description": "Pair Dwarven Sharpshooter and Phase Stalker with Clear the Way and Toxic Reinforcements, then swing endlessly with Stormhammer and Dragonbane."
+    },
+    {
+      "Id": "deck-wild-drg-dragon-hunter",
+      "Kind": "Deck",
+      "NativeId": 140,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-dragon-hunter",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Sidequest Dragon Hunter"
+    },
+    {
+      "Id": "recipe-wild-drg-embiggen-druid",
+      "Kind": "Recipe",
+      "NativeId": 141,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-embiggen-druid",
+      "Format": "Wild",
+      "Description": "Supercharge every Dragon in your deck with Embiggen, ramp through Breath of Dreams, recruit giants via Strength in Numbers, and flood Dream Portals with Ysera, Unleashed."
+    },
+    {
+      "Id": "deck-wild-drg-embiggen-druid",
+      "Kind": "Deck",
+      "NativeId": 141,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-embiggen-druid",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Embiggen Dragon Druid"
     }
   ],
   "CosmeticsSource": {
     "Verification": "Items with verify=true await native check; after live smoke set verify=false per item. Generator preserves flags.",
     "CurationSource": "data/shop/cosmetics-curation-v1.json",
     "CurationCounts": {
-      "Primary": 55,
-      "Alternate": 22,
+      "Primary": 110,
+      "Alternate": 44,
       "CardBacks": 47,
       "Coins": 30
     },
@@ -5109,9 +6550,9 @@
     },
     "TierCounts": {
       "HeroSkin": {
-        "Classic": 61,
-        "Diamond": 12,
-        "Legendary": 4
+        "Classic": 127,
+        "Diamond": 17,
+        "Legendary": 10
       },
       "CardBack": {
         "Classic": 14,
@@ -6352,7 +7793,7 @@
       },
       "Champion": {
         "Id": 500,
-        "Name": "Champion\u2019s Crest 2025",
+        "Name": "Champion’s Crest 2025",
         "Season": 0
       }
     },

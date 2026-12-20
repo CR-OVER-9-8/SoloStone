@@ -92,7 +92,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 OfflineCardPools.Candidates(game, controller.HeroClass, Components(scope, dragon).WithMaxCost(budget), 122778, PoolDestination.Other, controller: controller))
                 .GroupBy(c => c.Identity).Select(group => group.First()).OrderBy(c => c.Id, StringComparer.Ordinal).ToArray();
         private static Card[] Dragons(Game g, Controller c, IEntity s, TaskStack stack) =>
-            AssembleRules.Take(g, Candidates(g,c,true).ToList(), 3);
+            // First pick caps at 8 so a 10-Cost dragon can never strand the second pick with an empty budget.
+            AssembleRules.Take(g, Candidates(g,c,true,8).ToList(), 3);
         private static Card[] Undead(Game g, Controller c, IEntity s, TaskStack stack) => stack.Number == 0 ? Array.Empty<Card>() :
             AssembleRules.Take(g, Candidates(g,c,false,10-g.IdEntityDic[stack.Number].Card.Cost).ToList(), 3);
         private static void Finish(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)

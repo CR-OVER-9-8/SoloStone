@@ -106,8 +106,13 @@ namespace SabberStoneCore.Actions
         internal static void Resume(Game game)
         {
             if (game[ObjectiveState.PendingStart] == 0 || game.Resolution.HasSuspendedEffect || game.State == State.COMPLETE) return;
+            int pending = game[ObjectiveState.PendingStart];
             game[ObjectiveState.PendingStart] = 0;
-            game.MainStartTriggers();
+            // 1: a secret/objective suspended before its tick ran — rerun the whole phase.
+            // 2: a start-of-turn trigger (e.g. Sphere of Sapience) suspended mid-phase — only the
+            // tail (deaths, history block, step transition) still has to run.
+            if (pending == 2) game.FinishMainStartTriggers();
+            else game.MainStartTriggers();
         }
     }
 }

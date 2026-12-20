@@ -27,6 +27,14 @@ namespace SabberStoneCore.Actions
             actor[LastTick] = atEnd ? -1 : actor.Game.Turn;
         }
 
+        internal static void CopyClock(IEntity source, IEntity copy)
+        {
+            copy[ClockOwner] = source[ClockOwner];
+            copy[Remaining] = source[Remaining];
+            copy[LastTick] = source[LastTick];
+            copy[EndPhase] = source[EndPhase];
+        }
+
         public static bool Tick(IEntity actor, bool atEnd = false)
         {
             if (actor[Remaining] <= 0 || actor[ClockOwner] != actor.Game.CurrentPlayer.Id ||

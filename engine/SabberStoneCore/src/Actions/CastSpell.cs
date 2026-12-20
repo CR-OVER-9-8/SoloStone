@@ -119,19 +119,53 @@ namespace SabberStoneCore.Actions
 
         internal static void CastAutomaticSpell(Controller c, Game game, Spell spell, ICharacter target, int chooseOne,
             bool lockedTarget = false)
+        {
+            // Standalone reactivation keeps its resumable API. Nested casts must not
+            // overwrite a caller's choice (Tracking attaches a draw to the current choice).
+            var pending = c.Choice;
+            int previous = c[AutomaticDecisionTag];
+            // A standalone effect can append to a human queue (Succumb to Madness).
+            // A cast selected by a choice is itself automatic even outside a task frame.
+            bool inline = game.Resolution.Depth != 0 || previous != 0
+                || pending?.ChoiceAction is ChoiceAction.CAST or ChoiceAction.SPELL_RANDOM;
+            if (inline || pending != null) c[AutomaticDecisionTag] = 1;
+            if (inline) c.Choice = null;
+            try
             {
-                int previous = c[AutomaticDecisionTag];
-                // Standalone reactivation keeps its resumable API; effect/choice callers must finish inline.
-                if (game.Resolution.Depth != 0 || c.Choice != null) c[AutomaticDecisionTag] = 1;
-                try { ResolveSpell(c, game, spell, target, chooseOne, true, automatic: true, lockedTarget: lockedTarget); }
-                finally { c[AutomaticDecisionTag] = previous; }
+                ResolveSpell(c, game, spell, target, chooseOne, true, automatic: true,
+                    lockedTarget: lockedTarget, resolveChoices: inline);
             }
+            finally
+            {
+                if (inline) c.Choice = pending;
+                c[AutomaticDecisionTag] = previous;
+            }
+        }
+
+        // DecisionSpellTask settles its own recipe. Legacy Discover tasks leave an
+        // ordinary Choice, which must finish inside this spell's PLAY before retirement.
+        private static void ResolveAutomaticChoices(Controller c, Game game)
+        {
+            const int maxChoices = 64;
+            for (int resolved = 0; c.Choice != null; resolved++)
+            {
+                if (resolved == maxChoices)
+                    throw new InvalidOperationException("Automatic spell choice limit exceeded.");
+                var choice = c.Choice;
+                if (choice.ChoiceType != ChoiceType.GENERAL || choice.Choices.Count == 0
+                    || !ChoicePick(c, game, choice.Choices.Choose(game.Random)))
+                    throw new InvalidOperationException("Cannot resolve automatic spell choice.");
+                game.ProcessTasks();
+                if (ReferenceEquals(c.Choice, choice))
+                    throw new InvalidOperationException("Automatic spell choice did not advance.");
+            }
+        }
 
 		internal static void ResolveSpellOption(Controller c, Game game, Spell spell)
 			=> ResolveSpell(c, game, spell, null, 0, false);
 
 		private static void ResolveSpell(Controller c, Game game, Spell spell, ICharacter target, int chooseOne, bool isCast, bool automatic = false,
-            bool lockedTarget = false, bool repeat = false)
+            bool lockedTarget = false, bool repeat = false, bool resolveChoices = false)
 		{
                 if (automatic || repeat) CostRules.ClearAutomaticQualification(spell);
                 CardSets.Client.Sets.DragonSoulShattered.Reserve(spell);
@@ -247,6 +281,8 @@ namespace SabberStoneCore.Actions
 
 				    // process power tasks
 				    game.ProcessTasks();
+
+				    if (resolveChoices) ResolveAutomaticChoices(c, game);
 
 				    if (CompanionRules.IsSummoningSpell(spell.Card)) CompanionRules.SummonExtras(c, spell);
 

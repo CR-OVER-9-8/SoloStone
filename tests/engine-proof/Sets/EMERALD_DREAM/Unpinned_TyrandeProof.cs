@@ -9,7 +9,8 @@ using static StandardSetsProof;
 
 internal static class Unpinned_TyrandeProof
 {
-    internal static void Run() => StandardSetsProof.Case("EDR_464", (g,p,id) => {
+    internal static void Run() {
+        StandardSetsProof.Case("EDR_464", (g,p,id) => {
 
         p.Opponent.Hero[GameTag.HEALTH]=1000;
         var source=(Minion)Play(g,p,id); Kill(g,source);
@@ -30,5 +31,13 @@ internal static class Unpinned_TyrandeProof
         Play(g,p,"EX1_287");
         Core2026Proof.Check(p.SecretZone.Count==1 && p.AppliedEnchantments.Single(e=>e.Card.Id=="EDR_464e2")[GameTag.TAG_SCRIPT_DATA_NUM_1]==1,
             "Unpinned_TyrandeSecret: duplicate repeat fizzles with one charge consumed");
+        // Retail (Tyrande + Eternal Firebolt clip): when the first cast kills the target, the second cast
+        // still fires at that same victim from the graveyard instead of losing the target and fizzling.
+        var victim = Summon(p.Opponent, "CS2_120");
+        Play(g,p,"CS2_029",victim);
+        Core2026Proof.Check(victim.Zone.Type==Zone.GRAVEYARD && victim.Damage==12
+            && !p.AppliedEnchantments.Any(e=>e.Card.Id=="EDR_464e2"),
+            "Unpinned_TyrandeDeadTarget: repeat cast hits the victim the first cast killed");
     });
+    }
 }

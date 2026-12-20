@@ -14,6 +14,7 @@
 using System.Collections.Generic;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
@@ -58,6 +59,12 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				}
 
 				ATK.Effect(EffectOperator.SET, health).ApplyTo(m);
+				// The numeric ATK effect updates the engine slot without publishing it.
+				if (game.History && atk != m.AttackDamage)
+				{
+					m.NativeTags[GameTag.ATK] = health;
+					game.PowerHistory.Add(PowerHistoryBuilder.TagChange(m.Id, GameTag.ATK, health));
+				}
 				Health.Effect(EffectOperator.SET, atk).ApplyTo(m);
 			}
 

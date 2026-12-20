@@ -42,9 +42,8 @@ public static class LocalBot
             if (target == null) return -1000;
             if (target is Hero)
                 return source.AttackDamage >= (long)target.Health + target.Armor ? 100000 : 12.0 + source.AttackDamage * 2.0;
-            // Stormbrewer keeps its attack when the pre-hit kills. Attacking the Seedling then
-            // restores Bloodpetal, which can be turned straight back into another Seedling.
-            // Clearing a Taunted Seedling opens attacks through the untaunted Bloodpetal.
+            // Stormbrewer's pre-hit spends its attack (#434), so killing an untaunted Seedling
+            // only restores Bloodpetal for nothing; clearing a Taunted Seedling still opens attacks.
             if (id == "TLC_107" && target.Card.Id == "TLC_234t" && target.Health <= 3
                 && source is Minion brewer && !brewer.IsSilenced
                 && target is Minion seedling && !seedling.HasTaunt && !seedling.IsSilenced && !seedling.HasDivineShield)

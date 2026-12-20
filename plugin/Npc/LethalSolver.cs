@@ -26,6 +26,7 @@ public sealed class LethalJob : INodeJob
         internal readonly BotAction Action;
         internal readonly Node Parent;
         internal readonly int Depth;
+        internal TurnManaSetup ManaSetup;
         internal Node(FairBotState state, BotAction action = null, Node parent = null)
         { State = state; Action = action; Parent = parent; Depth = parent == null ? 0 : parent.Depth + 1; }
     }
@@ -39,6 +40,7 @@ public sealed class LethalJob : INodeJob
     private IReadOnlyList<string[]> secretWorlds;
     private int secretWorld;
     private bool worldsLoaded;
+    private bool requiresSecretProbe, observedSecretProbe;
     internal bool SecretCoverageUnavailable { get; private set; }
     private Func<FairBotState, double> evaluate;
     internal double? RefutedValue { get; private set; }
@@ -76,10 +78,11 @@ public sealed class LethalJob : INodeJob
     internal int Deepest { get; private set; }
 
     internal static LethalJob Verify(FairBotState state, IReadOnlyList<BotAction> line, int cap, Func<FairBotState, double> evaluate = null,
-        bool measureReplies = false)
+        bool measureReplies = false, bool requiresSecretProbe = false)
     {
         var job = new LethalJob(state, cap);
         job.frontier.Clear(); job.candidate = line.ToArray(); job.sample = 1; job.evaluate = evaluate; job.measureReplies = measureReplies;
+        job.requiresSecretProbe = requiresSecretProbe;
         return job;
     }
 
@@ -110,7 +113,13 @@ public sealed class LethalJob : INodeJob
     {
         var node = frontier.Pop();
         if (node.Depth > Deepest) Deepest = node.Depth;
-        if (node.Action != null) node.State = node.State.Apply(node.Action);
+        if (node.Action != null)
+        {
+            var before = node.State.Facts;
+            node.State = node.State.Apply(node.Action);
+            node.ManaSetup = node.Parent.ManaSetup.After(before, node.State.Facts, TurnManaSetup.PlayedCard(before, node.Action));
+            if (node.ManaSetup.Wasted && State.Facts.OpponentSecretCount == 0) return;
+        }
         var facts = node.State.Facts;
         // Terminal wins cannot erase an unknown draw earlier in the same action.
         if (HasUnknownOwnCards(facts))
@@ -120,6 +129,9 @@ public sealed class LethalJob : INodeJob
         }
         if (facts.Own.PlayState == PlayState.WON)
         {
+            if (node.ManaSetup.Pending && State.Facts.OpponentSecretCount == 0) return;
+            requiresSecretProbe = node.ManaSetup.Pending;
+            observedSecretProbe = false;
             var line = new List<BotAction>();
             for (var step = node; step.Action != null; step = step.Parent) line.Add(step.Action);
             line.Reverse();
@@ -178,9 +190,13 @@ public sealed class LethalJob : INodeJob
         }
         var action = candidate[replayIndex];
         if (!replay.Actions.Contains(action)) { ReplayFailed(); return; }
+        var before = requiresSecretProbe ? replay.Facts : null;
         replay = replay.Apply(action);
         replayIndex++;
         var facts = replay.Facts;
+        if (before != null && facts.Opponent.SecretEntityIds.Count < before.Opponent.SecretEntityIds.Count
+            && TurnManaSetup.IsSetup(TurnManaSetup.PlayedCard(before, action)))
+            observedSecretProbe = true;
         if (HasUnknownOwnCards(facts))
         {
             unknownBoundary = true;
@@ -217,8 +233,11 @@ public sealed class LethalJob : INodeJob
         }
         // Certificates stop at one counterexample; reply risk measures the remaining holdouts within the same cap.
         if ((!measureReplies && won != true) || sample == 4 && secretWorld + 1 >= secretWorlds.Count)
+        {
+            if (requiresSecretProbe && !observedSecretProbe) { RejectCandidate(); return; }
             Finish((measureReplies ? unknownBoundary : SecretCoverageUnavailable) ? LethalOutcome.Incomplete
                 : won == true && (!measureReplies || allRepliesWon) ? LethalOutcome.Found : LethalOutcome.None);
+        }
         else {
             if (sample == 4) { secretWorld++; sample = 1; } else sample++;
             replayIndex = 0; replay = null;

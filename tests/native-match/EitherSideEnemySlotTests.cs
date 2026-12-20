@@ -3,80 +3,107 @@ using System;
 using System.Linq;
 using System.Reflection;
 using SabberStoneCore.Actions;
+using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
 internal static partial class PoweredUpGlowTests
 {
-    // #194: the client takes an either-side minion's drop slot from the human's own board, also when the sub-option then
-    // picks the enemy side. A slot past the end of a smaller enemy board was rejected as "no longer legal" on every resend,
-    // so the card could not be played there. Every either-side card goes through the real SendOption path. Unpinned: no
-    // retail trace shows where retail puts it; the slot is kept when it fits the enemy board, else it is the last slot.
     [GroupProof("either-side-enemy-slot-native", ProofKind.Native)]
-    private static void Unpinned_EitherSideEnemySlot()
+    private static void EitherSideSlots()
     {
         var ids = Cards.All.Where(card => card.Implemented && EitherSideRules.Supports(card)).Select(card => card.Id).ToArray();
         Check(ids.Contains("JAIL_455") && ids.Length >= 5, "either-side cards found: " + string.Join(",", ids));
         foreach (string id in ids)
+            foreach (bool opposing in new[] { false, true })
+            {
+                foreach (int slot in new[] { 1, 2, 4 }) PlayAtSlot(id, opposing, slot);
+                PlayAtSlot(id, opposing, slot: 1, secondHandSlot: true);
+                RejectPastEnd(id, opposing);
+            }
+        foreach (var (opposing, slot, expected) in new[] { (false, 1, 1), (true, 1, 1), (true, 5, 4) })
         {
-            // The report: own board 5 minions, enemy board a location only, client slot 4.
-            EnemySlot(id, own: 5, enemyMinions: 0, enemyLocation: true, slot: 4, expected: 1);
-            // Own board full: only the enemy side is offered. Engine-level case: live, the client does not let a full own board
-            // take the drop at all (a retail enemy-board drop option is a separate issue), so no client sends this slot today.
-            EnemySlot(id, own: 7, enemyMinions: 2, enemyLocation: false, slot: 8, expected: 2);
-            EnemySlot(id, own: 4, enemyMinions: 0, enemyLocation: false, slot: 3, expected: 0);
-            // A slot that fits the enemy board is kept, and the friendly side is unchanged.
-            EnemySlot(id, own: 5, enemyMinions: 4, enemyLocation: false, slot: 2, expected: 1);
-            EnemySlot(id, own: 5, enemyMinions: 1, enemyLocation: true, slot: 2, expected: 1);
-            FriendlySlot(id, own: 5, slot: 3);
-            PastBothBoards(id);
+            // Older engines advertise one option with two board sub-options.
+            var (f, card, destination, options, index) = StageSlot("JAIL_442", opposing);
+            options.PowerOptionList.RemoveAll(o => o.MainOption?.EntityId == card.Id && o.MainOption.PowerKeyword != 0);
+            index = options.PowerOptionList.FindIndex(o => o.MainOption?.EntityId == card.Id);
+            foreach (var branch in card.ChooseOnePlayables)
+                options.PowerOptionList[index].SubOptions.Add(new PowerSubOption { EntityId = branch.Id });
+            f.Match.SendOption(options.Index, index, 0, opposing ? 1 : 0, slot);
+            Check(card.Controller == destination && card.Zone == destination.BoardZone && destination.BoardZone.Slots.ElementAt(expected - 1) == card,
+                "legacy board sub-option places the card in the chosen slot");
         }
-        Console.WriteLine("PASS either-side enemy slot: " + ids.Length + " cards (#194)");
+        Console.WriteLine("PASS either-side exact native slots and drop prediction: " + ids.Length + " cards");
     }
 
-    private static void EnemySlot(string id, int own, int enemyMinions, bool enemyLocation, int slot, int expected)
+    private static (Fixture Fixture, IPlayable Card, Controller Destination, PowerAllOptions Options, int Index)
+        StageSlot(string id, bool opposing, bool secondHandSlot = false)
     {
-        string scenario = $"{id} own={own} enemy={enemyMinions}{(enemyLocation ? "+location" : "")} slot={slot}";
-        var f = new Fixture(); var p = f.Player; var enemy = p.Opponent;
-        for (int i = 0; i < own; i++) f.Summon("CS2_182", p);
-        if (enemyLocation) SabberStoneCore.Model.Entities.Entity.FromCard(enemy, Cards.FromId("JAIL_511"), zone: enemy.BoardZone);
-        for (int i = 0; i < enemyMinions; i++) f.Summon("CS2_182", enemy);
+        var f = new Fixture();
+        var destination = opposing ? f.Player.Opponent : f.Player;
+        f.Summon("CS2_182", destination);
+        SabberStoneCore.Model.Entities.Entity.FromCard(destination, Cards.FromId("JAIL_511"), zone: destination.BoardZone);
+        f.Summon("CS2_182", destination);
+        for (int i = 0; i < 5; i++) f.Summon("CS2_182", destination.Opponent);
+        if (secondHandSlot) f.Draw("CS2_182");
         var card = f.Draw(id); f.Flush();
-        var before = enemy.BoardZone.Slots.ToList();
+        Check(card[GameTag.ZONE_POSITION] == (secondHandSlot ? 2 : 1), id + ": starting hand position");
+        typeof(NativeMatch).GetMethod("SendHumanOptions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(f.Match, null);
+        var options = (PowerAllOptions)typeof(NativeMatch).GetField("humanOptions", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(f.Match);
+        int keyword = opposing ? EitherSideRules.OpposingPowerKeyword : 0;
+        int index = options.PowerOptionList.FindIndex(o => o.MainOption?.EntityId == card.Id && o.MainOption.PowerKeyword == keyword);
+        Check(index >= 0 && options.PowerOptionList[index].SubOptions.Count == 0, id + ": board option offered without sub-options");
+        return (f, card, destination, options, index);
+    }
+
+    private static void PlayAtSlot(string id, bool opposing, int slot, bool secondHandSlot = false)
+    {
+        var (f, card, destination, options, index) = StageSlot(id, opposing, secondHandSlot);
+        string scenario = $"{id} player={destination.PlayerId} slot={slot} hand={card[GameTag.ZONE_POSITION]}";
+        var before = destination.BoardZone.Slots.ToList();
         int sent = f.Packets.Count;
-        Send(f, card, card.ChooseOnePlayables[1].Id, slot, scenario);
-        Check(card.Controller == enemy && card.Zone == enemy.BoardZone, scenario + ": played on the enemy board");
-        Placed(enemy.BoardZone, before, card, expected, scenario);
-        ClientFollows(f, sent, card, slot, scenario);
+        f.Match.SendOption(options.Index, index, 0, -1, slot);
+        Check(card.Controller == destination && card.Zone == destination.BoardZone, scenario + ": played on selected board");
+        Placed(destination.BoardZone, before, card, slot - 1, scenario);
+        var firstTaskList = f.Packets.Skip(sent).SelectMany(packet => packet.List)
+            .SkipWhile(row => !row.HasPowerStart || (int)row.PowerStart.Type != (int)BlockType.PLAY
+                || row.PowerStart.Source != card.Id)
+            .Skip(1)
+            .TakeWhile(row => !row.HasPowerStart && !row.HasPowerEnd && !row.HasSubSpellStart
+                && !(row.HasMetaData && (int)row.MetaData.Type == 21))
+            .ToList();
+        int enters = firstTaskList.FindIndex(row => row.HasTagChange && row.TagChange.Entity == card.Id
+            && row.TagChange.Tag == (int)GameTag.ZONE && row.TagChange.Value == (int)SabberStoneCore.Enums.Zone.PLAY);
+        Check(enters >= 0, scenario + ": card enters PLAY in first client task list");
+        Check(!opposing || firstTaskList.Any(row => row.HasTagChange && row.TagChange.Entity == card.Id
+            && row.TagChange.Tag == (int)GameTag.CONTROLLER && row.TagChange.Value == destination.PlayerId),
+            scenario + ": card changes controller in first client task list");
+        var nextMove = firstTaskList.Skip(enters + 1).FirstOrDefault(row =>
+            row.HasHideEntity
+            || row.HasTagChange && row.TagChange.Tag is (int)GameTag.ZONE or (int)GameTag.CONTROLLER or (int)GameTag.ZONE_POSITION
+            || (row.FullEntity ?? row.ShowEntity ?? row.ChangeEntity)?.Tags.Any(tag =>
+                tag.Name is (int)GameTag.ZONE or (int)GameTag.CONTROLLER or (int)GameTag.ZONE_POSITION) == true);
+        Check(nextMove != null && nextMove.HasTagChange && nextMove.TagChange.Entity == card.Id
+            && nextMove.TagChange.Tag == (int)GameTag.ZONE_POSITION && nextMove.TagChange.Value == slot,
+            scenario + ": card gets its drop position before any other move in first client task list");
+
+        ClientFollows(f, sent, card, slot, destination.PlayerId, scenario);
+        var faults = NativeAdmission.ValidatePackets(f.Packets.Select(packet => packet.List)).Where(fault => fault.Rule == "R7").ToArray();
+        Check(faults.Length == 0, scenario + ": " + string.Join("; ", faults.AsEnumerable()));
     }
 
-    // A slot past the human's own board as well is no drop slot the client can send: still refused, nothing paid.
-    private static void PastBothBoards(string id)
+    private static void RejectPastEnd(string id, bool opposing)
     {
-        var f = new Fixture(); var p = f.Player;
-        for (int i = 0; i < 2; i++) f.Summon("CS2_182", p);
-        var card = f.Draw(id); f.Flush();
+        var (f, card, destination, options, index) = StageSlot(id, opposing);
+        int slot = destination.BoardZone.SlotCount + 2;
         bool refused = false;
-        try { Send(f, card, card.ChooseOnePlayables[1].Id, 5, id + " past both boards"); }
-        catch (InvalidOperationException error) when ((error.InnerException ?? error) is ArgumentException rejected
-            && rejected.Message.StartsWith("Selected board placement is no longer legal", StringComparison.Ordinal)) { refused = true; }
-        Check(refused && card.Zone == p.HandZone && p.UsedMana == 0, id + ": slot past both boards refused before payment");
-    }
-
-    private static void FriendlySlot(string id, int own, int slot)
-    {
-        string scenario = $"{id} friendly own={own} slot={slot}";
-        var f = new Fixture(); var p = f.Player;
-        for (int i = 0; i < own; i++) f.Summon("CS2_182", p);
-        SabberStoneCore.Model.Entities.Entity.FromCard(p.Opponent, Cards.FromId("JAIL_511"), zone: p.Opponent.BoardZone);
-        var card = f.Draw(id); f.Flush();
-        var before = p.BoardZone.Slots.ToList();
-        int sent = f.Packets.Count;
-        Send(f, card, card.ChooseOnePlayables[0].Id, slot, scenario);
-        Check(card.Controller == p && card.Zone == p.BoardZone, scenario + ": played on the friendly board");
-        Placed(p.BoardZone, before, card, slot - 1, scenario);
-        ClientFollows(f, sent, card, slot, scenario);
+        try { f.Match.SendOption(options.Index, index, 0, -1, slot); }
+        catch (ArgumentException error) when (error.Message.StartsWith("Selected board placement is no longer legal", StringComparison.Ordinal))
+        { refused = true; }
+        Check(refused && card.Zone == f.Player.HandZone && f.Player.UsedMana == 0,
+            $"{id} player={destination.PlayerId} slot={slot}: past end refused before payment");
     }
 
     // Disguised Executioner then destroys a random neighbour, so check the order of the survivors around the card:
@@ -93,13 +120,9 @@ internal static partial class PoweredUpGlowTests
         }
     }
 
-    // A dragged play: the client has already put the card at the drop slot of the human's own board before it sends the option,
-    // and it moves that card again only once the play's history pairs with that prediction. On the client model of that, the card
-    // must end where the engine put it, on either board, with both boards in the engine's order. Before the fix an enemy-side
-    // play at another slot left the prediction unpaired and the card on the human's board (live check).
-    private static void ClientFollows(Fixture f, int sent, IPlayable card, int slot, string scenario)
+    private static void ClientFollows(Fixture f, int sent, IPlayable card, int slot, int side, string scenario)
     {
-        var view = TransportFixtures::TransportInvariants.BoardActorInvariant.DroppedCard(f.Packets.Take(sent), card.Id, slot, 1,
+        var view = TransportFixtures::TransportInvariants.BoardActorInvariant.DroppedCard(f.Packets.Take(sent), card.Id, slot, side,
             f.Packets.Skip(sent));
         int[] Board(Controller side) => side.BoardZone.Slots.Select(e => e.Id).ToArray();
         string boards = $"client [{string.Join(",", view.Board1)}] [{string.Join(",", view.Board2)}], engine [{string.Join(",", Board(f.Player))}] [{string.Join(",", Board(f.Player.Opponent))}]";
@@ -108,22 +131,5 @@ internal static partial class PoweredUpGlowTests
             scenario + $": the client shows the card on the board of player {card.Controller.PlayerId}, not {view.Controller}; " + boards);
         Check(view.Board1.SequenceEqual(Board(f.Player)) && view.Board2.SequenceEqual(Board(f.Player.Opponent)),
             scenario + ": the client's boards match the engine's; " + boards);
-    }
-
-    private static void Send(Fixture f, IPlayable card, int sideEntity, int slot, string scenario)
-    {
-        typeof(NativeMatch).GetMethod("SendHumanOptions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(f.Match, null);
-        var options = (PowerAllOptions)typeof(NativeMatch).GetField("humanOptions", BindingFlags.Instance | BindingFlags.NonPublic)
-            .GetValue(f.Match);
-        int index = options.PowerOptionList.FindIndex(o => o.MainOption?.EntityId == card.Id);
-        Check(index >= 0, scenario + ": play option offered");
-        int sub = options.PowerOptionList[index].SubOptions.FindIndex(o => o.EntityId == sideEntity);
-        Check(sub >= 0, scenario + ": side sub-option offered");
-        try { f.Match.SendOption(options.Index, index, 0, sub, slot); }
-        catch (Exception error)
-        {
-            throw new InvalidOperationException("TEST PoweredUp: " + scenario + ": SendOption rejected: "
-                + (error.InnerException ?? error).Message, error);
-        }
     }
 }

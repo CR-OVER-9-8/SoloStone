@@ -5,11 +5,14 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Threading;
+using System.Xml.Linq;
 using SoloStone;
 
 static class Program
 {
     static int checks;
+    // A valid minimal typed pack ledger (LocalShop.ValidateV10): every fixture save of Version 10 or later carries one.
+    const string PackLedger = "<PackCounters><LocalPackProgress><PackType>LEGACY</PackType><Counters><PacksOpened>0</PacksOpened><PacksSinceLegendary>0</PacksSinceLegendary><PacksSinceEpic>0</PacksSinceEpic><FirstLegendaryReceived>false</FirstLegendaryReceived></Counters></LocalPackProgress><LocalPackProgress><PackType>STANDARD</PackType><Counters><PacksOpened>0</PacksOpened><PacksSinceLegendary>0</PacksSinceLegendary><PacksSinceEpic>0</PacksSinceEpic><FirstLegendaryReceived>false</FirstLegendaryReceived></Counters></LocalPackProgress><LocalPackProgress><PackType>SET_A</PackType><Counters><PacksOpened>0</PacksOpened><PacksSinceLegendary>0</PacksSinceLegendary><PacksSinceEpic>0</PacksSinceEpic><FirstLegendaryReceived>false</FirstLegendaryReceived></Counters></LocalPackProgress></PackCounters>";
     static void Check(bool value, string name) { if (!value) throw new Exception(name); checks++; }
     static void Refuses(Action action) { try { action(); } catch (InvalidOperationException) { checks++; return; } throw new Exception("Expected refusal"); }
     static void Cancels(Action action) { try { action(); } catch (OperationCanceledException) { checks++; return; } throw new Exception("Expected cancellation"); }
@@ -253,7 +256,100 @@ static class Program
         Refuses(() => backend.RollbackClient());
         Refuses(() => backend.UpgradeClient(r.Source, true, true, null, default));
         Refuses(() => backend.Uninstall(false));
+        Refuses(() => backend.BackupSaves());
         Check(Directory.Exists(r.Stage) && Directory.Exists(r.Client), "busy operations leave pending and active copies untouched");
+    }
+    static void SaveBackupRestore(string temp) {
+        var r = Fixture(Path.Combine(temp, "save-backup-restore"));
+        string bundle = BundleDir(Path.Combine(temp, "save-backup-bundle"), "0.6.0", "bundle", 23);
+        string saves = Path.Combine(r.Root, "saves");
+        string profile = Path.Combine(saves, "profile.xml");
+        string config = Path.Combine(r.Client, "BepInEx", "config", "player.cfg");
+        var backend = new MacLauncherBackend(r.Root, bundle) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
+        const string MandatoryV13 = "<ClassXp><LocalClassXp><Hero>HERO_08</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_04</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_09</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_01</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_06</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_05</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_03</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_02</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_07</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_10</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_11</Hero><Xp>0</Xp></LocalClassXp></ClassXp><NextCustomDeckId>910000010</NextCustomDeckId>" + PackLedger;
+        void WriteSave(int version) {
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + (13 + version) + "</Version><PackRevealPending>false</PackRevealPending>" + MandatoryV13 + "</LocalProfileData>");
+            Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
+        }
+
+        WriteSave(1);
+        var empty = backend.LoadStatus(syncPayload: false);
+        Check(empty.CanBackupSaves && empty.CanRestoreSaves && empty.SaveBackups.Length == 0,
+            "Restore saves stays available with zero internal backups: the player picks a .zip or profile file");
+        Refuses(() => backend.RestoreBackup(null));
+        Check(File.ReadAllText(profile).Contains("<Version>14"), "an empty restore leaves saves in place");
+        var oldest = backend.BackupSaves();
+        Check(backend.LoadStatus(syncPayload: false).CanRestoreSaves, "backup makes Restore saves available immediately");
+        WriteSave(2);
+        var newer = backend.BackupSaves();
+        WriteSave(3);
+        var damaged = backend.BackupSaves();
+        Put(damaged.BackupDirectory, "saves/profile.xml", "corrupt");
+        var available = backend.LoadStatus(syncPayload: false);
+        Check(available.SaveBackups.Select(b => b.Id).SequenceEqual(new[] { newer.BackupId, oldest.BackupId })
+            && available.SaveBackups[1].Path == oldest.BackupDirectory && DateTimeOffset.TryParse(available.SaveBackups[1].Utc, out _)
+            && available.SaveBackups[1].From == r.ReleaseVersion, "macOS status lists verified backups newest first with metadata");
+
+        backend.IdleFailures = () => new[] { ClientPolicy.GameRunning };
+        var busy = backend.LoadStatus(syncPayload: false);
+        Check(!busy.CanRestoreSaves && busy.Verdict.RetryRunning, "restore is disabled while Hearthstone runs");
+        Refuses(() => backend.RestoreBackup(oldest.BackupId));
+        backend.IdleFailures = () => Array.Empty<string>();
+        Refuses(() => backend.RestoreBackup(damaged.BackupId));
+        Check(File.ReadAllText(profile).Contains("<Version>16") && File.ReadAllText(config) == "config 3", "refusals preserve active saves and settings");
+
+        var restored = backend.RestoreBackup(oldest.BackupId);
+        Check(restored.BackupId == oldest.BackupId && File.ReadAllText(profile).Contains("<Version>14")
+            && File.ReadAllText(config) == "config 1", "restore applies the selected older backup and its settings");
+        Check(File.ReadAllText(Path.Combine(restored.MovedAsideTo, "saves", "profile.xml")).Contains("<Version>16")
+            && restored.Message.Contains(restored.MovedAsideTo), "restore preserves replaced saves and reports their location");
+        Check(backend.LoadStatus(syncPayload: false).SaveBackups.Select(b => b.Id).SequenceEqual(available.SaveBackups.Select(b => b.Id)),
+            "both verified backups remain available after restore");
+
+        // Portable Save-As / Open-File: a .zip the player picks, restorable even with no internal backups.
+        string portable = Path.Combine(Path.GetDirectoryName(r.Root), "portable.zip");
+        backend.BackupSavesToFile(portable);
+        Check(File.Exists(portable), "Save-As writes the portable zip to the picked file");
+        WriteSave(4);
+        var fileRestored = backend.RestoreSavesFromFile(portable);
+        Check(File.ReadAllText(profile).Contains("<Version>14") && File.ReadAllText(config) == "config 1"
+            && fileRestored.Message != null, "Open-File restores saves and settings from the picked portable zip");
+        backend.IdleFailures = () => new[] { ClientPolicy.GameRunning };
+        Refuses(() => backend.BackupSavesToFile(portable));
+        Refuses(() => backend.RestoreSavesFromFile(portable));
+        backend.IdleFailures = () => Array.Empty<string>();
+        Check(File.ReadAllText(profile).Contains("<Version>14"), "busy refusals leave the active saves in place");
+
+        var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures)) { MaxSaveSchema = 23 };
+        engine.Fault = point => {
+            if (point != "restore:aside") return;
+            Refuses(() => backend.PrepareSavesFolder());
+            Check(!Directory.Exists(saves), "opening Saves during restore cannot recreate the directory");
+            throw new Crash();
+        };
+        using (backend.AcquireLease()) {
+            try { engine.RestoreBackup(newer.BackupId); throw new Exception("Expected interrupted restore"); } catch (Crash) { }
+        }
+        Check(!Directory.Exists(saves), "interrupted restore moved the original saves aside");
+        Refuses(() => backend.PrepareSavesFolder());
+        Check(!Directory.Exists(saves), "opening Saves while recovery is pending cannot recreate the directory");
+        Check(backend.LoadStatus(syncPayload: false).CanRestoreSaves && File.ReadAllText(profile).Contains("<Version>15")
+            && File.ReadAllText(config) == "config 2", "macOS status completes both trees after interrupted restore");
+        Check(backend.PrepareSavesFolder() == saves, "opening Saves works again after recovery");
+
+        using (backend.AcquireLease()) {
+            try { engine.RestoreBackup(oldest.BackupId); throw new Exception("Expected interrupted restore"); } catch (Crash) { }
+        }
+        backend.IdleFailures = () => new[] { ClientPolicy.GameRunning };
+        var blocked = backend.LoadStatus(syncPayload: false);
+        Check(blocked.Record != null && blocked.RecoveryBlocked && engine.RestorePending,
+            "busy macOS status retains the installed record and blocks pending restore recovery");
+        Refuses(() => backend.Uninstall(false));
+        Check(backend.IsInstalled && engine.RestorePending, "busy uninstall preserves the record and pending restore");
+        backend.IdleFailures = () => Array.Empty<string>();
+        backend.Uninstall(false);
+        Check(!backend.IsInstalled && !engine.RestorePending && File.ReadAllText(profile).Contains("<Version>14"),
+            "macOS uninstall finishes the pending restore before removing the installation record");
     }
     static void ToolChecks(string temp) {
         const string denial = "nc: connectx to 127.0.0.1 port 1 (tcp) failed: Operation not permitted";
@@ -356,7 +452,7 @@ static class Program
         string Refusal(LaunchHost host) { try { MacInstaller.RunGame(root, true, null, host); } catch (InvalidOperationException e) { return e.Message; } throw new Exception("Expected refusal"); }
         LaunchHost Host(Func<GameStart, FakeGame> start, VirtualClock clock) => new LaunchHost {
             IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-            BackupSaves = _ => "", Start = start, Clock = clock };
+            BackupSaves = _ => null, Start = start, Clock = clock };
 
         // Startup timeout: nothing confirms and the game never exits, so the wait ends and the game is killed.
         var hanging = new FakeGame();
@@ -402,7 +498,7 @@ static class Program
         var busy = new List<string>();
         var host = new LaunchHost {
             IdleFailures = () => busy.ToArray(), Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-            BackupSaves = _ => { backups++; return ""; },
+            BackupSaves = _ => { backups++; return null; },
             Start = start => { starts++; busy.Add(ClientPolicy.BattleRunning);
                 Put(root, "reports/plugin-loaded.txt", start.RunId + "\ntester\n");
                 Put(saves, "profile-switch.xml", SaveSwitchRequest(saves, start.RunId));
@@ -422,7 +518,7 @@ static class Program
         string boundRun = null;
         var host2 = new LaunchHost {
             IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-            BackupSaves = _ => { backups++; return ""; },
+            BackupSaves = _ => { backups++; return null; },
             Start = start => { starts++;
                 Put(root2, "reports/plugin-loaded.txt", start.RunId + "\ntester\n");
                 Put(saves, "profile-switch.xml", SaveSwitchRequest(saves, start.RunId));
@@ -444,7 +540,7 @@ static class Program
         var silent = new FakeGame();
         var host3 = new LaunchHost {
             IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-            BackupSaves = _ => "",
+            BackupSaves = _ => null,
             Start = start => { starts++;
                 Put(root3, "reports/plugin-loaded.txt", start.RunId + "\ntester\n");
                 Put(saves, "profile-switch.xml", SaveSwitchRequest(saves, start.RunId));
@@ -551,25 +647,42 @@ static class Program
     // #8: the bundled payload syncs up, never down, and never onto saves a newer schema wrote.
     static void PayloadSync(string temp) {
         string saves = Path.Combine(temp, "sync-saves");
-        Put(saves, "profile.xml", "<LocalProfileData><Version>3</Version><PackRevealPending>false</PackRevealPending></LocalProfileData>");
-        Check(Saves.Scan(saves).MaxVersion == 3, "the save scan reads the schema version");
+        Put(saves, "profile.xml", "<LocalProfileData><Version>23</Version><PackRevealPending>false</PackRevealPending><ClassXp><LocalClassXp><Hero>HERO_08</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_04</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_09</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_01</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_06</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_05</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_03</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_02</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_07</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_10</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_11</Hero><Xp>0</Xp></LocalClassXp></ClassXp><NextCustomDeckId>910000010</NextCustomDeckId>" + PackLedger + "</LocalProfileData>");
+        Check(Saves.Scan(saves).MaxVersion == 23, "the save scan reads the schema version");
 
         var r = Fixture(Path.Combine(temp, "sync-upgrade"));
         string plugin = PublicNames.PluginPayloadPath;
-        string newer = BundleDir(Path.Combine(temp, "bundle-newer"), "0.7.0", "payload-0.7", 3);
+        string newer = BundleDir(Path.Combine(temp, "bundle-newer"), "0.7.0", "payload-0.7", 23);
         Check(MacInstaller.SyncBundledPayloadIfNeeded(r.Root, newer, saves) == "0.7.0", "a newer bundled payload syncs");
         Check(File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7", "the payload file was replaced");
         Check(InstallRecord.Load(r.Root).ReleaseVersion == "0.7.0", "the record carries the synced version");
 
-        string older = BundleDir(Path.Combine(temp, "bundle-older"), "0.5.0", "payload-0.5", 3);
+        string older = BundleDir(Path.Combine(temp, "bundle-older"), "0.5.0", "payload-0.5", 23);
         Check(MacInstaller.SyncBundledPayloadIfNeeded(r.Root, older, saves) == null, "an older bundled payload is refused");
         Check(File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7", "a refused downgrade changes nothing");
         Check(InstallRecord.Load(r.Root).ReleaseVersion == "0.7.0", "a refused downgrade keeps the record");
 
-        string stale = BundleDir(Path.Combine(temp, "bundle-stale"), "0.8.0", "payload-0.8", 1);
+        string stale = BundleDir(Path.Combine(temp, "bundle-stale"), "0.8.0", "payload-0.8", 22);
         Check(MacInstaller.SyncBundledPayloadIfNeeded(r.Root, stale, saves) == null, "a payload for an older save schema is refused");
         Check(File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7", "a refused schema change changes nothing");
         Check(InstallRecord.Load(r.Root).ReleaseVersion == "0.7.0", "a refused schema change keeps the record");
+
+        string profile = Path.Combine(saves, "profile.xml");
+        string reset = File.ReadAllText(profile).Replace("<Version>23</Version>", "<Version>24</Version>")
+            .Replace("</LocalProfileData>", "<StandardSeason>2</StandardSeason></LocalProfileData>");
+        File.WriteAllText(profile, reset);
+        string beforeSeasons = BundleDir(Path.Combine(temp, "bundle-v23"), "0.8.0", "payload-v23", 23);
+        Check(Saves.Scan(saves).MaxVersion == 24 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeSeasons, saves) == null
+            && File.ReadAllText(profile) == reset && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
+            "a V23 bundle cannot replace the payload over a V24 season reset");
+
+        string chapters = reset.Replace("<Version>24</Version>", "<Version>25</Version>")
+            .Replace("</LocalProfileData>", "<Runs><LocalRunSlot><Run><ChapterId>first</ChapterId></Run></LocalRunSlot></Runs></LocalProfileData>");
+        File.WriteAllText(profile, chapters);
+        string beforeChapters = BundleDir(Path.Combine(temp, "bundle-v24"), "0.8.0", "payload-v24", 24);
+        Check(Saves.Scan(saves).MaxVersion == 25 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeChapters, saves) == null
+            && File.ReadAllText(profile) == chapters && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
+            "a V24 bundle cannot replace the payload over a V25 chapter save");
     }
 
     // #9: a cancelled or space-refused upgrade never costs the existing rollback backup.
@@ -748,7 +861,7 @@ static class Program
         try {
             MacInstaller.RunGame(root, true, null, new LaunchHost {
                 IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-                BackupSaves = _ => "", Start = _ => first, Clock = clock });
+                BackupSaves = _ => null, Start = _ => first, Clock = clock });
             throw new Exception("Expected the failing wait to surface");
         }
         catch (Crash) { }
@@ -761,7 +874,7 @@ static class Program
         try {
             MacInstaller.RunGame(root, true, null, new LaunchHost {
                 IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-                BackupSaves = _ => "",
+                BackupSaves = _ => null,
                 Start = start => {
                     Put(root, "reports/plugin-loaded.txt", start.RunId + "\ntester\n");
                     if (!start.SaveSwitch) {
@@ -1100,20 +1213,126 @@ static class Program
             "a linked settings.json blocks setup instead of throwing");
     }
 
-    static int Main() {
+    // #26: an interrupted save restore stages the new settings inside the client folder, so UpgradeClient and
+    // RollbackClient must finish the pending restore before they move or replace the old client — otherwise the
+    // staged settings are lost with it and recovery is blocked forever.
+    static void RestoreFinishBeforeClientOps(string temp) {
+        if (!OperatingSystem.IsMacOS()) { Console.WriteLine("Restore-during-upgrade check runs on macOS only."); return; }
+        string saves = Path.Combine(temp, "restore-ops-saves");
+        Directory.CreateDirectory(saves);
+        string bundle = BundleDir(Path.Combine(temp, "restore-ops-bundle"), "0.6.0", "bundle", 99);
+        string source = Path.Combine(temp, "restore-ops-source");
+        SourceClient(source);
+        // The upgrade signs the staged Hearthstone.app, and codesign refuses unsigned code in the bundle's code
+        // slots: real Mach-O binaries, ad-hoc signed, stand in for the game's own signed ones.
+        foreach (string binary in new[] { "Hearthstone.app/Contents/MacOS/Hearthstone", "Hearthstone.app/Contents/Frameworks/UnityPlayer.dylib" }) {
+            string path = Path.Combine(source, binary);
+            // Sign beside the bundle: pointing codesign at a path inside Hearthstone.app signs the bundle instead.
+            string aside = Path.Combine(temp, "sign-" + Path.GetFileName(path));
+            File.Copy("/usr/bin/true", aside, true);
+            var signed = MacHost.RunTool("/usr/bin/codesign", new[] { "--force", "--sign", "-", aside });
+            Check(signed.ExitCode == 0, "the fixture binary signs: " + signed.StdErr);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.Move(aside, path, true);
+        }
+        var r = Fixture(Path.Combine(temp, "restore-ops"));
+        var backend = new MacLauncherBackend(r.Root, bundle, new PassedBindings()) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
+        var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures)) { MaxSaveSchema = 23 };
+        string profile = Path.Combine(saves, "profile.xml");
+        string journal = saves + ".solostone-restore.json";
+        void WriteSave(int version) {
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + (version + 13) + "</Version><PackRevealPending>false</PackRevealPending><ClassXp><LocalClassXp><Hero>HERO_08</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_04</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_09</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_01</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_06</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_05</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_03</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_02</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_07</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_10</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_11</Hero><Xp>0</Xp></LocalClassXp></ClassXp><NextCustomDeckId>910000010</NextCustomDeckId>" + PackLedger + "</LocalProfileData>");
+            Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
+        }
+        void InterruptRestoreAt(string backupId) {
+            engine.Fault = point => { if (point == "restore:placed") throw new Crash(); };
+            using (backend.AcquireLease()) {
+                try { engine.RestoreBackup(backupId); throw new Exception("Expected interrupted restore"); } catch (Crash) { }
+            }
+            engine.Fault = null;
+            Check(engine.RestorePending && File.Exists(journal), "the interrupted restore left recovery pending");
+            Check(Directory.Exists(Path.Combine(r.Client, "BepInEx", "config.solostone-restore")),
+                "the staged settings sit inside the client folder");
+        }
+
+        WriteSave(1);
+        var one = backend.BackupSaves();
+        WriteSave(2);
+        backend.BackupSaves();
+        WriteSave(3);
+        InterruptRestoreAt(one.BackupId);
+        Check(File.ReadAllText(profile).Contains("<Version>14"), "the saves are already placed at the fault");
+        var upgraded = backend.UpgradeClient(source, true, true, null, default);
+        Check(upgraded.Record != null && upgraded.Record.ClientVersion != "old"
+            && !engine.RestorePending && !File.Exists(journal)
+            && !Directory.Exists(Path.Combine(r.Client, "BepInEx", "config.solostone-restore")),
+            "UpgradeClient finishes the pending restore before swapping the client");
+        Check(File.ReadAllText(profile).Contains("<Version>14"), "the restored saves survive the upgrade");
+        Check(MacInstaller.Recover(r.Root) == null, "no blocked recovery remains after the upgrade");
+
+        WriteSave(4);
+        var four = backend.BackupSaves();
+        WriteSave(5);
+        InterruptRestoreAt(four.BackupId);
+        Check(File.ReadAllText(profile).Contains("<Version>17"), "the saves are already placed at the second fault");
+        var rolled = backend.RollbackClient();
+        Check(rolled.Record != null && rolled.Record.ClientVersion == "old"
+            && !engine.RestorePending && !File.Exists(journal)
+            && !Directory.Exists(Path.Combine(r.Client, "BepInEx", "config.solostone-restore")),
+            "RollbackClient finishes the pending restore before the rollback");
+        Check(File.ReadAllText(profile).Contains("<Version>17"), "the restored saves survive the rollback");
+        Check(MacInstaller.Recover(r.Root) == null, "no blocked recovery remains after the rollback");
+    }
+
+    static void FreeNoticeFooter() {
+        var window = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "LauncherWindow.axaml")).Root;
+        XNamespace ui = window.Name.Namespace;
+        var footer = window.Element(ui + "DockPanel").Elements(ui + "TextBlock")
+            .Single(e => (string)e.Attribute("DockPanel.Dock") == "Bottom");
+        Check(footer.Elements(ui + "Run").Select(e => (string)e.Attribute("Text"))
+            .SequenceEqual(new[] { "{x:Static local:Texts.FreeNoticePrefix}", "{x:Static local:Texts.FreeNoticeSuffix}" }),
+            "launcher footer renders the anti-scam notice around the link");
+        Check((string)footer.Attribute("AutomationProperties.Name") == "{x:Static local:Texts.FreeNotice}",
+            "screen readers get the full anti-scam notice");
+        var link = footer.Element(ui + "InlineUIContainer").Element(ui + "HyperlinkButton");
+        Check((string)link.Attribute("Content") == "{x:Static local:Texts.ProjectLinkText}"
+            && (string)link.Attribute("Click") == "OnOpenProject" && (string)link.Attribute("Focusable") == "True",
+            "footer GitHub link is keyboard focusable and wired to OnOpenProject");
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var buttons = window.Descendants(ui + "WrapPanel").Single().Elements(ui + "Button").ToArray();
+        var openSaves = buttons.Single(button => (string)button.Attribute(xaml + "Name") == "OpenSavesButton");
+        Check((string)openSaves.Attribute("Click") == "OnOpenSaves" && (string)openSaves.Attribute("IsEnabled") == "False",
+            "Saves starts disabled while the launcher checks for recovery");
+        string windowSource = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "window-source", "LauncherWindow.axaml.cs"));
+        Check(windowSource.Contains("recoveryBlocked = status.RecoveryBlocked;")
+            && windowSource.Contains("OpenSavesButton.IsEnabled = CanOpenSaves;")
+            && windowSource.Contains("bool CanOpenSaves => !busy && !gameRunning && !recoveryBlocked;"),
+            "Saves stays disabled when status blocks recovery even with an installed record");
+        int backup = Array.FindIndex(buttons, button => (string)button.Attribute(xaml + "Name") == "BackupSavesButton");
+        Check(backup >= 0 && backup + 1 < buttons.Length && (string)buttons[backup + 1].Attribute("Click") == "OnRestoreSaves"
+            && (string)buttons[backup + 1].Attribute("IsEnabled") == "False", "Restore saves sits beside Back up saves and starts disabled");
+    }
+
+    static int Main(string[] args) {
         string temp = Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath(), "solostone-mac-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
         int bundles = MacHost.RequiredMacDataBundles;
         Action traces = MacInstaller.RemoveTraces;
         Func<string, long> freeBytes = MacInstaller.FreeBytes;
         try {
+            FreeNoticeFooter();
             // Fast fixtures build two Data/OSX bundles; the release keeps its own thousands.
             MacHost.RequiredMacDataBundles = 2;
             // Uninstall would otherwise clean this machine's real game settings; the tests have none of those.
             MacInstaller.RemoveTraces = () => { };
             assemblyDll = BuildAssembly(temp);
+            if (args.Contains("--save-backups")) {
+                SaveBackupRestore(temp);
+                RestoreFinishBeforeClientOps(temp);
+                Console.WriteLine("PASS " + checks + " macOS save backup checks"); return 0;
+            }
             LayoutAndRetry(temp); CrashMatrix(temp); EarlyCrashes(temp); OwnershipAndLease(temp); LegacyRecovery(temp);
-            RollbackIntegrity(temp); BusyClient(temp); ToolChecks(temp); NativeCopy(temp);
+            RollbackIntegrity(temp); BusyClient(temp); SaveBackupRestore(temp); RestoreFinishBeforeClientOps(temp); ToolChecks(temp); NativeCopy(temp);
             LeaseSpelling(temp); BackupCompleteness(temp); Handshake(temp); SaveSwitchLoop(temp); BusyRecovery(temp);
             ScratchAndUninstall(temp); UninstallSaves(temp); PayloadSync(temp); UpgradeBackupSafety(temp);
             CancelBeforeBackupDelete(temp); RecoveryIncompleteClient(temp); CommitRejectsIncompleteStaging(temp);

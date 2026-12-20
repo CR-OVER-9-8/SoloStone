@@ -12,14 +12,19 @@ public static class NpcCatalog
     // 2026-10-31: width 16 restores Owl828's removal/discount order; corpus scores and paired pooled smoke preserved.
     // Live clock guards match skills-v1.json (owner 2026-11-01): node budget, not device speed, sets the search.
     private static readonly Budget GoldenBudget = new Budget(28000, 7000, 500, 8, 3, 160, 16, turnSearchSeconds: 45, turnWallSeconds: 55);
-    private static readonly EmoteProfile ProEmotes = new EmoteProfile(3, 30,
+    private static readonly EmoteProfile ProEmotes = new EmoteProfile(3, 30, 3, 2.0,
         new EmoteRule(NpcReaction.MatchStart, "Greetings", .9),
         new EmoteRule(NpcReaction.HumanBigTurn, "Wow", .35),
         new EmoteRule(NpcReaction.BotDoomed, "WellPlayed", 1),
         new EmoteRule(NpcReaction.Concession, "WellPlayed", 1),
         new EmoteRule(NpcReaction.ReplyToHumanEmote, "Greetings", .8, humanEmote: "Greetings"),
-        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", .8, humanEmote: "WellPlayed"));
-    private static readonly EmoteProfile VeteranEmotes = new EmoteProfile(4, 25,
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", .8, humanEmote: "WellPlayed"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "WellPlayed", .6, humanEmote: "Thanks"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Wow", .5, humanEmote: "Wow"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "WellPlayed", .5, humanEmote: "Oops"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "WellPlayed", .4, humanEmote: "Threaten"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", .8, humanEmote: "Sorry"));
+    private static readonly EmoteProfile VeteranEmotes = new EmoteProfile(4, 25, 4, 2.5,
         new EmoteRule(NpcReaction.MatchStart, "Greetings", 1),
         new EmoteRule(NpcReaction.HumanBigTurn, "WellPlayed", .6),
         new EmoteRule(NpcReaction.BotDoomed, "WellPlayed", 1),
@@ -29,9 +34,10 @@ public static class NpcCatalog
         new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", 1, humanEmote: "Wow"),
         new EmoteRule(NpcReaction.ReplyToHumanEmote, "WellPlayed", .5, humanEmote: "Threaten"),
         new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", 1, humanEmote: "Oops"),
-        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", 1, humanEmote: "Sorry"));
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", 1, humanEmote: "Sorry"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "WellPlayed", .8, humanEmote: "Thanks"));
     // Conditional fallbacks give Oops (.6 after .5) and sarcastic Wow (.75 after .6) a .3 overall chance before use caps.
-    private static readonly EmoteProfile GamblerEmotes = new EmoteProfile(6, 15,
+    private static readonly EmoteProfile GamblerEmotes = new EmoteProfile(6, 15, 5, 1.5,
         new EmoteRule(NpcReaction.MatchStart, "Threaten", .6),
         new EmoteRule(NpcReaction.MatchStart, "Greetings", 1),
         new EmoteRule(NpcReaction.OwnBigTurn, "Wow", .7, 2),
@@ -46,7 +52,11 @@ public static class NpcCatalog
         new EmoteRule(NpcReaction.ReplyToHumanEmote, "Threaten", .5, humanEmote: "Greetings"),
         new EmoteRule(NpcReaction.ReplyToHumanEmote, "Greetings", 1, humanEmote: "Greetings"),
         new EmoteRule(NpcReaction.ReplyToHumanEmote, "Threaten", .8, humanEmote: "Threaten"),
-        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", .6, humanEmote: "WellPlayed"));
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Thanks", .6, humanEmote: "WellPlayed"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Threaten", .5, humanEmote: "Wow"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Oops", .5, humanEmote: "Oops"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Wow", .5, humanEmote: "Thanks"),
+        new EmoteRule(NpcReaction.ReplyToHumanEmote, "Wow", .6, humanEmote: "Sorry"));
     public static readonly IReadOnlyList<NpcProfile> All = Array.AsReadOnly(new[] {
         new NpcProfile("npc.golden.1", 1, "Dragonyyyy", "npc-dragon-warrior", "HERO_01c", 0,
             new Personality(.15, .45, .1, .3, ProEmotes, .35, 1, 8), GoldenBudget, "dragon-warrior.v1", "CS2_102_H3"),

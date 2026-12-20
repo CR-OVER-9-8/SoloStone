@@ -11,6 +11,20 @@ internal static class TrackerSizingTests
 
     internal static void Run()
     {
+        Check(TrackerSizing.AnchorsLeft(DeckTrackerSide.Auto, true) && !TrackerSizing.AnchorsLeft(DeckTrackerSide.Auto, false)
+            && TrackerSizing.AnchorsLeft(DeckTrackerSide.Left, false) && !TrackerSizing.AnchorsLeft(DeckTrackerSide.Right, true)
+            && Near(TrackerSizing.PanelX(1280, 400, 12, true), 12) && Near(TrackerSizing.PanelX(1280, 400, 12, false), 868),
+            "Phone UI defaults away from End Turn and explicit sides override Auto");
+        foreach (bool left in new[] { true, false })
+        {
+            float x = TrackerSizing.PanelX(1280, 400, 12, left);
+            float handle = TrackerSizing.CornerX(x, 400, 24, right: left);
+            float minimize = TrackerSizing.CornerX(x + 4, 392, 16, right: !left);
+            float verticalGrip = TrackerSizing.CornerX(handle + 4, 16, 3, right: left);
+            Check(Near(handle, left ? x + 376 : x) && Near(minimize, left ? x + 4 : x + 380)
+                && Near(verticalGrip, left ? handle + 17 : handle + 4),
+                "inner handle and mirrored grip, outer minimize button (" + (left ? "left" : "right") + ")");
+        }
         // Default is the maximum; the minimum is half the width and three quarters of the height of the default.
         Check(Near(TrackerSizing.Size(400f, 1f, TrackerSizing.MinWidthShare), 400f), "default share keeps the default width");
         Check(Near(TrackerSizing.Size(400f, 2f, TrackerSizing.MinWidthShare), 400f), "no share goes above the default");

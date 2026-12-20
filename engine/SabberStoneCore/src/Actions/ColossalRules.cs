@@ -15,7 +15,7 @@ namespace SabberStoneCore.Actions
         public static bool IsHeraldAppendage(Card card) => card != null && HeraldAppendages.Contains(card.Id);
         // Immutable declarations stay outside Card's serialized history-definition layout.
         private static readonly Dictionary<string, IReadOnlyList<string>> Declarations = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        private static readonly HashSet<string> RefillDeclarations = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, int> RefillBudgets = new Dictionary<string, int>(StringComparer.Ordinal);
 
         internal static IReadOnlyList<string> AppendagesFor(string cardId) => Declarations.TryGetValue(cardId, out var ids) ? ids : null;
 
@@ -31,8 +31,8 @@ namespace SabberStoneCore.Actions
         private static readonly Dictionary<string, int[]> Layouts = new Dictionary<string, int[]>(StringComparer.Ordinal);
         public static void DeclareLayout(Card card, int[] positions, params string[] appendageIds)
         {
-            if (positions == null || appendageIds == null || positions.Length != appendageIds.Length || positions.Any(p => p < 0))
-                throw new ArgumentException("One nonnegative slot offset per appendage is required.", nameof(positions));
+            if (positions == null || appendageIds == null || positions.Length != appendageIds.Length)
+                throw new ArgumentException("One slot offset per appendage is required.", nameof(positions));
             Declare(card, appendageIds);
             Layouts[card.Id] = (int[])positions.Clone();
         }
@@ -41,13 +41,13 @@ namespace SabberStoneCore.Actions
         {
             var ids = body.Card.ColossalAppendageIds;
             if (ids == null || body.Zone != body.Controller.BoardZone) return;
-            if (RefillDeclarations.Contains(body.Card.Id))
+            if (RefillBudgets.TryGetValue(body.Card.Id, out int budget))
             {
                 if (body.IsSilenced) return;
                 if (body[SwapRules.RefillActive] == 0)
                 {
                     body[SwapRules.RefillActive] = 1;
-                    body[GameTag.TAG_SCRIPT_DATA_NUM_1] = ids.Count;
+                    body[GameTag.TAG_SCRIPT_DATA_NUM_1] = budget;
                 }
                 if (!CanRefill(body)) return;
                 using (AppendageBlock(body))
@@ -65,14 +65,15 @@ namespace SabberStoneCore.Actions
         private static IDisposable AppendageBlock(Minion body) =>
             body.Game.History ? body.Game.PowerHistory.ColossalAppendages(body) : null;
 
-        public static void DeclareRefill(Card card, string appendageId, int count)
+        public static void DeclareRefill(Card card, int count, params string[] appendageIds)
         {
             if (count <= 0) throw new ArgumentOutOfRangeException(nameof(count));
-            Declare(card, Enumerable.Repeat(appendageId, count).ToArray());
-            RefillDeclarations.Add(card.Id);
+            if (appendageIds.Length == 0) throw new ArgumentException("At least one appendage is required.", nameof(appendageIds));
+            Declare(card, appendageIds);
+            RefillBudgets.Add(card.Id, count);
         }
 
-        internal static bool CanRefill(Minion body) => body[SwapRules.RefillActive] != 0 && RefillDeclarations.Contains(body.Card.Id)
+        internal static bool CanRefill(Minion body) => body[SwapRules.RefillActive] != 0 && RefillBudgets.ContainsKey(body.Card.Id)
             && body.Zone == body.Controller.BoardZone && !body.ToBeDestroyed && !body.IsSilenced && !body.IsDormant
             && body[GameTag.TAG_SCRIPT_DATA_NUM_1] > 0 && !body.Controller.BoardZone.IsFull;
 
@@ -81,10 +82,20 @@ namespace SabberStoneCore.Actions
             if (!CanRefill(body)) return false;
             int remaining = body[GameTag.TAG_SCRIPT_DATA_NUM_1];
             var ids = body.Card.ColossalAppendageIds;
-            if (ids == null || !RefillDeclarations.Contains(body.Card.Id)) return false;
+            if (ids == null || !RefillBudgets.ContainsKey(body.Card.Id)) return false;
+            // Restore the missing segment, keeping existing segments in their depicted order.
+            var linked = AppendagesOf(body).ToArray();
+            int segment = 0;
+            while (segment < ids.Count && linked.Any(m => m.Card.Id == ids[segment])) segment++;
+            if (segment == ids.Count) return false;
+            int position = body.ZonePosition + 1;
+            while (position < body.Controller.BoardZone.SlotCount
+                && body.Controller.BoardZone.GetSlot(position) is Minion limb
+                && linked.Contains(limb) && ids.Take(segment).Contains(limb.Card.Id))
+                position++;
             body[GameTag.TAG_SCRIPT_DATA_NUM_1] = remaining - 1;
             using (AppendageBlock(body))
-                SummonAppendage(body, ids[ids.Count - remaining], ids.Count - remaining);
+                SummonAppendage(body, ids[segment], segment, position);
             return true;
         }
 
@@ -102,7 +113,7 @@ namespace SabberStoneCore.Actions
             copy[GameTag.TAG_SCRIPT_DATA_NUM_1] = source[GameTag.TAG_SCRIPT_DATA_NUM_1];
         }
 
-        private static void SummonAppendage(Minion body, string id, int i)
+        private static void SummonAppendage(Minion body, string id, int i, int? refillPosition = null)
         {
             var board = body.Controller.BoardZone;
             var appendage = (Minion)Entity.FromCard(body.Controller, Cards.FromId(id), new EntityData {
@@ -111,8 +122,9 @@ namespace SabberStoneCore.Actions
             if (body.Card[(GameTag)4538] != 0) ConfigureAppendage(appendage, HeraldRules.Tier(body.Controller));
             // Lean C3: alternate sides, walking past earlier linked appendages to move outward.
             int position = body.ZonePosition;
-            if (Layouts.TryGetValue(body.Card.Id, out var layout))
-                position = Math.Min(board.SlotCount, position + layout[i]);
+            if (refillPosition.HasValue) position = refillPosition.Value;
+            else if (Layouts.TryGetValue(body.Card.Id, out var layout))
+                position = Math.Max(0, Math.Min(board.SlotCount, position + layout[i]));
             else if (i % 2 == 0)
             {
                 while (position > 0 && IsAppendage(board.GetSlot(position - 1) as Minion, body)) position--;

@@ -35,6 +35,31 @@ internal static partial class PoweredUpGlowTests
         Console.WriteLine("PASS entity-reference grants: Ascended, Assembled, Devoured Soul, Pack Mentality (both seats, copies, late reveal, privacy, Rewind) and class inventory");
     }
 
+    internal static void UldumReferences(bool opponent)
+    {
+        var f = EntityReferenceFixture(opponent, out var owner);
+        var discarded = Generic.DrawCard(owner, Cards.FromId("CS2_182"));
+        var merchant = Generic.DrawCard(owner, Cards.FromId("ULD_163"));
+        Check(f.Game.Process(PlayCardTask.Any(owner, merchant)), "Expired Merchant play");
+        f.Flush();
+        var marker = merchant.AppliedEnchantments.Single(e => e.Card.Id == "ULD_163e");
+        AssertNamesCard(f, marker, discarded.Card.Id, "Merchant discard", discarded.Id);
+
+        var spell = Generic.DrawCard(owner, Cards.FromId("ULD_286"));
+        Check(f.Game.Process(PlayCardTask.Any(owner, spell, (Minion)merchant)), "Shadow of Death play");
+        f.Flush();
+        var shadows = owner.DeckZone.Where(c => c.Card.Id == "ULD_286t").ToArray();
+        Check(shadows.Length == 3, "three Shadows");
+        var shadow = shadows[0];
+        var stored = PayloadRules.Entries(shadow, 1).Single();
+        Generic.Draw(owner, shadow);
+        f.Flush();
+        int display = shadow[GameTag.TAG_SCRIPT_DATA_NUM_1];
+        Check(display != merchant.Id && display != stored.Id, "Shadow has independent display identity");
+        AssertNamesCard(f, shadow, merchant.Card.Id, "Shadow draw", display);
+        Check(!IsNamedToViewer(f, stored.Id), "private Shadow payload stays anonymous");
+    }
+
     // Row index of the first entry that gives `id` a name (FULL/SHOW with a card id), or -1.
     private static int NamedAt(Fixture f, int id)
     {
@@ -284,7 +309,7 @@ internal static partial class PoweredUpGlowTests
     {
         var covered = new HashSet<string>(StringComparer.Ordinal) {
             "MEND_046t", "TIME_704t", "BE_055t", "EDR_454t", "CATA_563e2", "CATA_897e3", "EDR_494e", "EDR_259e1", "TLC_841e", // EntityReferenceText
-            "CATA_567e", "EDR_491e", "BE_731e", "BE_044e", "GIL_614e2", "ICC_314t1e" };                                       // this file
+            "CATA_567e", "EDR_491e", "BE_731e", "BE_044e", "GIL_614e2", "ICC_314t1e", "ULD_163e", "ULD_286t" };
         var declared = PayloadRules.EntityReferenceCardIds.ToArray();
         var missing = declared.Where(id => !covered.Contains(id)).ToArray();
         Check(missing.Length == 0, "declared reference hosts without a native scenario: " + string.Join(" ", missing));

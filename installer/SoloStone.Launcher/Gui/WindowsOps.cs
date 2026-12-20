@@ -86,6 +86,7 @@ namespace SoloStone
         }
         public StatusReport Status()
             => StatusReport.Build(root, Engine(), TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
+        public void FinishRestore() => Engine().FinishRestore();
         public UpdateStatus Check(CancellationToken cancel) => NewService().Check(cancel);
         public UpdateResult Apply(bool acceptWarning, CancellationToken cancel, string offeredVersion, Action committing, string source = null)
             => NewService().Apply(acceptWarning, cancel, offeredVersion, committing, source);
@@ -114,7 +115,11 @@ namespace SoloStone
             }
             return result;
         }
-        public RestoreResult RestoreBackup(string id) => Engine().RestoreBackup(id);
+        public RestoreResult RestoreBackup(string id, bool rollback) => rollback ? Engine().RestoreRollbackBackup(id) : Engine().RestoreBackup(id);
+        public BackupResult BackupSaves() => Engine().BackupSaves(InstallRecord.Load(root));
+        public BackupResult BackupSavesToFile(string path) => Engine().BackupSavesToFile(InstallRecord.Load(root), path);
+        public RestoreResult RestoreSavesFromFile(string path) => Engine().RestoreSavesFromFile(path);
+        public SaveBackupInfo[] ListSaveBackups() => Engine().ListSaveBackups();
         public void SaveUpdatesSetting(bool on) => Settings.SaveChecks(root, on);
         public string SkippedVersion() => Settings.Load(root).SkippedVersion;
         public void SkipVersion(string version) => Settings.SaveSkipped(root, version);

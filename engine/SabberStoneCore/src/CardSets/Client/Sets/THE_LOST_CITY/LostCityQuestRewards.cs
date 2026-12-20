@@ -54,7 +54,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     var brood = Entity.FromCard(c, Cards.FromId("UNG_920t2"), new EntityData {
                         [GameTag.ZONE] = (int)Zone.DECK, [GameTag.DISPLAYED_CREATOR] = s.Id
                     });
-                    Generic.ShuffleIntoDeck(c, s, brood);
+                    // The Battlecry already shows the Raptors running into the deck.
+                    Generic.ShuffleIntoDeck(c, s, brood, animateGenerated: false, revealGenerated: false, alreadyHidden: false);
                 }
             }) };
         }

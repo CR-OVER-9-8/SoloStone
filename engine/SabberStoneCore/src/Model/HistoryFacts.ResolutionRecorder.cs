@@ -8,7 +8,7 @@ namespace SabberStoneCore.Model
     {
         private int _healthMutation,_paymentEntity,_optionSpell;
         private long _paymentPlay;
-        private bool _playerAttack,_fatigue;
+        private bool _playerAttack;
         private AttackScope _attack;
         private IEntity _executingSource;
         // The entity whose queued task is running (a Hero Power while its effect resolves: Wilfred Fizzlebang).
@@ -24,9 +24,7 @@ namespace SabberStoneCore.Model
                 Store.Append(new HeroHealthChangedFact(Seq,Turn,entity.Controller.Id,Active,entity.Id,oldHealth,entity.Health,reason));
             if (entity is Hero hero) hero.ResolveFullHealthGrants();
         }
-        internal IDisposable Fatigue()
-        { bool previous=_fatigue;_fatigue=true;return new Cleanup(()=>_fatigue=previous); }
-        internal long DamageResolved(IPlayable source,ICharacter victim,int preHealth,int armorDamage,int healthDamage,bool combat)
+        internal long DamageResolved(IPlayable source,ICharacter victim,int preHealth,int armorDamage,int healthDamage,bool combat,bool fatigue)
         {
             armorDamage=Math.Max(0,armorDamage);healthDamage=Math.Max(0,healthDamage);
             if(armorDamage+healthDamage==0) return 0;
@@ -34,7 +32,6 @@ namespace SabberStoneCore.Model
             if(source is Spell)
                 for(var cast=_cast;cast!=null;cast=cast.Previous)
                     if(cast.Entity.Id==source.Id) {castId=cast.Id;break;}
-            bool fatigue=_fatigue;if(fatigue)_fatigue=false;
             var cause=fatigue?HistoryDamageCause.Fatigue:combat?HistoryDamageCause.Combat:
                 source.Card.Type==CardType.HERO_POWER?HistoryDamageCause.HeroPower:HistoryDamageCause.SpellOrEffect;
             long attackId=combat?(_attack?.CombatAttackId??0):0;

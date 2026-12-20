@@ -13,6 +13,7 @@
     <Compile Include="../../plugin/ProfileStartupStatus.cs" Link="ProfileStartupStatus.cs" />
     <Compile Include="../../plugin/TurnBannerHoldRules.cs" Link="TurnBannerHoldRules.cs" />
     <Compile Include="../../plugin/TrackerSizing.cs" Link="TrackerSizing.cs" />
+    <Compile Include="../../plugin/LocalOptionsRecovery.cs" Link="LocalOptionsRecovery.cs" />
     <Compile Include="../../plugin/BoardCornerLists.cs" Link="BoardCornerLists.cs" />
     <Compile Include="../../plugin/NativeVisualOwnership.cs" Link="NativeVisualOwnership.cs" />
   </ItemGroup>
@@ -23,6 +24,7 @@
     <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/extract_gameplay_rank.py&quot; &quot;$(IntermediateOutputPath)GameplayRank.g.cs&quot;" />
     <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/extract_board_scene.py&quot; &quot;$(IntermediateOutputPath)BoardScene.g.cs&quot;" />
     <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/extract_local_link.py&quot; &quot;$(IntermediateOutputPath)ClientLink.g.cs&quot;" />
+    <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/extract_cashin.py&quot; &quot;$(IntermediateOutputPath)CashIn.g.cs&quot;" />
     <ItemGroup>
       <Compile Include="$(IntermediateOutputPath)Arena.g.cs" />
       <Compile Include="$(IntermediateOutputPath)CraftingBatch.g.cs" />
@@ -30,6 +32,7 @@
       <Compile Include="$(IntermediateOutputPath)GameplayRank.g.cs" />
       <Compile Include="$(IntermediateOutputPath)BoardScene.g.cs" />
       <Compile Include="$(IntermediateOutputPath)ClientLink.g.cs" />
+      <Compile Include="$(IntermediateOutputPath)CashIn.g.cs" />
     </ItemGroup>
   </Target>
 </Project>

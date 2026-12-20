@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Xml.Serialization;
 
 // Premium copies at the native boundary: collection stacks, deck contents and save, golden hero and favorites.
@@ -121,20 +120,30 @@ internal static class PremiumProjectionTests
             Check(NativeUIProjection.FavoritePremium(profile, "HERO_08", "HERO_08") == 1
                 && NativeUIProjection.FavoritePremium(profile, "HERO_01", "HERO_01") == 0
                 && NativeUIProjection.FavoritePremium(profile, "HERO_11", "HERO_11a") == 0, "favorite premium follows the owned golden hero");
-            var select = typeof(NativeUIProjection).GetMethod("SelectHeroVersion", BindingFlags.Static | BindingFlags.NonPublic)!;
-            void Select(string heroClass, string id, bool favorite, int premium) {
-                try { select.Invoke(null, new object[] { profile, heroClass, id, favorite, premium }); }
-                catch (TargetInvocationException error) when (error.InnerException is InvalidOperationException) { throw error.InnerException; }
-            }
-            Select("HERO_11", "HERO_11a", true, 0);
-            Check(NativeUIProjection.FavoritePremium(profile, "HERO_11", NativeUIProjection.FavoriteHero(profile, "HERO_11")) == 0,
-                "honored skin favorite keeps Normal");
-            Select("HERO_11", "HERO_11", true, 1);
-            Check(NativeUIProjection.FavoritePremium(profile, "HERO_11", NativeUIProjection.FavoriteHero(profile, "HERO_11")) == 1,
-                "golden hero favorite keeps its premium");
-            Reject(() => Select("HERO_01", "HERO_01", true, 1), "golden hero not owned is refused");
-            Reject(() => Select("HERO_11", "HERO_11", true, 2), "diamond hero is refused");
-            Reject(() => Select("HERO_11", "HERO_11a", true, 1), "alternate skin has no golden version");
+            // A class with zero ledger rows: picking the golden vanilla hero seeds its favourite row and
+            // keeps the golden premium (#188 review).
+            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11" }), "rowless class falls back to the base hero");
+            NativeHeroesHarness.QuickEquip(profile, "HERO_11", "HERO_11", TAG_PREMIUM.GOLDEN);
+            Check(profile.FavoriteHeroSkins["HERO_11"] == "HERO_11"
+                && NativeUIProjection.FavoritePremium(profile, "HERO_11", "HERO_11") == 1,
+                "golden vanilla pick on a rowless class seeds its row and keeps its premium");
+            NativeHeroesHarness.QuickEquip(profile, "HERO_11", "HERO_11a");
+            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11a" })
+                && NativeUIProjection.FavoritePremium(profile, "HERO_11", NativeUIProjection.FavoriteHero(profile, "HERO_11")) == 0,
+                "equipping the honored skin replaces the lone Golden base hero and keeps Normal");
+            var starred = NativeHeroesHarness.SetFavorite(profile, "HERO_11", "HERO_11", true, TAG_PREMIUM.GOLDEN);
+            Check(starred.SequenceEqual(new[] { ("HERO_11a", TAG_PREMIUM.NORMAL), ("HERO_11", TAG_PREMIUM.GOLDEN) }),
+                "starring Golden base hero keeps the existing skin primary");
+            NativeHeroesHarness.QuickEquip(profile, "HERO_11", "HERO_11", TAG_PREMIUM.GOLDEN);
+            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11", "HERO_11a" })
+                && NativeUIProjection.FavoritePremium(profile, "HERO_11", NativeUIProjection.FavoriteHero(profile, "HERO_11")) == 1,
+                "equipping Golden base hero promotes it and keeps its premium");
+            NativeHeroesHarness.QuickEquip(profile, "HERO_11", "HERO_11a");
+            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11a", "HERO_11" }),
+                "equipping a secondary skin keeps the Golden base hero in rotation");
+            Reject(() => NativeHeroesHarness.QuickEquip(profile, "HERO_01", "HERO_01", TAG_PREMIUM.GOLDEN), "golden hero not owned is refused");
+            Reject(() => NativeHeroesHarness.QuickEquip(profile, "HERO_11", "HERO_11", (TAG_PREMIUM)2), "unsupported premium is refused");
+            Reject(() => NativeHeroesHarness.QuickEquip(profile, "HERO_11", "HERO_11a", TAG_PREMIUM.GOLDEN), "alternate skin has no golden version");
 
             // Deck contents: one row per (card, version).
             var rewards = LocalClassRewards.Rewards.Where(row => row.Hero == "HERO_08" && row.Premium == 1 && row.Copies == 2).Take(2).ToArray();

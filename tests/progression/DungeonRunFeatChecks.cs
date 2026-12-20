@@ -16,9 +16,7 @@ internal static class DungeonRunFeatChecks
 
     internal static void Run(string root)
     {
-        const string relative = "data/runs/loot-v1.json";
-        string text = File.ReadAllText(Path.Combine(RepoRoot.Find(relative), relative));
-        var definition = RunDefinition.Parse(text);
+        var definition = ShippedRuns.Enabled("loot");
         // This exercises settlement with the shipped roster. The runs suite checks actual card admission.
         var engine = new RunEngine(RunAdmission.Evaluate(definition, _ => true, _ => true));
         Check(definition.Classes.Select(row => row.Class).SequenceEqual(DungeonRunAchievements.Classes.Select(name => name.ToUpperInvariant()))
@@ -176,6 +174,8 @@ internal static class DungeonRunFeatChecks
                 "Legacy tallies must backfill class feats, and only the retained win can prove a final boss or tie.");
         }
 
+        PausedChecks(root, legacy, serializer);
+
         string missingPath = Path.Combine(root, "dungeon-feats-no-history.xml");
         legacy.Runs.Single().Run = null;
         using (var file = File.Create(missingPath)) serializer.Serialize(file, legacy);
@@ -184,6 +184,89 @@ internal static class DungeonRunFeatChecks
                 "A tallied clear with no retained run cannot prove a boss or a tie.");
         IncompleteResumeChecks(root, engine);
         Console.WriteLine("PASS Dungeon Run feats: live qualification, legacy evidence, progress, debug exclusions, and save-first notice retries");
+    }
+
+    // Pauses one shipped run mode in RunCatalog for the duration of action; the rest of the catalog stays as shipped.
+    internal static void WhilePaused(string mode, Action action)
+    {
+        var shipped = RunCatalog.All;
+        RunCatalog.TestOverride = shipped.Select(row => row.Id == mode ? RunProfileChecks.Paused(row) : row).ToList();
+        try
+        {
+            Check(LocalProfile.RunModePaused(mode) && shipped.Where(row => row.Id != mode).All(row => !LocalProfile.RunModePaused(row.Id)),
+                "Only the paused run mode reads as paused.");
+            action();
+        }
+        finally { RunCatalog.TestOverride = shipped; }
+    }
+
+    // A paused Dungeon Run is hidden and inert: no backfill, no feats, counts, notices or claims, and its rows stay in the
+    // save as they are. On again, the same rows return, and a backfill the pause held back happens once.
+    private static void PausedChecks(string root, LocalProfileData legacy, XmlSerializer serializer)
+    {
+        string path = Path.Combine(root, "dungeon-feats-paused.xml");
+        string mage = DungeonRunAchievements.ClassFeat("Mage");
+        string shaw = MonsterHuntAchievements.HunterFeat("HUNTER");
+        var hunt = new LocalMonsterHuntFeatUnlock { Id = shaw, Unclaimed = true,
+            UnlockedUtc = DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture) };
+        legacy.MonsterHuntFeatUnlocks.Add(hunt);
+        using (var file = File.Create(path)) serializer.Serialize(file, legacy);
+        legacy.MonsterHuntFeatUnlocks.Remove(hunt);
+        byte[] unbackfilled = File.ReadAllBytes(path);
+        LocalAchievementFeats Feats(LocalProfile profile) => LocalAchievementFeats.Create(profile.Achievements, profile.FeatsSnapshot());
+        string Rows(LocalProfile profile) => string.Join(";", profile.FeatsSnapshot().DungeonRunFeatUnlocks
+            .Select(row => row.Id + "," + row.UnlockedUtc + "," + row.Unclaimed + "," + row.Shown));
+        bool Hidden(LocalAchievementFeats feats) => feats.All.All(feat => !DungeonRunAchievements.IsFeat(feat.Id))
+            && feats.Categories.SelectMany(category => category.Subcategories).All(sub => sub.Id != "dungeon-run");
+
+        int huntNativeId = 0;
+        WhilePaused(DungeonRunAchievements.Mode, () =>
+        {
+            using var profile = new LocalProfile(path);
+            var feats = Feats(profile);
+            Check(profile.FeatsSnapshot().DungeonRunFeatUnlocks.Count == 0 && File.ReadAllBytes(path).SequenceEqual(unbackfilled),
+                "A paused Dungeon Run must not backfill its feats or rewrite the save.");
+            Check(Hidden(feats) && feats.Find(shaw)?.Earned == true && feats.Find(shaw).Unclaimed && feats.Stats.Unclaimed == 1
+                && profile.UnclaimedFeatCount == 1 && profile.PendingNonMatchAchievementNoticeId == shaw,
+                "A paused Dungeon Run hides its feats while Monster Hunt's stay.");
+            huntNativeId = feats.Find(shaw).NativeId;
+        });
+
+        string earned, first;
+        using (var profile = new LocalProfile(path))
+        {
+            var feats = Feats(profile);
+            first = profile.FeatsSnapshot().DungeonRunFeatUnlocks.First().Id;
+            Check(profile.FeatsSnapshot().DungeonRunFeatUnlocks.Count == 13 && feats.Find(mage).Earned && feats.Find(mage).Unclaimed
+                && feats.Stats.Unclaimed == 14 && profile.UnclaimedFeatCount == 14 && profile.PendingNonMatchAchievementNoticeId == first
+                && feats.Find(shaw).NativeId == huntNativeId,
+                "On again, Dungeon Run backfills and shows its feats, and other feats keep their native ids.");
+            earned = Rows(profile);
+        }
+        byte[] backfilled = File.ReadAllBytes(path);
+        using (var profile = new LocalProfile(path))
+            Check(Rows(profile) == earned && File.ReadAllBytes(path).SequenceEqual(backfilled), "The held-back backfill happens once.");
+
+        WhilePaused(DungeonRunAchievements.Mode, () =>
+        {
+            using var profile = new LocalProfile(path);
+            Check(Rows(profile) == earned && File.ReadAllBytes(path).SequenceEqual(backfilled) && Hidden(Feats(profile))
+                && Feats(profile).Stats.Unclaimed == 1 && profile.UnclaimedFeatCount == 1 && profile.PendingNonMatchAchievementNoticeId == shaw,
+                "Earned Dungeon Run feats are hidden while paused.");
+            Check(!profile.ClaimFeat(mage), "A paused Dungeon Run feat cannot be claimed.");
+            Reject(() => profile.AcknowledgeNonMatchAchievementNotice(first));
+            Check(File.ReadAllBytes(path).SequenceEqual(backfilled), "Refused paused claims and notices leave the save byte-identical.");
+            Check(profile.ClaimFeat(shaw) && profile.AcknowledgeNonMatchAchievementNotice(shaw) && Rows(profile) == earned
+                && profile.UnclaimedFeatCount == 0 && profile.PendingNonMatchAchievementNoticeId == null,
+                "Other feats stay claimable while the paused Dungeon Run rows ride along unchanged.");
+        });
+
+        using (var profile = new LocalProfile(path))
+            Check(Rows(profile) == earned && profile.UnclaimedFeatCount == 13 && Feats(profile).Find(mage).Unclaimed
+                && profile.PendingNonMatchAchievementNoticeId == first && profile.ClaimFeat(mage) && profile.UnclaimedFeatCount == 12
+                && profile.FeatsSnapshot().DungeonRunFeatUnlocks.Count == 13,
+                "On again, the kept feats, claims and notices return without duplicates.");
+        Console.WriteLine("PASS Dungeon Run feats: a paused adventure backfills, shows and claims none, and keeps its rows for later");
     }
 
     private static void IncompleteResumeChecks(string root, RunEngine ready)

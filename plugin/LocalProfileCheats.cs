@@ -142,6 +142,8 @@ public sealed partial class LocalProfile
             GrantLegendOneCreation(next);
         }
         GrantCreationAchievements(next, options);
+        if (options.AllCosmetics)
+            next.SandboxPortraitGrants = LocalShop.EarnedPortraitIds.Distinct(StringComparer.Ordinal).ToList();
         Commit(next);
     }
 

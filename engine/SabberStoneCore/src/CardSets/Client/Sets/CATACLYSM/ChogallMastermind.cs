@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
-            ColossalRules.Declare(card, "CATA_726t", "CATA_726t1");
+            ColossalRules.DeclareLayout(card, new[] { 1, 0 }, "CATA_726t1", "CATA_726t");
         }
         [StandardCard("CATA_726t", 125433)]
         internal static void ConfigureArm(Card card)

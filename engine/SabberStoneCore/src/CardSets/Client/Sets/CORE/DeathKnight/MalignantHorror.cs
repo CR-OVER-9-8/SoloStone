@@ -19,6 +19,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 SingleTask = new CustomTask((g, c, s, t, stack) => {
                     var source = (Minion)s;
                     if (source.Zone != c.BoardZone || source.IsDead || c.BoardZone.IsFull || !CorpseRules.TrySpend(c, 4)) return;
+                    if (g.History)
+                        g.PowerHistory.SubSpell(CorpseRules.ConsumeCorpsePrefab, s.Id, s.Id)?.Dispose();
                     new SummonCopyTask(EntityType.SOURCE, side: SummonSide.NUMBER)
                         .Process(g, c, source, null, new TaskStack { Number = source.ZonePosition + 2 });
                 })

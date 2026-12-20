@@ -10,7 +10,7 @@ internal static class B16SwapDeferredCataclysmProof
     private static void Unpinned_MagmawRefill(Game g, Controller p, string id)
     {
         var body = (Minion)Play(g, p, id);
-        Core2026Proof.Check(p.BoardZone.Count == 7 && p.BoardZone.Count(m => m.Card.Id == "CATA_550t") == 6,
+        Core2026Proof.Check(p.BoardZone.Count == 7 && ColossalRules.AppendagesOf(body).Select(m => m.Card.Id).Distinct().Count() == 6,
             "Magmaw fills free physical slots");
         Core2026Proof.Check(body[GameTag.TAG_SCRIPT_DATA_NUM_1] == 93, "successful summons debit exported remaining counter");
         var victim = p.BoardZone.First(m => m.Id != body.Id);
@@ -51,7 +51,7 @@ internal static class B16SwapDeferredCataclysmProof
         }
         foreach (var minion in p.BoardZone.Where(m => m.Id != body.Id).ToArray()) minion.ToBeDestroyed = true;
         g.DeathProcessingAndAuraUpdate();
-        Core2026Proof.Check(p.BoardZone.Count == 1 && p.GraveyardZone.Count(c => c.Card.Id == "CATA_550t") == 99,
+        Core2026Proof.Check(p.BoardZone.Count == 1 && p.GraveyardZone.Count(c => body.Card.ColossalAppendageIds.Contains(c.Card.Id)) == 99,
             "finite budget totals exactly 99 successful appendages; exhausted body never refills");
     }
 

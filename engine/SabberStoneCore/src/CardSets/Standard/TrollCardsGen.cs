@@ -755,7 +755,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("TRL_313", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
-				PowerTask = new DamageTask(4, EntityType.TARGET),
+				PowerTask = new DamageTask(4, EntityType.TARGET, spellDmg: true),
 				Aura = new AdaptiveCostEffect(1, TriggerType.TURN_START, triggerCondition: SelfCondition.ElementalPlayedLastTurn)
 			}));
 
@@ -1060,6 +1060,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = TriggerBuilder.Type(TriggerType.CAST_SPELL)
 					.SetTask(new SummonTask("TRL_131t"))
+					.SetSource(TriggerSource.FRIENDLY)
 					.GetTrigger()
 			}));
 
@@ -1960,7 +1961,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				PowerTask = ComplexTask.Create(
 					new DestroyTask(EntityType.TARGET),
-					new AddEnchantmentTask("TRL_249e", EntityType.ALLMINIONS))
+					new AddEnchantmentTask("TRL_249e", EntityType.MINIONS))
 			}));
 
 			// ---------------------------------------- SPELL - WARLOCK
@@ -2166,6 +2167,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = TriggerBuilder.Type(TriggerType.AFTER_PLAY_MINION)
 					.SetTask(new DamageTask(1, EntityType.TARGET))
+					.SetSource(TriggerSource.FRIENDLY)
 			}));
 
 		}
@@ -2967,9 +2969,11 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("TRL_058e", new CardDef(new Power
 			{
-				Aura = new Aura(AuraType.HAND, Effects.ReduceCost(3))
+				Aura = new Aura(AuraType.HAND, Effects.ReduceCost(3)) { Condition = SelfCondition.IsSpell },
+				Trigger = new Trigger(TriggerType.CAST_SPELL)
 				{
-					RemoveTrigger = (TriggerType.CAST_SPELL, null)
+					TriggerSource = TriggerSource.FRIENDLY,
+					SingleTask = RemoveEnchantmentTask.Task
 				}
 			}));
 

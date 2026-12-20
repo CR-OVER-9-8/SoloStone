@@ -37,8 +37,9 @@ internal static class PayloadTransformCopyProof
         foreach (var branch in new[] { g.CloneExact(true), Game.LoadSnapshot(g.SaveSnapshot()), g })
         {
             Kill(branch, (Minion)branch.IdEntityDic[copy.Id]);
-            Core2026Proof.Check(branch.Player1.BoardZone.Any(m => m.Card.Id == "EX1_043" && m.AttackDamage == 9 && m.BaseHealth == 10 && m.Damage == 2),
-                "Faceless Egg hatches captured Dragon after source death and clone/snapshot");
+            Core2026Proof.Check(branch.Player1.BoardZone.Any(m => m.Card.Id == "EX1_043"
+                && m.AttackDamage == dragon.Card.ATK && m.BaseHealth == dragon.Card.Health && m.Damage == 0),
+                "Faceless Egg hatches an undamaged base Dragon after source death and clone/snapshot");
             var original = (Minion)branch.IdEntityDic[egg.Id]; original.Silence(); Kill(branch, original);
             Core2026Proof.Check(branch.Player1.BoardZone.Count(m => m.Card.Id == "EX1_043") == 1,
                 "Silence of original Egg does not change transformed copy's payload");

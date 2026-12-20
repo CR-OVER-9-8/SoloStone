@@ -30,6 +30,41 @@ internal static class MonsterHuntRounds2To3Proof
         var human = game.Player1;
         var cultist = game.Player2;
         Check(cultist.Hero.HeroPower.IsPassiveHeroPower, "Poisoned Drink is passive");
+        // #557: opening hand deals and mulligan replacements happen before Turn 1 and must not fire DRAW triggers.
+        // Fight("45h") skips mulligan and starts Turn 1 for the boss (StartPlayer = 2), so only the boss's single
+        // Turn 1 draw triggers Poisoned Drink (human damage = 0, boss damage = 1, not 4+5).
+        Check(human.Hero.Damage == 0 && cultist.Hero.Damage == 1,
+            $"Poisoned Drink ignores the opening hand being dealt (humanDmg={human.Hero.Damage}, bossDmg={cultist.Hero.Damage})");
+        foreach (bool skipMulligan in new[] { false, true })
+        {
+            var opening = new Game(new GameConfig {
+                Player1HeroCard = Cards.FromId("GILA_600h"), Player2HeroCard = Cards.FromId("GILA_BOSS_45h"),
+                Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+                Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+                Player1Loadout = new[] { "LOOTA_804" },
+                StartPlayer = 1, SkipCoin = false, SkipMulligan = skipMulligan, Shuffle = false, History = true,
+            });
+            opening.StartGame();
+            if (!skipMulligan)
+            {
+                foreach (var player in new[] { opening.Player1, opening.Player2 })
+                {
+                    var dealt = player.HandZone.Where(c => c.Card.Id != "GAME_005").Select(c => c.Id).ToHashSet();
+                    Check(opening.Process(ChooseTask.Mulligan(player, new List<int>())), "replace all mulligan cards");
+                    var replacement = player.HandZone.Where(c => c.Card.Id != "GAME_005").Select(c => c.Id).ToArray();
+                    Check(replacement.Length == dealt.Count && !replacement.Any(dealt.Contains),
+                        "mulligan replaces every dealt card with a different entity");
+                }
+                Check(opening.Step == Step.BEGIN_MULLIGAN &&
+                      opening.Player1.MulliganState == Mulligan.DONE && opening.Player2.MulliganState == Mulligan.DONE,
+                    "both players finish mulligan before MainBegin");
+                Check(opening.Player1.Hero.Damage == 0 && opening.Player2.Hero.Damage == 0,
+                    "Poisoned Drink ignores opening deals and mulligan replacements");
+                opening.MainBegin();
+            }
+            Check(opening.Player1.HandZone.Count == 6 && opening.Player1.Hero.Damage == 3 && opening.Player2.Hero.Damage == 0,
+                $"Poisoned Drink hits the two Small Backpacks draws and the Turn 1 draw (skip mulligan: {skipMulligan})");
+        }
         int humanHealth = human.Hero.Health, bossHealth = cultist.Hero.Health;
         Generic.DrawCard(human, Cards.FromId("CS2_182"));
         Check(human.Hero.Health == humanHealth, "adding a generated card to hand does not poison the recipient");
@@ -148,7 +183,7 @@ internal static class MonsterHuntRounds2To3Proof
     }
 
     internal static Game Fight(string boss, string[] humanBoard = null, string[] bossBoard = null, string[] bossDeck = null,
-        string weapon = null, bool humanFirst = false)
+        string weapon = null, bool humanFirst = false, long seed = 1)
     {
         var game = new Game(new GameConfig {
             Player1HeroCard = Cards.FromId("GILA_600h"), Player2HeroCard = Cards.FromId("GILA_BOSS_" + boss),
@@ -156,7 +191,7 @@ internal static class MonsterHuntRounds2To3Proof
             Player2Deck = (bossDeck ?? Enumerable.Repeat("CS2_182", 15)).Select(Cards.FromId).ToList(),
             Player1StartingBoard = humanBoard, Player2StartingBoard = bossBoard,
             Player2StartingWeapon = weapon, StartPlayer = humanFirst ? 1 : 2,
-            SkipCoin = true, SkipMulligan = true, Shuffle = false, History = true,
+            SkipCoin = true, SkipMulligan = true, Shuffle = false, History = true, RandomSeed = seed,
         });
         game.StartGame();
         return game;

@@ -228,6 +228,9 @@ namespace SabberStoneCore.Config
         // Replays recorded before branch effects and native hero-power sub-options.
         internal bool LegacyChoiceResolution { get; set; }
 
+        // Journals recorded before #574 shuffled each replaced card back immediately.
+        internal bool LegacyMulliganOrder { get; set; }
+
 		// Set by Game.MarkSearchCopy on an NPC's search copy; MemberwiseClone carries it to every clone of that copy.
 		internal bool SearchCopy { get; set; }
 

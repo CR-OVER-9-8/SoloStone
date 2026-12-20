@@ -27,7 +27,7 @@ public sealed class RunOffer
 // One run in progress or finished. Mutated only by RunEngine; plain fields so the profile can store it.
 public sealed class RunState
 {
-    public string Definition;
+    public string Definition, ChapterId;
     public int DefinitionVersion;
     public string Class, Hero;
     public long Seed;
@@ -50,9 +50,10 @@ public sealed class RunState
     public bool DebugRun;
 
     public int Round => BossesDefeated + 1;
+    internal bool OnDisplay => Status == RunStatus.Active || (Status != RunStatus.Retired && !RunEndSeen);
 
     public RunState Clone() => new RunState {
-        Definition = Definition, DefinitionVersion = DefinitionVersion, Class = Class, Hero = Hero, Seed = Seed, Step = Step,
+        Definition = Definition, ChapterId = ChapterId, DefinitionVersion = DefinitionVersion, Class = Class, Hero = Hero, Seed = Seed, Step = Step,
         Status = Status, Deck = Deck.ToList(), Passives = Passives.ToList(), UnlockedTreasures = UnlockedTreasures.ToList(),
         BossesFought = BossesFought.ToList(), Defeated = Defeated.ToList(),
         ChosenBuckets = ChosenBuckets.ToList(),

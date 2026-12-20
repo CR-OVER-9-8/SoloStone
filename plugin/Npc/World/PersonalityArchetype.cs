@@ -96,7 +96,8 @@ public sealed class PersonalityCatalog
                 if (warm && NpcWorldJson.Text(e, "emote") == "Threaten") throw new InvalidDataException("Warm archetype may not Threaten: " + id);
                 var trigger = NpcDeckLibrary.ParseEnum<NpcReaction>(NpcWorldJson.Text(e, "trigger"));
                 string emote = NpcWorldJson.Text(e, "emote"), human = NpcWorldJson.Text(e, "humanEmote", false);
-                if (!BotEmotes.Contains(emote)) throw new InvalidDataException("Unsupported bot emote " + emote + ": " + id);
+                // Sorry joins the bot emotes (#575); NpcPresentation hides its rules until the player unlocks it.
+                if (!BotEmotes.Contains(emote) && emote != "Sorry") throw new InvalidDataException("Unsupported bot emote " + emote + ": " + id);
                 if ((trigger == NpcReaction.ReplyToHumanEmote) != (human != null) || human != null && !HumanEmotes.Contains(human))
                     throw new InvalidDataException("humanEmote belongs to ReplyToHumanEmote rules only: " + id);
                 // Mocks answer public observations of the human's play only (fairness: public-only detection).
@@ -140,9 +141,15 @@ public sealed class PersonalityCatalog
                     style[key] = v;
                 }
             }
+            // Reply pacing (#575): defaults keep quiet archetypes at cap 0 and talkative ones at 4 replies / 2.5 s.
+            int replyCap = NpcWorldJson.Integer(emotes, "replyCap", rules.Any(r => r.Trigger == NpcReaction.ReplyToHumanEmote) ? 4 : 0);
+            double replyGap = NpcWorldJson.Number(emotes, "replyGapSeconds", 2.5);
+            if (replyCap < 0 || replyCap > 8 || replyGap < 0 || replyGap > 60)
+                throw new InvalidDataException("Emote replyCap/replyGapSeconds out of range: " + id);
             archetypes.Add(new PersonalityArchetype(id, NpcWorldJson.Text(row, "label"), preMin, preMax, actMin, actMax,
                 beta, concede, NpcWorldJson.Integer(row, "concedeFromTurn"), risk, aggression, warm,
-                new EmoteProfile(NpcWorldJson.Integer(emotes, "budget"), NpcWorldJson.Number(emotes, "gapSeconds"), rules),
+                new EmoteProfile(NpcWorldJson.Integer(emotes, "budget"), NpcWorldJson.Number(emotes, "gapSeconds"),
+                    replyCap, replyGap, rules),
                 bands, tastes) { Style = style });
         }
         return new PersonalityCatalog(NpcWorldJson.Integer(top, "version"), archetypes);

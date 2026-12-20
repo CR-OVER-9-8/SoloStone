@@ -56,5 +56,5 @@ PlayCardTrigger|1|4:SabberStoneCore.Triggers.Trigger.Process|_owner=11,_sourceId
 AfterSummonTrigger|0|5:SabberStoneCore.Triggers.Trigger.Process|_owner=9,_sourceId=9,Game=1
 PlayCardTrigger|0|1:SabberStoneCore.Triggers.Trigger.Process|_owner=21,_sourceId=21,Game=1
 PlayCardTrigger|1|4:SabberStoneCore.Triggers.Trigger.Process|_owner=11,_sourceId=11,Game=1
-history=145e9b4b9a8d5268709846a4a02e4eeb412d2c8e50980b1bc9ed3dce20a71b52
+history=34f56cea3333a103784c785d3508db6500e80f989bf8c6ff4ed8d966fabe9a66
 clone=e86925c6b58dcb5f8bb2aeafb896c3796ca35598f383649c4c0c56426741d64f

@@ -79,5 +79,51 @@ internal sealed partial class NativeTestControl
         }
         OperationReply(envelope.Connection, request, operation);
     }
+
+    // #608 cash in rank (lab builds): the same atomic LocalProfile.CashInRank transaction the chest button runs, on the
+    // active format. Settles at once; no client UI is driven.
+    private void HandleCashInRank(ControlEnvelope envelope)
+    {
+        AssertMainThread();
+        var request = envelope.Request;
+        var operation = ledger.Accept(request, out bool added);
+        if (!added) { OperationReply(envelope.Connection, request, operation); return; }
+        if (fault != null) Reject(operation, "Mutations frozen: " + fault);
+        else if (ControlBusy().Count != 0) Reject(operation, "Another mutation unresolved");
+        else if ((DateTime.UtcNow - request.ReceivedUtc).TotalSeconds > 10) Reject(operation, "Expired before execution");
+        else if (!Enabled(out string enabledToken) || token != enabledToken)
+        { Reject(operation, "Control flag changed"); Stop("Control flag changed"); }
+        else
+        {
+            try
+            {
+                var profile = LocalLadder.Profile ?? throw new InvalidOperationException("Local profile unavailable.");
+                if (LocalLadder.Screen == "Playing" || profile.HasPendingMatch) throw new InvalidOperationException("Finish the match first.");
+                string format = request.Has("format") ? request.Text("format")
+                    : profile.IsClassicPreferred ? LocalProfile.ClassicFormat
+                    : profile.IsWildPreferred ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
+                int beforeGold = profile.StoredGoldBalance, beforePacks = profile.UnopenedPacks;
+                long beforeDust = profile.DustBalance;
+                var receipt = profile.CashInRank(format, NativeCashInRank.EarnedBack(profile, format));
+                operation.Detail["format"] = receipt.Format;
+                operation.Detail["season"] = receipt.Season;
+                operation.Detail["rank"] = receipt.RankLabel;
+                operation.Detail["stars"] = receipt.Stars;
+                operation.Detail["goldBefore"] = beforeGold;
+                operation.Detail["gold"] = profile.StoredGoldBalance;
+                operation.Detail["dustBefore"] = beforeDust;
+                operation.Detail["dust"] = profile.DustBalance;
+                operation.Detail["packsBefore"] = beforePacks;
+                operation.Detail["packs"] = profile.UnopenedPacks;
+                operation.Detail["packType"] = receipt.PackType;
+                operation.Detail["inputKind"] = "local-ledger";
+                operation.Phase = "settled";
+                try { NativeUIProbe.RefreshSeasonCashIn(receipt); }
+                catch (Exception error) { operation.Detail["projectionError"] = error.GetBaseException().Message; }
+            }
+            catch (Exception error) { Reject(operation, error.GetBaseException().Message); }
+        }
+        OperationReply(envelope.Connection, request, operation);
+    }
 }
 #endif

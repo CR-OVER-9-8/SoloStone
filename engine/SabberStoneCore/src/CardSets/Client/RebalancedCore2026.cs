@@ -16,9 +16,17 @@ namespace SabberStoneCore.CardSets.Client
         private static readonly Dictionary<int, string> Originals = new Dictionary<int, string>();
         private static readonly IReadOnlyDictionary<int, string> Registry = new ReadOnlyDictionary<int, string>(Originals);
         public static IReadOnlyDictionary<int, string> ByDbfId { get { _ = Cards.Count; return Registry; } }
+
+        // Original id to the id of its current (#564) Core 2026 printing: the print an Adventure fight's deck entities must
+        // use so the cards on the board carry the same numbers as the decklists and buckets that show current stats.
+        private static readonly Dictionary<string, string> CurrentIds = new Dictionary<string, string>();
+        private static IReadOnlyDictionary<string, string> CurrentRegistry;
+        public static IReadOnlyDictionary<string, string> ByOriginalId
+        {
+            get { _ = Cards.Count; return CurrentRegistry ?? (CurrentRegistry = new ReadOnlyDictionary<string, string>(CurrentIds)); }
+        }
         internal static void Apply(Dictionary<string, Card> cards)
         {
-            Sets.Legacy.WildCardRebalances.Apply(cards);
             var byDbf = Loader.ClientOverlay.Data.Cards.Where(d => !d.ScopedSnapshot).Select(d => cards[d.CardId]).ToDictionary(c => c.AssetId);
             void Register(int dbfId, string originalId, Action<Card> configure)
             {
@@ -27,6 +35,7 @@ namespace SabberStoneCore.CardSets.Client
                 card.UseBehaviourFrom(cards[originalId]);
                 configure(card);
                 Originals.Add(dbfId, originalId);
+                CurrentIds.Add(originalId, card.Id);
             }
             Register(BallofSpiders.DbfId, "AT_062", BallofSpiders.Configure);
             Register(Astromancer.DbfId, "BOT_256", Astromancer.Configure);

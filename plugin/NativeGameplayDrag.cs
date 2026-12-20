@@ -129,9 +129,10 @@ internal static class NativeGameplayDrag
         Vector2 point = NativePlaytest.Point(actor.GetCollider());
         return new Vector3(point.x * Screen.width / 1280f, (720f - point.y) * Screen.height / 720f, 0);
     }
-    private static Vector3 BoardPoint(int position)
+    private static Vector3 BoardPoint(int position, bool opposing)
     {
-        var zone = GameState.Get()?.GetFriendlySidePlayer()?.GetBattlefieldZone();
+        var front = GameState.Get();
+        var zone = (opposing ? front?.GetOpposingSidePlayer() : front?.GetFriendlySidePlayer())?.GetBattlefieldZone();
         var plane = Board.Get()?.FindCollider("DragPlane");
         if (zone == null || plane == null || position > zone.GetCards().Count + 1)
             throw new InvalidOperationException("Board position unavailable");
@@ -159,7 +160,8 @@ internal static class NativeGameplayDrag
         clickingChoice = request.Command == "choice-click";
         from = clickingChoice ? ChoicePoint(request.EntityIds("entityIds")[0]) : EntityPoint(request.Integer("entityId"));
         bool clickingEntity = request.Command == "entity-drag" && request.Has("click");
-        to = clickingChoice || clickingEntity ? from : request.Has("target") ? EntityPoint(request.Integer("target")) : BoardPoint(request.Integer("position"));
+        to = clickingChoice || clickingEntity ? from : request.Has("target") ? EntityPoint(request.Integer("target"))
+            : BoardPoint(request.Integer("position"), request.Has("opposing"));
         detail["from"] = TestControlProtocol.List(new object[] { from.x, from.y });
         detail["to"] = TestControlProtocol.List(new object[] { to.x, to.y });
         detail["screen"] = TestControlProtocol.List(new object[] { Screen.width, Screen.height });

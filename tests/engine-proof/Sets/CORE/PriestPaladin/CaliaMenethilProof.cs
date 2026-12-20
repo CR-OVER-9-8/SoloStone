@@ -32,12 +32,31 @@ internal static class Unpinned_CaliaMenethilProof
         Core2026Proof.Check(g.HistoryFacts.Query.Deaths().Last().CostAtDeath == 0,
             "Jailbird exception retained at death, below normal three-Cost death");
         ParkBoard(p);
-        // Two equal maximum A deaths versus one B death retain three candidate entries.
+        // Printed-Cost ties rank together even when their live costs differ: the earlier Cost-0 play, an
+        // undamaged 6 and a 3-Cost-discounted 6 all sit at printed 6, and the seeded oracle runs over
+        // every printed-cost tie candidate, never over the live CostAtDeath.
         var another = Summon(p, "CS2_200"); Kill(g, another);
-        var tied = Summon(p, "CS2_213"); Kill(g, tied);
-        var candidates = g.HistoryFacts.Query.Deaths().Where(f => f.ControllerId == p.Id && f.CostAtDeath == 6).ToArray();
+        var tied = Summon(p, "CS2_213"); tied.Cost = 3; Kill(g, tied);
+        var deaths = g.HistoryFacts.Query.Deaths().Where(f => f.ControllerId == p.Id).ToArray();
+        int maxPrinted = deaths.Max(f => f.Definition.Materialize().Cost);
+        var candidates = deaths.Where(f => f.Definition.Materialize().Cost == maxPrinted).ToArray();
+        Core2026Proof.Check(candidates.Length == 3 && candidates.All(f => f.Definition.Materialize().Cost == 6)
+            && candidates.Any(f => f.EntityId == another.Id) && candidates.Any(f => f.EntityId == tied.Id)
+            && candidates.First(f => f.EntityId == another.Id).CostAtDeath == 6
+            && candidates.First(f => f.EntityId == tied.Id).CostAtDeath == 3,
+            "printed-cost ties span three deaths; the two fresh ties carry different live costs");
         var random = g.Random.Clone(); string expected = candidates[random.Next(candidates.Length)].Definition.Materialize().Id;
         Play(g, p, id);
-        Core2026Proof.Check(p.BoardZone.Any(m => m.Card.Id == expected), "uniform seeded per-death maximum ties without deduplication");
+        Core2026Proof.Check(p.BoardZone.Any(m => m.Card.Id == expected), "seeded selection across printed-cost ties ignores live discounts");
+        ParkBoard(p);
+        // Retail (Prepared Soothsayer 7-Cost over spawned 6-Cost, Reska 20-Cost): ranking uses the printed
+        // Cost of the dead form, so an Ironbark (printed 8) discounted to 0 outranks the earlier live-6 deaths.
+        var expensive = Summon(p, "CS2_232");
+        expensive.Cost = 0;
+        Kill(g, expensive);
+        Play(g, p, id);
+        var printed = p.BoardZone.Single(m => m.Card.Id == "CS2_232");
+        Core2026Proof.Check(printed.Id != expensive.Id && printed.Cost == 8,
+            "discounted printed-8 death outranks lower-printed-cost deaths at full live Cost");
     });
 }

@@ -85,13 +85,17 @@ internal static class NativeButtonKit
     private sealed class PhonePlacement : MonoBehaviour
     {
         internal Vector3 BaseScale;
+        internal float Applied = 1f;   // the uniform factor on the base scale the plank was last placed at
         internal bool Placed;
         internal (Camera Camera, Rect Viewport, int Width, int Height, Matrix4x4 View, Matrix4x4 Projection,
-            Matrix4x4 Anchor, Matrix4x4 Parent, Rect Slot, string Label) Inputs;
+            Matrix4x4 Anchor, Matrix4x4 Parent, Rect Slot, string Label, float? Uniform) Inputs;
     }
 
     // Fit a native plank by uniform scaling at the anchor's depth. Leave its transform untouched while the inputs are steady.
-    internal static bool PlacePhonePlank(UIBButton button, Camera view, Transform anchor, DeckRect slot, string label)
+    // uniform: a row that sized its plank by another rule (say, the letter size of the native button beside it) passes that
+    // multiple of the plank's base scale; the slot is then only the point to centre it on, and the plank is shown when it
+    // is wholly on the screen.
+    internal static bool PlacePhonePlank(UIBButton button, Camera view, Transform anchor, DeckRect slot, string label, float? uniform = null)
     {
         var pass = NativeUiTree.PhoneRenderPassOf(button.gameObject);
         Transform pose = button.transform;
@@ -101,7 +105,8 @@ internal static class NativeButtonKit
             projection = view.projectionMatrix;
         }
         var inputs = (view, view.pixelRect, Screen.width, Screen.height, viewMatrix, projection, anchor.localToWorldMatrix,
-            pose.parent != null ? pose.parent.localToWorldMatrix : Matrix4x4.identity, new Rect(slot.X, slot.Y, slot.Width, slot.Height), label);
+            pose.parent != null ? pose.parent.localToWorldMatrix : Matrix4x4.identity, new Rect(slot.X, slot.Y, slot.Width, slot.Height), label,
+            uniform);
         var saved = button.GetComponent<PhonePlacement>();
         if (saved == null)
         {
@@ -119,13 +124,21 @@ internal static class NativeButtonKit
         pose.position = NativeUiTree.UnprojectPoint(new Vector3(center.x, center.y, depth), view, pass);
         Rect bounds = PlankBounds(button, view, pass);
         if (bounds.width <= 0 || bounds.height <= 0) return false;
-        pose.localScale *= Mathf.Min(slot.Width / bounds.width, slot.Height / bounds.height) * .94f;
+        saved.Applied = uniform ?? Mathf.Min(slot.Width / bounds.width, slot.Height / bounds.height) * .94f;
+        pose.localScale *= saved.Applied;
         bounds = PlankBounds(button, view, pass);
         NativeUiTree.MoveOnScreen(pose, view, pass, bounds.center, center);
         bounds = PlankBounds(button, view, pass);
         saved.Inputs = inputs;
-        return saved.Placed = PhonePickerLayout.Contains(slot, new DeckRect(bounds.x, bounds.y, bounds.width, bounds.height));
+        var shown = new DeckRect(bounds.x, bounds.y, bounds.width, bounds.height);
+        return saved.Placed = uniform.HasValue
+            ? PhonePickerLayout.Contains(new DeckRect(0, 0, Screen.width, Screen.height), shown)
+            : PhonePickerLayout.Contains(slot, shown);
     }
+
+    // The uniform factor on its base scale a plank was last placed at (0 when it never was): a row that measures a plank
+    // where the kit fitted it, and wants it elsewhere at a multiple of that size, passes that multiple of this value.
+    internal static float PhonePlankScale(UIBButton button) => button != null && button.TryGetComponent(out PhonePlacement saved) ? saved.Applied : 0f;
 
     // Marks a button this kit has fitted (also names it custom for the audit). Never read for behaviour.
     internal sealed class Fitted : MonoBehaviour

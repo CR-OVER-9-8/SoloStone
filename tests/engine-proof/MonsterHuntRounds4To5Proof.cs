@@ -14,6 +14,29 @@ internal static class MonsterHuntRounds4To5Proof
         MonsterHuntRound1Proof.VerifyBossPairings(4, 5, 64);
     }
 
+    // #551: Axe Around / Brushwood Centurion shuffles which boss minion attacks next instead of fixed left-to-right.
+    // A defender with zero Attack cannot take the first swing and obscure the boss's attacker order.
+    private static void SurvivalOrderVaries()
+    {
+        int leftFirst = 0, rightFirst = 0;
+        for (long seed = 1; seed <= 40; seed++)
+        {
+            var fight = Fight("41h", humanBoard: new[] { "EX1_405" }, bossBoard: new[] { "CS2_127", "CS2_200" }, seed: seed);
+            int left = fight.Player2.BoardZone[0].Id, right = fight.Player2.BoardZone[1].Id;
+            var defender = fight.Player1.BoardZone.Single();
+            Check(defender.AttackDamage == 0, "the defender cannot attack");
+            Use(fight);
+            var first = fight.HistoryFacts.Query.CombatStarts().First();
+            Check((first.AttackerId == left || first.AttackerId == right) && first.TargetId == defender.Id,
+                "first recorded combat is a boss minion attacking the defender");
+            if (first.AttackerId == left) leftFirst++;
+            else rightFirst++;
+        }
+        Check(leftFirst > 0 && rightFirst > 0,
+            $"GILA_BOSS_41p attack order varies across seeds (leftFirst={leftFirst}, rightFirst={rightFirst})");
+        Console.WriteLine($"PASS M7 mechanic GILA_BOSS_41p: attack order varies across seeds (leftFirst={leftFirst}, rightFirst={rightFirst})");
+    }
+
     [GroupProof("monster-hunt-rounds-four-to-five-mechanics")]
     internal static void Mechanics()
     {
@@ -48,6 +71,7 @@ internal static class MonsterHuntRounds4To5Proof
         Check(brushwood.Player1.BoardZone.Single().Damage == 5, "Hack strikes an eligible minion five times");
         Console.WriteLine("PASS M7 mechanic GILA_BOSS_41t: five strikes against an eligible target");
 
+        SurvivalOrderVaries();
         var chupacabran = Fight("35h", bossBoard: new[] { "CS2_182" });
         Use(chupacabran, chupacabran.Player2.BoardZone.Single());
         var hungry = chupacabran.Player2.BoardZone.Single();

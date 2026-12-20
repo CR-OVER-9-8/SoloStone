@@ -38,7 +38,7 @@ internal static class ArenaChecks
 
     internal static void Run(string root)
     {
-        Offers(); SynergyNudge(); Rewards(); RegularRewards();
+        ReportedGroups(); Offers(); SynergyNudge(); Rewards(); RegularRewards();
         using (var poor = new LocalProfile(Path.Combine(root, "arena-poor.xml"))) {
             Fund(poor, 40);
             Check(new ArenaService(poor, () => true).Begin("poor-1").Error == "Arena costs 150 gold. You have 40 gold.", "refusal names the cost and the gold");
@@ -126,7 +126,39 @@ internal static class ArenaChecks
         Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); V3SaveVersion(root); LegacyDraft(root); PackageResume(root); Registry(root); Bot();
         StoredHistory(root); Premiums(root); V19Migration(root); ModeSlots(root);
         ArenaMatchChecks.Run(root);
-        Console.WriteLine("PASS Arena: deterministic draft, restart/retries, atomic rewards, tamper rejection, V15/V20 upgrades, V22 Arena v1/v2/v3 saves, NPC drafter");
+        Console.WriteLine("PASS Arena: deterministic draft, restart/retries, atomic rewards, tamper rejection, V15/V20 upgrades, current Arena v1/v2/v3 saves, NPC drafter");
+    }
+
+    internal static void ReportedGroups()
+    {
+        var rules = DraftRules.For(ArenaMode.Regular);
+        var replacements = new (string Leader, string[] Cards)[] {
+            ("TIME_064", new[] { "TIME_100" }),                         // Double the end-of-turn hand buff.
+            ("EDR_031", new[] { "CATA_476", "TIME_014", "EDR_453" }), // Expensive plays from the deck.
+            ("EDR_259", new[] { "CORE_TSC_076", "EDR_255", "DINO_424" }), // Repeat high-impact spells.
+            ("EDR_844", new[] { "CATA_476", "CORE_LOOT_137" }),        // Cheaper late-game Dragons.
+            ("JAIL_850", new[] { "TLC_245", "TLC_246", "TIME_056" }),  // Shield, Lifesteal and Windfury scale with stats.
+            ("CATA_139", new[] { "CORE_EX1_160" }),                    // Buff all four legs.
+            ("CATA_570", new[] { "TLC_829" }),                         // Draw and discount expensive removal.
+            ("FIR_907", new[] { "CATA_130" }),                         // Spend the last crystal again after refreshing mana.
+            ("CORE_EX1_323", new[] { "JAIL_399" }),                    // Defensive Demon for the Infernal package.
+            ("EDR_421", new[] { "DINO_137" }),                         // Discount Omen or Felbat in hand.
+            ("CATA_470", new[] { "EDR_102" }),                         // Supply Dark Gift for Matriarch.
+            ("TLC_102", new[] { "TLC_829" }),                          // Double the Kindred stat gain.
+        };
+        var failures = new List<string>();
+        foreach (var (leader, cards) in replacements)
+        {
+            var group = rules.GroupFor(leader);
+            if (group == null || !cards.All(id => group.Cards.Contains(id) && rules.Pool.Any(card => card.Id == id && card.Implemented && card.Collectible)))
+                failures.Add(leader);
+        }
+        Check(failures.Count == 0, "#689 live groups missing synergistic Arena companions: " + string.Join(", ", failures));
+        var oldDeios = new[] { "CATA_185", "CORE_DMF_067", "CATA_897" };
+        Check(rules.MatchesStaticPackage("TIME_064", "HERO_01", oldDeios),
+            "#689 a saved Deios package still validates after the draft group changes");
+        Check(!rules.MatchesStaticPackage("TIME_064", "HERO_01", new[] { "CATA_185", "TIME_100", "CATA_897" }),
+            "#689 saved packages must match a complete shipped group");
     }
 
     private static void RetireAfterPackage(string root)
@@ -438,7 +470,7 @@ internal static class ArenaChecks
             Check(settled.ArenaWins == 12 && settled.ArenaMode == ArenaMode.Legacy, "historical 12th win settles");
             Check(profile.AcknowledgeRewardPresentation(settled.Id), "Legacy match acknowledgement");
         }
-        Check(v19.SequenceEqual(File.ReadAllBytes(path + ".v19.bak")), "V22 upgrade keeps a byte-exact V19 backup");
+        Check(v19.SequenceEqual(File.ReadAllBytes(path + ".v19.bak")), "schema upgrade keeps a byte-exact V19 backup");
         using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true);
             Check(service.View().Mode == ArenaMode.Legacy && service.View().Reward.Wins == 12
@@ -794,8 +826,8 @@ internal static class ArenaChecks
         using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true);
             Check(service.View().Mode == ArenaMode.Regular && service.View().Phase == ArenaPhase.Ready
-                && profile.ArenaRun.RulesVersion == 3 && Read(path).Version == 22,
-                "the next run persists as Regular v3 on V22");
+                && profile.ArenaRun.RulesVersion == 3 && Read(path).Version == LocalProfile.SaveVersion,
+                "the next run persists as Regular v3 on the current schema");
             SettleLosses(profile, service);
             Check(service.View().Phase == ArenaPhase.RewardPending && service.View().Losses == 2, "Regular v3 settles at two losses");
             Ok(service.AcknowledgeReward(service.View().RunId));
@@ -822,7 +854,7 @@ internal static class ArenaChecks
     {
         using var table = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.legendary-groups-v1.json");
         Check(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(table)) ==
-            "00758952DFB7D2B1391E4E117D33D190ECFF2B4B40673D1075F6DAE94997EBC4", "pin the current curated table and v2 replacements");
+            "95ADC70B5DECE92FD1F81B5F995EAF8A02ECA6B860B82727C63C60137362C698", "pin the current curated table and v2 replacements");
         // Captured from 2eb0433a. This seed offers the v2 Druid leader that v3 replaced with Restore the Wild.
         const int seed = 21;
         const string hero = "HERO_06", leader = "TLC_257";

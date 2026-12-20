@@ -183,6 +183,30 @@ public static class LocalDecks
     internal static EngineCard StoredCard(string id) => id != null && id.StartsWith("VAN_", StringComparison.Ordinal)
         && ClassicLedger.Value.TryGetValue(id, out var card) ? card : Cards.FromId(id);
     public static bool IsLegalClassicCard(string id) => ClassicCompatibility.Enabled && id != null && classicIds.Value.Contains(id);
+    // Only the original collectible and its VAN printing share ownership. Core and expansion reprints keep their own rules.
+    private static readonly Lazy<Dictionary<string, string>> classicCounterparts = new Lazy<Dictionary<string, string>>(() =>
+    {
+        var pairs = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string classic in ClassicLedger.Value.Keys)
+        {
+            string legacy = classic.Substring(4);
+            if (!IsWildCollectionCard(legacy)) continue;
+            pairs.Add(classic, legacy);
+            pairs.Add(legacy, classic);
+        }
+        return pairs;
+    });
+
+    internal static string ClassicCounterpart(string id) =>
+        id != null && classicCounterparts.Value.TryGetValue(id, out string counterpart) ? counterpart : null;
+
+    internal static IEnumerable<string> VisibleCollectionPrintings(string id)
+    {
+        yield return id;
+        string counterpart = ClassicCounterpart(id);
+        if (counterpart != null && !HiddenClassicCard(counterpart)) yield return counterpart;
+    }
+
     private static readonly Lazy<EngineCard[]> wildCards = new Lazy<EngineCard[]>(() =>
 #if ENGINE_SOURCE
         SabberStoneCore.Loader.WildCatalog.AdmittedIds.Select(Cards.FromId).Where(c => c != null).ToArray()
@@ -194,7 +218,15 @@ public static class LocalDecks
         new HashSet<string>(WildCards.Value.Select(c => c.Id), StringComparer.Ordinal));
     internal static Lazy<EngineCard[]> WildCards => wildCards;
     public static bool IsAdmittedWildCard(string id) => id != null && wildIds.Value.Contains(id);
-    public static bool IsLegalWildCard(string id) => id != null && !StoredClassicCard(id) && (LocalCardCatalog.IsStandardId(id) || IsAdmittedWildCard(id));
+    // The Legacy manifest excludes quarantined cards. Admit its collectible, ledger-backed cards to Wild.
+    // Every LocalCardCatalog.Current id is in LocalProfile's ledger index, so LocalProfile.KnownLedgerCard reduces
+    // here to !HiddenClassicCard (see LocalShop.KnownStoredCard); spelled out so standalone projects compile too.
+    private static readonly Lazy<HashSet<string>> legacyIds = new Lazy<HashSet<string>>(() =>
+        new HashSet<string>(LocalCardCatalog.Current.Where(card => card.Collectible && !HiddenClassicCard(card.Id))
+            .Select(card => card.Id), StringComparer.Ordinal));
+    internal static bool IsWildCollectionCard(string id) => id != null && (legacyIds.Value.Contains(id) || IsAdmittedWildCard(id));
+    public static bool IsLegalWildCard(string id) => id != null && !StoredClassicCard(id)
+        && (IsWildCollectionCard(id) || LocalCardCatalog.IsStandardId(id));
     internal static bool WildEnabled => WildCards.Value.Length != 0;
     internal static LocalDeck WildDraft(string name, string hero, string[] ids, IEnumerable<LocalSideboard> boards, bool complete, bool stored = false)
     {

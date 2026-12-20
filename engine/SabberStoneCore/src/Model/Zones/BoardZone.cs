@@ -203,7 +203,6 @@ namespace SabberStoneCore.Model.Zones
 		internal void Add(Minion entity, int zonePosition, bool applyEntrySetters, bool preserveAge = false)
 		{
             if (!preserveAge) entity[GameTag.NUM_TURNS_IN_PLAY] = 0;
-            Actions.EitherSideRules.SyncController(entity);
 			Actions.HeraldRules.ConfigureSummon(entity, Actions.HeraldRules.Tier(entity.Controller));
             // Summon setters supersede intrinsic scaling before any insertion callbacks.
             if (applyEntrySetters) Actions.StatGainRules.BeforeEntry(entity);
@@ -221,6 +220,7 @@ namespace SabberStoneCore.Model.Zones
 				Game.Facts.BoardEntered(entity);
                 for (int i = Auras.Count - 1; i >= 0; i--) Auras[i].EntityAdded(entity);
             }
+            Actions.EitherSideRules.SyncController(entity);
             entity.BoardEntryTurn = Game.Turn;
 
 			if (entity.Controller == Game.CurrentPlayer && !(entity.IsDormant && Actions.DormantRules.HasState(entity)))

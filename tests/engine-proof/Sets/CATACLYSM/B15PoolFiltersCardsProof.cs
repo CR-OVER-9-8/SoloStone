@@ -113,5 +113,29 @@ internal static class B15PoolFiltersCATACLYSMProof
             var casts = one.HistoryFacts.Query.Casts().Where(f => f.DbfId == Cards.FromId("CORE_BOT_451").AssetId && f.Outcome == HistoryCastOutcome.Completed).ToArray();
             Core2026Proof.Check(casts.Length == 3 && casts.All(f => f.CasterKind == HistoryCastKind.Effect), "Bulb casts three exact-tier spells using normal automatic path");
         });
+        // #549 audit: the published tier stops at 10, and playing at tier 10 casts 10-Cost spells.
+        for (int i = 0; i < 12; i++)
+        {
+            p.Hero.Damage = 0; p.Opponent.Hero.Damage = 0;
+            End(g);
+            p.Hero.Damage = 0; p.Opponent.Hero.Damage = 0;
+            End(g);
+        }
+        Core2026Proof.Check(fresh[GameTag.TAG_SCRIPT_DATA_NUM_1] == 10,
+            $"twelve more turns cap held Bulb at tier 10 (fresh={fresh[GameTag.TAG_SCRIPT_DATA_NUM_1]})");
+        const string typhoon = "EDR_232";
+        var definition = Cards.FromId(typhoon);
+        Core2026Proof.Check(definition.Cost == 10, "pinned Bulb spell remains 10-Cost");
+        B15PoolTest.WithMembers(g, new[] { typhoon }, () => {
+            B15PoolTest.Resume(g, next => {
+                var actor = next.IdEntityDic[fresh.Id];
+                var before = next.HistoryFacts.Query.Casts().LastOrDefault()?.Sequence ?? 0;
+                PlayEntity(next, actor.Controller, actor);
+                var tierCasts = next.HistoryFacts.Query.Casts().Where(f => f.Sequence > before
+                    && f.Outcome == HistoryCastOutcome.Completed && f.CasterKind == HistoryCastKind.Effect).ToArray();
+                Core2026Proof.Check(tierCasts.Length == 3 && tierCasts.All(f => f.DbfId == definition.AssetId),
+                    "tier-10 Bulb completes all three casts of the pinned 10-Cost spell");
+            });
+        });
     }
 }

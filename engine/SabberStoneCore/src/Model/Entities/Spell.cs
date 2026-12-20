@@ -84,6 +84,12 @@ namespace SabberStoneCore.Model.Entities
 	public partial class Spell
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 	{
+		public override bool HasLifeSteal
+		{
+			get => base.HasLifeSteal || Controller.AppliedEnchantments?.Exists(e => e.Card.Id == "BOT_543e") == true;
+			set => base.HasLifeSteal = value;
+		}
+
 		public bool IsAffectedBySpellpower => this[GameTag.AFFECTED_BY_SPELL_POWER] == 1;
 
 		//public bool IsSecret => Card[GameTag.SECRET] == 1;

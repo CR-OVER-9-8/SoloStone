@@ -20,7 +20,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             });
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (!(t is Minion minion)) return;
-                int health = minion.Health;
+                // A destroyed target has no Health left to absorb a repeat, even if a trigger killed it.
+                int health = minion.Zone == minion.Controller.GraveyardZone ? 0 : minion.Health;
                 int damage = Generic.DamageCharFunc((IPlayable)s, minion, s[GameTag.TAG_SCRIPT_DATA_NUM_1], true);
                 int excess = damage - health;
                 if (excess > 0)

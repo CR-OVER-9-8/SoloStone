@@ -65,6 +65,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			controller.AddHeroAndPower(_heroCard, _powerCard, inherit);
 			// The same steps as PlayCard.PlayHeroCore after the swap: the new hero power's trigger, the aura rebind, the hero's own trigger.
 			HeroSwapRules.RebindAuras(controller, oldHero, controller.Hero);
+			GalakrondRules.OnHeroInstalled(controller, controller.Hero);
 			if (_weaponCard != null)
 				controller.Hero.AddWeapon(Entity.FromCard(in controller, in _weaponCard) as Weapon);
 			return TaskState.COMPLETE;

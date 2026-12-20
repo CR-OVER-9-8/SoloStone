@@ -84,6 +84,10 @@ namespace SabberStoneCore.Model.Entities
 			set
 			{
 				//Game.TriggerManager.OnDamageTrigger(this);
+				// Retail (329/329 weapon-durability XMLs): a durability loss on the equipped weapon is a DAMAGE MetaData
+				// naming the delta, so the client animates the hit instead of a silent tag change.
+				if (_history && value > this[GameTag.DAMAGE])
+					Game.PowerHistory.Add(Kettle.PowerHistoryBuilder.MetaData(MetaDataType.DAMAGE, value - this[GameTag.DAMAGE], Id));
 				this[GameTag.DAMAGE] = value;
 				if (this[GameTag.DURABILITY] <= value)
 				{

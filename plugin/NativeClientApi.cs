@@ -57,6 +57,9 @@ internal static class NativeClientApi
         ResolveVariant(typeof(CollectionDeck), "InsertSlotWithCard", typeof(CollectionDeckSlot), 2, Text, Premium, Flag, Number));
     private static readonly Lazy<MethodInfo> addAsOwned = new Lazy<MethodInfo>(() =>
         ResolveVariant(typeof(CollectionDeck), "CanCardBeAddedAsOwned", Flag, 2, Text, Premium));
+    private static readonly Lazy<MethodInfo> canAddCard = new Lazy<MethodInfo>(() =>
+        ResolveVariant(typeof(CollectionDeck), "CanAddCard", Flag, 2, typeof(EntityDef), Premium, typeof(DeckRule.RuleType[])));
+    internal static MethodInfo CanAddCardMethod => canAddCard.Value;
     private static readonly Lazy<MethodInfo> copies = new Lazy<MethodInfo>(() =>
         ResolveVariant(typeof(CollectionManager), "GetNumCopiesInCollection", Number, 2, Text, Premium));
     private static readonly Lazy<MethodInfo> trials = new Lazy<MethodInfo>(() =>

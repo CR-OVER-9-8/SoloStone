@@ -26,7 +26,9 @@ namespace SabberStoneCore.Actions
 
         /// <summary>True when <paramref name="card"/> belongs to <paramref name="heroClass"/> (single-class or multi-class), never Neutral.</summary>
         public static bool IsClassCard(Card card, CardClass heroClass) =>
-            card != null && card.Class != CardClass.NEUTRAL && IsAllowedInDeck(card, heroClass);
+            card != null && heroClass != CardClass.NEUTRAL && heroClass != CardClass.INVALID
+            && (card.Class != CardClass.NEUTRAL || card[GameTag.MULTIPLE_CLASSES] != 0 || card.MultiClassGroup != 0)
+            && IsAllowedInDeck(card, heroClass);
 
         public static bool IsAllowedInDeck(Card card, CardClass heroClass)
         {

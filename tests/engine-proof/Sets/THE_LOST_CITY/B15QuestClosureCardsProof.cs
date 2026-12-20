@@ -267,9 +267,17 @@ internal static class B15QuestClosureCardsProof
         Core2026Proof.Check(later.AttackDamage == 5 && later.Health == 5, "Crystal Core affects later plays");
         g = QuestLifecycleProof.Fixture(); p = g.Player1;
         int deck = p.DeckZone.Count;
+        int historyStart = g.PowerHistory.Full.Count;
         var queen = (Minion)Play(g, p, "UNG_920t1");
         Core2026Proof.Check(queen.IsRush && p.DeckZone.Count == deck + 20
             && p.DeckZone.Count(c => c.Card.Id == "UNG_920t2") == 20, "current Carnassa shuffles twenty draw-Battlecry Raptors and has Rush");
+        var brood = p.DeckZone.Where(card => card[GameTag.DISPLAYED_CREATOR] == queen.Id).Select(card => card.Id).ToHashSet();
+        var rows = g.PowerHistory.Full.Skip(historyStart).ToArray();
+        Core2026Proof.Check(rows.OfType<SabberStoneCore.Kettle.PowerHistoryFullEntity>()
+            .Count(full => brood.Contains(full.Entity.Id) && full.Entity.Tags[GameTag.ZONE] == (int)Zone.DECK) == 20
+            && !rows.OfType<SabberStoneCore.Kettle.PowerHistorySubSpellStart>()
+                .Any(start => start.SpellPrefabGuid == SabberStoneCore.Kettle.PowerHistory.GeneratedShufflePrefab),
+            "Carnassa's native Battlecry gets all deck creations without a second spawn cue");
         Play(g, p, "UNG_934t1");
         Core2026Proof.Check(p.Hero.Weapon.Durability == 2 && p.Hero.HeroPower.Card.Id == "UNG_934t2", "Sulfuras printed durability and Die Insect replacement");
         g = QuestLifecycleProof.Fixture(); p = g.Player1;

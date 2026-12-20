@@ -271,7 +271,7 @@ namespace SabberStoneCore.Auras
 						if (!addAllProcessed)
 						{
 							IPlayable added = held ? CurrentEntity(inst.Src) : inst.Src;
-							if (!held || InHeldAuraZone(added)) Apply(added);
+							if ((!held || InHeldAuraZone(added)) && IsCurrentPowerTarget(added)) Apply(added);
 						}
 						break;
 					case Instruction.Remove:
@@ -297,6 +297,15 @@ namespace SabberStoneCore.Auras
 		// Held transforms can replace the queued object while keeping its entity id.
 		private IPlayable CurrentEntity(IPlayable queued) =>
 			Game.IdEntityDic.TryGetValue(queued.Id, out IPlayable current) ? current : null;
+
+		// A power can move again before its queued aura addition runs.
+		private bool IsCurrentPowerTarget(IPlayable queued)
+		{
+			if (Type != AuraType.HEROPOWER && Type != AuraType.OP_HEROPOWER) return true;
+			var controller = Type == AuraType.HEROPOWER ? Owner.Controller : Owner.Controller.Opponent;
+			return queued is HeroPower power && power.Controller == controller
+				&& (controller.Hero.HeroPower == power || controller.SecondaryHeroPower == power);
+		}
 
 		/// <summary>
 		/// Removes this aura instance from the game.
@@ -717,6 +726,10 @@ namespace SabberStoneCore.Auras
 				case AuraType.BOARD:
 					Owner.Controller.BoardZone.ForEach(Renew);
 					break;
+                case AuraType.BOARD_EXCEPT_SOURCE:
+                    foreach (var minion in Owner.Controller.BoardZone.Interactable)
+                        if (minion != Owner) Renew(minion);
+                    break;
                 case AuraType.OP_BOARD:
                     Owner.Controller.Opponent.BoardZone.ForEach(Renew);
                     break;
@@ -811,5 +824,15 @@ namespace SabberStoneCore.Auras
 
 		// For debugging
 		public IReadOnlyList<IPlayable> AppliedEntities => AppliedEntityIdCollection.Select(i => Game.IdEntityDic[i]).ToArray();
+
+		internal int SetAuraContribution(int entityId, GameTag tag)
+		{
+			if (AppliedEntityIdCollection == null || !AppliedEntityIdCollection.Contains(entityId)) return 0;
+			int sum = 0;
+			for (int i = 0; i < Effects.Length; i++)
+				if (Effects[i].Tag == tag && Effects[i].Operator == EffectOperator.SET)
+					sum += Effects[i].Value;
+			return sum;
+		}
 	}
 }

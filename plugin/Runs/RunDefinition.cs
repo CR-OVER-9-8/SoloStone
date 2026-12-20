@@ -8,6 +8,18 @@ using System.Linq;
 // Retail served all of this from its servers; every list here is authored from public sources (each entry names one).
 public enum RunRewardKind { Loot, PassiveTreasure, ActiveTreasure }
 
+// The first chapter uses client.scenario. Later chapters have their own missions, but share
+// the adventure's save keys. Only the stable chapter id is stored in the profile.
+public sealed class RunChapter
+{
+    public string Id { get; }
+    public int Scenario { get; }
+
+    internal RunChapter(string id, int scenario) { Id = id; Scenario = scenario; }
+}
+
+internal enum RunTarget { None, Chooser, ChapterBook, DungeonCrawl, BonusChallenge }
+
 public sealed class RunClientIds
 {
     // The client's own ids for the adventure: its Dungeon Crawl display reads the run from the server save key.
@@ -133,6 +145,9 @@ public sealed class RunCardBackReward
 
 public sealed class RunDefinition
 {
+    // An authored switch, read once with the catalog. It never changes card registration or save validation.
+    public bool Enabled { get; private set; } = true;
+    public IReadOnlyList<RunChapter> Chapters { get; private set; } = Array.Empty<RunChapter>();
     public bool RequiresFullAdmission { get; private set; }
     public const string Schema = "solostone.run/1";
     // The classes a run can be played with (CardClass names).
@@ -157,6 +172,61 @@ public sealed class RunDefinition
     public IReadOnlyList<RunCardBackReward> CardBackRewards;
 
     public string ResourceName => "SoloStone.Runs." + Id + "-v" + Version + ".json";
+    internal void RequireEnabled()
+    {
+        if (!Enabled) throw new InvalidOperationException(Id + " is paused.");
+    }
+
+    internal IEnumerable<int> AllWings() =>
+        BonusChallenge == null ? Client.AllWings() : Client.AllWings().Append(BonusChallenge.Wing).Distinct();
+
+    internal IEnumerable<int> Scenarios() =>
+        Chapters.Count == 0 ? new[] { Client.Scenario } : Chapters.Select(c => c.Scenario);
+
+    internal RunChapter ChapterFor(int scenario) => Chapters.FirstOrDefault(c => c.Scenario == scenario);
+
+    internal int ScenarioFor(string chapterId)
+    {
+        if (Chapters.Count == 0 && chapterId == null) return Client.Scenario;
+        return Chapters.FirstOrDefault(c => c.Id == chapterId)?.Scenario
+            ?? throw new InvalidOperationException(Id + ": unknown or missing chapter.");
+    }
+
+    // Recompute on entry from this adventure's save. An unseen end banner belongs to its crawl too.
+    internal RunTarget Entry(RunState saved, bool bonusChallenge = false)
+    {
+        if (!Enabled) return RunTarget.None;
+        if (bonusChallenge) return BonusChallenge == null ? RunTarget.None : RunTarget.BonusChallenge;
+        if (Chapters.Count == 0) return RunTarget.DungeonCrawl;
+        return saved?.OnDisplay == true && saved.Definition == Id && saved.DefinitionVersion == Version
+            && Chapters.Any(c => c.Id == saved.ChapterId) ? RunTarget.DungeonCrawl : RunTarget.ChapterBook;
+    }
+
+    // The client's own step into the selected adventure (AdventureConfig.ChangeSubSceneToSelectedAdventure, which the
+    // Adventure Chooser takes) picks a subscene from client data and never reads the save. Null: that subscene is where
+    // Entry goes (a chapter book, the bonus challenge, an ordinary crawl, a mode this definition does not own). Otherwise
+    // SoloStone goes itself: DungeonCrawl for a chapter run on display, None for an adventure that cannot be opened.
+    internal RunTarget? ClientEntryOverride(int selectedMode, bool bonusChallengeMode, RunState saved)
+    {
+        if (!Enabled) return RunTarget.None;
+        if (bonusChallengeMode ? BonusChallenge == null : selectedMode != Client.Mode) return null;
+        return Chapters.Count > 0 && Entry(saved, bonusChallengeMode) == RunTarget.DungeonCrawl ? RunTarget.DungeonCrawl : (RunTarget?)null;
+    }
+
+    internal bool CanPlay(int scenario, RunState saved, IReadOnlyCollection<string> cleared)
+    {
+        if (!Enabled) return false;
+        if (Chapters.Count == 0) return scenario == Client.Scenario;
+        if (saved?.OnDisplay == true)
+            return saved.Status == RunStatus.Active && Entry(saved) == RunTarget.DungeonCrawl && scenario == ScenarioFor(saved.ChapterId);
+        foreach (RunChapter chapter in Chapters)
+        {
+            if (chapter.Scenario == scenario) return true;
+            if (cleared == null || !cleared.Contains(chapter.Id)) return false;
+        }
+        return false;
+    }
+
     public RunRound Round(int number) => Rounds[number - 1];
     public RunClassStart ClassStart(string cls) => Classes.FirstOrDefault(c => c.Class == cls);
     public RunBoss Boss(string id) => Bosses.FirstOrDefault(b => b.Id == id);
@@ -197,6 +267,7 @@ public sealed class RunDefinition
         if (NpcWorldJson.Text(root, "schema") != Schema) throw new InvalidDataException("Run definition schema must be " + Schema);
         var definition = new RunDefinition {
             Id = Slug(NpcWorldJson.Text(root, "id"), "id"),
+            Enabled = NpcWorldJson.Boolean(root, "enabled", true),
             RequiresFullAdmission = NpcWorldJson.Boolean(root, "requiresFullAdmission", false),
             Version = Positive(NpcWorldJson.Integer(root, "version"), "version"),
             Name = NonEmpty(NpcWorldJson.Text(root, "name"), "name"),
@@ -341,6 +412,22 @@ public sealed class RunDefinition
             if (boss.TreasureDrop != null && !definition.PassiveTreasures.Contains(boss.TreasureDrop) && !definition.ActiveTreasures.Contains(boss.TreasureDrop))
                 throw new InvalidDataException("boss " + boss.Id + ": treasureDrop " + boss.TreasureDrop + " is not in passive or active treasures.");
         definition.BonusChallenge = ParseBonusChallenge(root, client);
+        if (root.ContainsKey("chapters"))
+        {
+            var chapters = new List<RunChapter>();
+            foreach (object item in NpcWorldJson.List(root, "chapters"))
+            {
+                var row = NpcWorldJson.Object(item);
+                string id = Slug(NpcWorldJson.Text(row, "id"), "chapters.id");
+                int scenario = Positive(NpcWorldJson.Integer(row, "scenario"), "chapters.scenario");
+                if (chapters.Any(c => c.Id == id || c.Scenario == scenario) || definition.BonusChallenge?.Scenario == scenario)
+                    throw new InvalidDataException("chapters: duplicate chapter id or scenario: " + id + "/" + scenario);
+                chapters.Add(new RunChapter(id, scenario));
+            }
+            if (chapters.Count == 0 || chapters[0].Scenario != definition.Client.Scenario)
+                throw new InvalidDataException("chapters: the first chapter must use client.scenario.");
+            definition.Chapters = chapters.AsReadOnly();
+        }
         definition.ExtraCards = Unique(CardIds(NpcWorldJson.Strings(root, "extraCards"), "extraCards", true), "extraCards");
 
         var cardBacks = new List<RunCardBackReward>();

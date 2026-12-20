@@ -39,6 +39,13 @@ namespace SabberStoneCore.Model
 			SourceId = source.Id;
 		}
 
+		internal PlayHistoryEntry(PlayHistoryEntry play, ICharacter resolved)
+		{
+			this = play;
+			TargetController = resolved.Controller.PlayerId;
+			TargetCard = resolved.Card;
+		}
+
 		public PlayHistoryEntry(in Card srcCard)
 		{
 			SourceCard = srcCard;

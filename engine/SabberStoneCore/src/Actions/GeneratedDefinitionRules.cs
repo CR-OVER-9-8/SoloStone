@@ -28,7 +28,7 @@ namespace SabberStoneCore.Actions
             GameTag.CANT_ATTACK, GameTag.OVERLOAD, GameTag.ECHO, GameTag.REWIND, GameTag.TRADEABLE, GameTag.OUTCAST,
             GameTag.PREPARE, GameTag.DECK_ACTION_COST,
             (GameTag)1824, (GameTag)4548, (GameTag)32, (GameTag)3744, (GameTag)4028,
-            BonusEffects.Elusive, CombatRules.Cleave, DeathContextRules.CaptureDeath, DeathContextRules.PositionAnchor
+            BonusEffects.Elusive, CombatRules.Cleave, SpellDamageRules.DoubleSpellDamageToMinions, DeathContextRules.CaptureDeath, DeathContextRules.PositionAnchor
         };
 
         public static Card Creation(Card dragon, Card undead)
@@ -55,13 +55,25 @@ namespace SabberStoneCore.Actions
             return ComposeMinion(template, tags, first, second);
         }
 
+        // A replayed identity must use its frozen components, never a later actor's buffs or discounts.
+        public static (int Cost, int Attack, int Health)? ZombeastStats(IDictionary<GameTag, int> snapshot)
+        {
+            if (snapshot == null || !snapshot.TryGetValue(GameTag.MODULAR_ENTITY_PART_1, out int a)
+                || !snapshot.TryGetValue(GameTag.MODULAR_ENTITY_PART_2, out int b)) return null;
+            var first = Cards.FromAssetId(a);
+            var second = Cards.FromAssetId(b);
+            if (first?.Type != CardType.MINION || second?.Type != CardType.MINION) return null;
+            return CombinedStats(first, second);
+        }
+
+        private static (int Cost, int Attack, int Health) CombinedStats(Card first, Card second) =>
+            (checked(first.Cost + second.Cost), checked(first.ATK + second.ATK), checked(first.Health + second.Health));
+
         private static Card ComposeMinion(Card template, Dictionary<GameTag, int> tags, Card first, Card second)
         {
             if (first == null || second == null || first.Type != CardType.MINION || second.Type != CardType.MINION)
                 throw new ArgumentException("Composition requires two minion definitions.");
-            tags[GameTag.COST] = checked(first.Cost + second.Cost);
-            tags[GameTag.ATK] = checked(first.ATK + second.ATK);
-            tags[GameTag.HEALTH] = checked(first.Health + second.Health);
+            (tags[GameTag.COST], tags[GameTag.ATK], tags[GameTag.HEALTH]) = CombinedStats(first, second);
             foreach (var tag in Keywords)
                 if (Math.Max(first[tag], second[tag]) is int value && value != 0) tags[tag] = value;
                 else tags.Remove(tag); // Card's keyword parser tests presence, not value.

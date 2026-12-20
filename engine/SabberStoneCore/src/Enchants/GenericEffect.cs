@@ -47,30 +47,54 @@ namespace SabberStoneCore.Enchants
 		public void RemoveAuraFrom(T playable, int sourceId = 0)
 		{
             if (_operator == EffectOperator.SET)
+            {
+                bool hadStatSet = (_attr.Tag == GameTag.ATK || _attr.Tag == GameTag.HEALTH)
+                    && playable.AuraEffects?.HasSet(_attr.Tag) == true;
                 new Effect(_attr.Tag, _operator, _value).RemoveAuraFrom(playable, sourceId);
+                // Only the last SET releases the printed base. Keep subsequent local buffs.
+                if (hadStatSet && playable is Character character && !character.AuraEffects.HasSet(_attr.Tag))
+                {
+                    if (_attr.Tag == GameTag.ATK) character._modifiedATK += character.Card.ATK;
+                    if (_attr.Tag == GameTag.HEALTH) character._modifiedHealth += character.Card.Health;
+                }
+            }
             else _attr.RemoveAura(playable, _operator, _value);
 		}
 
 		void IEffect.ApplyTo(IEntity entity, bool oneTurnEffect)
 		{
+			// An effect typed for Characters/Minions can reach a Spell, Location or Hero Power through a stale
+			// enchantment or a transform; the attribute has no meaning there, so skip instead of crashing the game.
 			if (!(entity is T playable))
-				throw new Exception($"Cannot apply {this} to an entity of type {entity.GetType()}");
+				return;
 
             if (oneTurnEffect && _attr.Tag == GameTag.COST)
             {
                 Actions.CostRules.AddModifier(playable, _operator, _value, playable.Game.Turn);
                 return;
             }
-            if (oneTurnEffect && _attr.Tag == GameTag.ATK && playable is Character character
+            if (oneTurnEffect && _attr.Tag == GameTag.ATK
                 && (_operator == EffectOperator.ADD || _operator == EffectOperator.SUB))
             {
-                int before = character._modifiedATK ?? character.Card.ATK;
-                ApplyTo(playable);
                 // Saturated growth must expire by its realized amount, not its requested amount.
-                long delta = (long)character._modifiedATK.Value - before;
-                int realized = (int)(_operator == EffectOperator.ADD ? delta : -delta);
-                playable.Game.OneTurnEffects.Add((playable.Id, ChangeValue(realized)));
-                return;
+                if (playable is Character character)
+                {
+                    int before = character._modifiedATK ?? character.Card.ATK;
+                    ApplyTo(playable);
+                    long delta = (long)character._modifiedATK.Value - before;
+                    int realized = (int)(_operator == EffectOperator.ADD ? delta : -delta);
+                    playable.Game.OneTurnEffects.Add((playable.Id, ChangeValue(realized)));
+                    return;
+                }
+                if (playable is Weapon weapon)
+                {
+                    int before = Actions.InfinityRules.WeaponAttackAfterExpiry(weapon);
+                    ApplyTo(playable);
+                    long delta = (long)Actions.InfinityRules.WeaponAttackAfterExpiry(weapon) - before;
+                    int realized = (int)(_operator == EffectOperator.ADD ? delta : -delta);
+                    playable.Game.OneTurnEffects.Add((playable.Id, ChangeValue(realized)));
+                    return;
+                }
             }
 			if (oneTurnEffect)
 				playable.Game.OneTurnEffects.Add((playable.Id, this));
@@ -80,16 +104,18 @@ namespace SabberStoneCore.Enchants
 
 		void IEffect.ApplyAuraTo(IPlayable playable, int sourceId)
 		{
+			// Same type mismatch tolerance as IEffect.ApplyTo: the aura has no effect on a non-matching entity.
 			if (!(playable is T p))
-				throw new Exception($"Cannot apply {this} to an entity of type {playable.GetType()}");
+				return;
 
 			ApplyAuraTo(p, sourceId);
 		}
 
 		void IEffect.RemoveFrom(IEntity entity)
 		{
+			// Removal is symmetric with ApplyTo: an effect that never landed also has nothing to remove.
 			if (!(entity is T playable))
-				throw new Exception();
+				return;
 
 			RemoveFrom(playable);
 		}
@@ -97,7 +123,7 @@ namespace SabberStoneCore.Enchants
 		void IEffect.RemoveAuraFrom(IPlayable playable, int sourceId)
 		{
 			if (!(playable is T p))
-				throw new Exception();
+				return;
 
 			RemoveAuraFrom(p, sourceId);
 		}
@@ -372,8 +398,14 @@ namespace SabberStoneCore.Enchants
 		{
 			if (entity is Character c)
 				return ref c._modifiedATK;
-			throw new NotImplementedException();
+			// Non-characters keep ATK in tags (ATK.Apply routes there); a stale removal or a SET aura reaching the
+			// numeric slot is a no-op, so hand back an empty scratch value instead of throwing mid-resolution.
+			_nonCharacterSlot = null;
+			return ref _nonCharacterSlot;
 		}
+
+		[ThreadStatic]
+		private static int? _nonCharacterSlot;
 
 		protected override int GetCardValue(Playable entity)
 		{
@@ -403,6 +435,43 @@ namespace SabberStoneCore.Enchants
 				base.Apply(entity, @operator, value);
 			else
 				new Effect(Enums.GameTag.ATK, @operator, value).ApplyTo(entity);
+		}
+
+		public override void Remove(Playable entity, EffectOperator @operator, int value)
+		{
+			// Apply routes a non-character ATK (a weapon) into its ATK tag, so removal must mirror that; the
+			// numeric slot has no weapon backing and would read the empty scratch slot, leaving a one-turn
+			// weapon buff in place forever.
+			if (entity is Character)
+				base.Remove(entity, @operator, value);
+			else if (@operator == EffectOperator.ADD || @operator == EffectOperator.SUB)
+			{
+				// Mirror Effect.ApplyTo's ADD/SUB, which write the raw base tag. The entity indexer adds the
+				// active weapon aura and floors at zero, so routing removal through it would bake the aura
+				// into base ATK and mangle a buff that saturated at an int bound. Effect.RemoveFrom gets the
+				// same math wrong for plain weapons, so do both halves here: tag math and the setter mirror.
+				EffectOperator inverse = @operator == EffectOperator.ADD ? EffectOperator.SUB : EffectOperator.ADD;
+				entity.NativeTags[GameTag.ATK] = Actions.AttributeArithmetic.Apply(
+					entity.GetNativeGameTag(GameTag.ATK), inverse, value);
+				Actions.InfinityRules.WeaponModified(entity, inverse, value);
+			}
+			else
+				new Effect(Enums.GameTag.ATK, @operator, value).RemoveFrom(entity);
+		}
+
+		public override void ApplyAura(Playable entity, EffectOperator @operator, int value)
+		{
+			// An ATK aura has a slot only on characters and weapons; a spell or Location's AuraEffects has no
+			// ATK index, so skip instead of indexing past it.
+			if (entity is Character || entity is Weapon)
+				base.ApplyAura(entity, @operator, value);
+		}
+
+		public override void RemoveAura(Playable entity, EffectOperator @operator, int value)
+		{
+			// Symmetric with ApplyAura: an aura that never landed also has nothing to remove.
+			if (entity is Character || entity is Weapon)
+				base.RemoveAura(entity, @operator, value);
 		}
 
 		//public override void ApplyAura(Playable entity, EffectOperator @operator, int value)
@@ -495,7 +564,9 @@ namespace SabberStoneCore.Enchants
 
 		protected override ref int GetAuraRef(AuraEffects auraEffects)
 		{
-			throw new NotImplementedException();
+			// A minion-only slot; heroes keep their printed Stealth only.
+			if (auraEffects.Type != CardType.MINION) throw new NotImplementedException();
+			return ref auraEffects.StealthSlot;
 		}
 	}
 

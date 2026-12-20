@@ -210,6 +210,7 @@ namespace SabberStoneCore.Actions
 								!g.Logging ? "" : $"{c.Hero} power replaced by {playable}");
 
 							c.SetasideZone.Add(c.Hero.HeroPower);
+							playable[GameTag.ZONE] = (int)Zone.PLAY;
 							c.Hero.HeroPower = (HeroPower) playable;
 							BasicHeroPowerRules.EnrollPowerAuras(c, c.Hero.HeroPower);
 						}
@@ -318,7 +319,8 @@ namespace SabberStoneCore.Actions
 				}
 
                 AutoPlayRules.DrainDiscover(c);
-                DiscoverRealRules.DrainMaps(c);
+                // An automatic spell temporarily hides the outer choice. Let the player's answer drain its Map.
+                if (c[AutomaticDecisionTag] == 0) DiscoverRealRules.DrainMaps(c);
 				return true;
 			};
 
@@ -366,7 +368,8 @@ namespace SabberStoneCore.Actions
 
 							// removing old one; it goes back into the deck after the last replacement
 							RemoveFromZone(c, p);
-							returned.Add(p);
+							if (c.Game.LegacyMulliganOrder) ShuffleIntoDeck(c, null, p);
+							else returned.Add(p);
 						}
 						foreach (IPlayable p in returned)
 							ShuffleIntoDeck(c, null, p);

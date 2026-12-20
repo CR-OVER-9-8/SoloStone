@@ -14,10 +14,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
-            ColossalRules.DeclareRefill(card, "CATA_550t", 99);
+            ColossalRules.DeclareRefill(card, 99, "CATA_550t", "CATA_550t2", "CATA_550t3", "CATA_550t4", "CATA_550t5", "CATA_550t6");
         }
 
         [StandardCard("CATA_550t", 122866)]
+        [StandardCard("CATA_550t2", 127989)]
+        [StandardCard("CATA_550t3", 127990)]
+        [StandardCard("CATA_550t4", 127991)]
+        [StandardCard("CATA_550t5", 127992)]
+        [StandardCard("CATA_550t6", 127993)]
         internal static void ConfigureBody(Card card)
         {
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;

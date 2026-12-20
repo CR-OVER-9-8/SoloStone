@@ -235,11 +235,13 @@ namespace SabberStoneCore.Tasks
 				new FlagTask(true, new SummonOpTask()));
 		}
 
-		public static ISimpleTask SummonRandomMinionThatDied(Race? race = null, int amount = 1)
+		public static ISimpleTask SummonRandomMinionThatDied(Race? race = null, int amount = 1, bool excludeSourceCard = false)
 		{
 			return new CustomTask((game, controller, source, target, stack) =>
 			{
-				var deaths = game.HistoryFacts.Query.FriendlyDeaths(controller.Id, race: race).ToArray();
+				var deaths = game.HistoryFacts.Query.FriendlyDeaths(controller.Id, race: race)
+					.Where(death => !excludeSourceCard || source?.Card == null || !death.Definition.ReadDefinition().IsSameCardAs(source.Card))
+					.ToArray();
 				if (deaths.Length > amount)
 				{
 					deaths = amount == 1 ? new[] { deaths[game.Random.Next(deaths.Length)] }

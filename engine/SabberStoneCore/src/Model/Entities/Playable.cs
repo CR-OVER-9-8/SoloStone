@@ -377,7 +377,9 @@ namespace SabberStoneCore.Model.Entities
                     deathId: activation == PowerActivation.DEATHRATTLE ? (fromDeath ? Id : -Id) : 0, historyCast: historyCast,
                     triggerKeyword: activation == PowerActivation.DEATHRATTLE ? (int)GameTag.DEATHRATTLE : (int?)null,
                     subOption: activation != PowerActivation.DEATHRATTLE && source.ChooseOne && source.ChooseOnePlayables != null
-                        ? Array.IndexOf(source.ChooseOnePlayables, this) : -1);
+                        ? Array.IndexOf(source.ChooseOnePlayables, this) : -1,
+                    // Shudderwock owns the action and its targets, while the copied Battlecry owns the FX.
+                    replayEffect: activation == PowerActivation.POWER && source.Card.Id == "GIL_820" && source != this ? Card : null);
 			}
 			else
 				Game.TaskQueue.Enqueue(in task, Controller, this, target,
@@ -539,14 +541,7 @@ namespace SabberStoneCore.Model.Entities
 										break;
 									}
 								case PlayReq.REQ_STEADY_SHOT:
-									{
-										if (!Controller.Hero.HeroPower.Card.Id.Equals("DS1h_292"))
-										{
-											Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable", !Game.Logging ? "" : $"Need steady shoot to be used.");
-											return false;
-										}
-										break;
-									}
+									break;
 
 								// implemented in Targeting
 								case PlayReq.REQ_FRIENDLY_MINION_DIED_THIS_GAME:
@@ -567,6 +562,7 @@ namespace SabberStoneCore.Model.Entities
 								case PlayReq.REQ_TARGET_WITH_DEATHRATTLE:
 								case PlayReq.REQ_TARGET_WITH_BATTLECRY:
 								case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_DRAGON_IN_HAND:
+								case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_HAS_OVERLOADED_MANA:
 								case PlayReq.REQ_TARGET_IF_AVAILABE_AND_ELEMENTAL_PLAYED_LAST_TURN:
 								case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_MINIMUM_FRIENDLY_MINIONS:
 								case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_MINIMUM_FRIENDLY_SECRETS:

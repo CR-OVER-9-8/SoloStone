@@ -327,13 +327,9 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("DAL_372", new CardDef(new Power
 			{
 				Trigger = TriggerBuilder.Type(TriggerType.PLAY_MINION)
-					.SetTask(ComplexTask.Create(
-						new IncludeTask(EntityType.DECK),
-						new FilterStackTask(SelfCondition.IsSpell),
-						new RandomTask(1, EntityType.STACK),
-						new DrawStackTask()))
+					.SetTask(ComplexTask.DrawFromDeck(1, SelfCondition.IsSpell))
 					.SetSource(TriggerSource.FRIENDLY)
-					.SetCondition(SelfCondition.IsCost(1))
+					.SetCondition(SelfCondition.IsPaidCost(1))
 					.GetTrigger()
 			}));
 
@@ -430,7 +426,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("DAL_371", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new DamageTask(4, EntityType.TARGET),
+					new DamageTask(4, EntityType.TARGET, spellDmg: true),
 					new DiscoverTask(DiscoverType.SPELL))
 			}));
 
@@ -1200,8 +1196,13 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("DAL_721", new CardDef(new Power
 			{
 				Trigger = TriggerBuilder.Type(TriggerType.TURN_END)
-					.SetTask(ComplexTask.SummonRandomMinionThatDied())
-			}) { Configure = card => card.ConsumesHistory = true });
+					.SetTask(ComplexTask.SummonRandomMinionThatDied(Race.UNDEAD, excludeSourceCard: true))
+			}) { Configure = card => {
+				card.Text = "[x]At the end of your turn,\nresurrect another friendly\nUndead minion.";
+				card.ConsumesHistory = true;
+				card.SetPrintedCost(7);
+				card.SetPrintedRaces(Race.UNDEAD);
+			} });
 
 			// ---------------------------------------- MINION - PRIEST
 			// [DAL_729] Madame Lazul - COST:3 [ATK:3/HP:2]
@@ -1471,7 +1472,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("DAL_716", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
-				PowerTask = new DamageTask(4, EntityType.TARGET),
+				PowerTask = new DamageTask(4, EntityType.TARGET, spellDmg: true),
 				Aura = new AdaptiveCostEffect(
 					p => 0,
 					@operator: EffectOperator.SET,
@@ -1611,6 +1612,7 @@ namespace SabberStoneCore.CardSets.Standard
 					.SetTask(ComplexTask.Create(
 						new RandomCardTask(CardType.MINION, CardClass.INVALID, Race.MURLOC),
 						new AddStackTo(EntityType.HAND)))
+					.SetSource(TriggerSource.FRIENDLY)
 					.SetCondition(SelfCondition.IsRace(Race.MURLOC))
 			}));
 
@@ -2110,7 +2112,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("DAL_770", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_MANA_CRYSTAL,10}}, new Power
 			{
-				PowerTask = ComplexTask.Conditional(SelfCondition.IsManaCrystalFull, new DamageTask(10, EntityType.TARGET))
+				PowerTask = ComplexTask.Conditional(SelfCondition.HasOmegaMana, new DamageTask(10, EntityType.TARGET))
 			}));
 
 			// ---------------------------------------- SPELL - WARRIOR
@@ -2621,7 +2623,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("DAL_554", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Conditional(SelfCondition.IsHandEmpty,
+				PowerTask = ComplexTask.Conditional(SelfCondition.IsDeckEmpty,
 					new SummonTask("DAL_554t", 6, SummonSide.ALTERNATE))
 			}));
 
@@ -3326,7 +3328,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("DAL_613", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.SummonRandomMinionNumberTag(GameTag.COST)
+				// RandomMinionNumberTask reads the cost bucket from the stack; set the 2-Cost bucket first.
+				PowerTask = ComplexTask.Create(
+					new FuncNumberTask((IPlayable p) => 2),
+					ComplexTask.SummonRandomMinionNumberTag(GameTag.COST))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

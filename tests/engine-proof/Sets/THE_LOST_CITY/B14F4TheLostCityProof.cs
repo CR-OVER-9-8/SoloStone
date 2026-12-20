@@ -27,7 +27,8 @@ internal static class B14F4TheLostCityProof
         var body=(Minion)Play(g,p,id); End(g); End(g);
         var target=Summon(p.Opponent,"CS2_182"); target.BaseHealth=3;
         Core2026Proof.Check(g.Process(MinionAttackTask.Any(p,body,target)) && target.Zone==p.Opponent.GraveyardZone
-            && body.NumAttacksThisTurn==0 && !body.IsExhausted && body.Damage==0,"direct prehit lethal preserves ordinary attack");
+            && body.NumAttacksThisTurn==1 && body.IsExhausted && body.Damage==0,"direct prehit lethal spends the attack before contact");
+        End(g); End(g);
         var survivor=Summon(p.Opponent,"CS2_182"); survivor.BaseHealth=30;
         Core2026Proof.Check(g.Process(MinionAttackTask.Any(p,body,survivor)) && survivor.Damage==6 && body.NumAttacksThisTurn==1,"nonlethal prehit plus combat spends one attack");
         StandardSetsProof.ParkBoard(p); StandardSetsProof.ParkBoard(p.Opponent);

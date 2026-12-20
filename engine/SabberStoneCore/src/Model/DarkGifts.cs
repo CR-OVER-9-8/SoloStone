@@ -207,6 +207,15 @@ namespace SabberStoneCore.Model
             Grant(target, spell, chosen: true);
         }
 
+        // Jumpscare attaches the displayed gift before shuffling and publishes it only after
+        // admission. Sweet Dreams' relocation marker stays exclusive to the chosen offer.
+        internal static IPlayable AttachDisplayed(IPlayable offer)
+        {
+            var spell = offer.Game.IdEntityDic[offer[GameTag.DARK_GIFT_ENTITY]];
+            Attach(offer, spell, chosen: false);
+            return spell;
+        }
+
         public static bool Give(IPlayable target, IPlayable source)
         {
             EnsureCompatible(target.Game);
@@ -222,17 +231,27 @@ namespace SabberStoneCore.Model
 
         private static void Grant(IPlayable target, IPlayable spell, bool chosen = false)
         {
+            Attach(target, spell, chosen);
+            PublishGrant(target, spell);
+        }
+
+        private static void Attach(IPlayable target, IPlayable spell, bool chosen)
+        {
             EnsureCompatible(target.Game);
             var gift = Registry.Single(g => g.SpellId == spell.Card.Id);
             foreach (var attachment in GiftsOf(target)) attachment.NativeTags.Remove(PendingSweetDreams);
             Generic.AddEnchantmentBlock(target.Game, Cards.FromId(gift.EnchantmentId), spell, target);
             if (chosen && gift.SpellId == "EDR_100t8")
                 GiftsOf(target).Last().NativeTags[PendingSweetDreams] = 1;
+        }
+
+        internal static void PublishGrant(IPlayable target, IPlayable spell)
+        {
             // Copy/mirror attachment reconstruction never enters this original-grant event path.
             var game = target.Game;
             var previous = game.CurrentEventData;
-            game.CurrentEventData = new EventMetaData(spell, target, gift.SpellDbfId);
-            try { game.TriggerManager.Events.Raise(new DarkGiftGivenEvent(target, gift.SpellId)); }
+            game.CurrentEventData = new EventMetaData(spell, target, spell.Card.AssetId);
+            try { game.TriggerManager.Events.Raise(new DarkGiftGivenEvent(target, spell.Card.Id)); }
             finally { game.CurrentEventData = previous; }
         }
 

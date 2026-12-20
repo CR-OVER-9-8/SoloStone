@@ -104,7 +104,8 @@ namespace SabberStoneCore.Actions
             var power = controller.Hero.HeroPower;
             // Lean_ imbue-13 / D2: Wisprider has no target/choice policy for these powers.
             if (IsPassivePower(power.Card) || power.IsPassiveHeroPower || power.Card.ChooseOne
-                || power.Card.TargetingType != TargetingType.None) return TaskState.STOP;
+                || power.Card.TargetingType != TargetingType.None
+                    && (power.Card.TargetingAvailabilityPredicate?.Invoke(controller, power.Card) ?? true)) return TaskState.STOP;
             IPlayable target = null;
             if (targetId.HasValue)
             {

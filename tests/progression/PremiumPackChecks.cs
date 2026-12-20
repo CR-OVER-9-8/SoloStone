@@ -93,7 +93,16 @@ internal static class PremiumPackChecks
     {
         var played = new LocalDeck(deck.Name, deck.Hero, deck.Cards.ToArray());
         var context = profile.AchievementContextFor(played, true, "npc-mastery", 2500, "Diamond");
-        var pending = profile.BeginLaunch("custom:" + deck.Id, "priest", seed, "npc-mastery", "priest", 2500, context, _ => { });
+        // This fixture compares the complete normal inventory across a pending pack. Keep
+        // the four-turn mastery win but isolate it from independent random post-match drops.
+        LocalMatchRecord pending;
+        for (int attempt = 0; ; attempt++, seed++)
+        {
+            if (attempt == 100) throw new Exception("No ordinary mastery win found.");
+            pending = profile.BeginLaunch("custom:" + deck.Id, "priest", seed, "npc-mastery", "priest", 2500, context, _ => { });
+            if (!LocalEconomy.BonusDrop(LocalEconomy.RewardRollSeed(pending.Id, seed))) break;
+            profile.CancelUnstarted(pending.Id);
+        }
         var frozen = pending.AchievementContext;
         var evidence = new LocalAchievementMatchEvidence(pending.Id, "Won", frozen.StartingHero, frozen.QueuedNpcId, frozen.QueuedNpcBand,
             false, false, false, LocalAchievementContextBinding.Create(frozen), new string('A', 64), true, 1, 2, 3, 4

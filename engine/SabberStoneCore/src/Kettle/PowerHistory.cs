@@ -86,7 +86,7 @@ namespace SabberStoneCore.Kettle
             foreach (var tag in new[] { GameTag.TIMEOUT, GameTag.SPELLPOWER_DOUBLE, GameTag.SPELL_HEALING_DOUBLE,
                 GameTag.HERO_POWER_DOUBLE, GameTag.HEALING_DOES_DAMAGE, GameTag.CHOOSE_BOTH, GameTag.SPELLS_COST_HEALTH,
                 GameTag.EXTRA_BATTLECRIES_BASE, GameTag.EXTRA_END_TURN_EFFECT, GameTag.HERO_POWER_DISABLED,
-                GameTag.ALL_HEALING_DOUBLE, GameTag.EXTRA_MINION_BATTLECRIES_BASE, GameTag.SPELLPOWER })
+                GameTag.STEADY_SHOT_CAN_TARGET, GameTag.ALL_HEALING_DOUBLE, GameTag.EXTRA_MINION_BATTLECRIES_BASE, GameTag.SPELLPOWER })
                 yield return new KeyValuePair<GameTag, int>(tag, controller[tag]);
         }
 
@@ -96,6 +96,7 @@ namespace SabberStoneCore.Kettle
             foreach (var player in create.Players)
             {
                 var controller = game.ControllerById(player.PowerEntity.Id);
+                player.PowerEntity.Tags.Remove(GameTag.MAIN_GALAKROND);
                 foreach (var tag in ControllerAuraState(controller)) player.PowerEntity.Tags[tag.Key] = tag.Value;
                 player.PowerEntity.Tags[(GameTag)291] = controller.CurrentSpellPower;
                 // Pinned Entity.GetHealingBonus reads the accumulated player bonus, at this immutable reset boundary.
@@ -209,7 +210,7 @@ namespace SabberStoneCore.Kettle
                 tags[GameTag.REWIND] = playable[GameTag.REWIND];
                 tags[GameTag.USED_REWIND] = playable[GameTag.USED_REWIND];
             }
-            if (playable.Card[(GameTag)1192] != 0) tags[(GameTag)1192] = playable.Card[(GameTag)1192];
+            if (playable.Card[GameTag.SIDEQUEST] != 0) tags[GameTag.SIDEQUEST] = playable.Card[GameTag.SIDEQUEST];
             if (!(playable is Spell) || !QuestDefinition.TryGet(playable.Card.AssetId, out var definition)) return;
             tags[GameTag.QUEST] = playable[GameTag.QUEST];
             tags[GameTag.QUEST_PROGRESS] = playable[GameTag.QUEST_PROGRESS];
@@ -331,7 +332,7 @@ namespace SabberStoneCore.Kettle
 		}
 
 		public static PowerHistoryBlockStart BlockStart(BlockType blockType, int source, string effectCardId, int index, int target,
-            int? effectIndex = null, int? triggerKeyword = null)
+            int? effectIndex = null, int? triggerKeyword = null, string sourceCardId = null)
 		{
 			return new PowerHistoryBlockStart
 			{
@@ -340,10 +341,33 @@ namespace SabberStoneCore.Kettle
 				EffectCardId = effectCardId,
 				Index = index,
 				Target = target,
-                EffectIndex = effectIndex ?? (blockType == BlockType.POWER || blockType == BlockType.TRIGGER ? 0 : (int?)null),
-                TriggerKeyword = triggerKeyword
+                EffectIndex = effectIndex ?? DefaultEffectIndex(blockType, triggerKeyword, sourceCardId),
+                TriggerKeyword = triggerKeyword,
+                // History only, never published: the card of the block source, for presentation tables (TriggerEffectSlots,
+                // SelectSpellTable). Trigger blocks get it from the task processor; other callers fall back to EffectCardId.
+                SourceCardId = sourceCardId
 			};
 		}
+
+		// A POWER/TRIGGER block opens at index 0 unless the card's own trigger effect names a retail slot
+		// (Presentation.TriggerEffectSlots); everything else opens without one.
+		private static int? DefaultEffectIndex(BlockType blockType, int? triggerKeyword, string sourceCardId)
+		{
+			if (blockType != BlockType.POWER && blockType != BlockType.TRIGGER) return null;
+			if (blockType == BlockType.TRIGGER)
+			{
+				string cardId = !string.IsNullOrEmpty(sourceCardId) ? sourceCardId : null;
+				if (cardId != null)
+				{
+					int? slot = Presentation.TriggerEffectSlots.Find(cardId, triggerKeyword.GetValueOrDefault());
+					if (slot.HasValue) return slot;
+				}
+			}
+			return 0;
+		}
+
+		public static PowerHistoryMetaData MetaData(MetaDataType type, int data, params int[] info) =>
+			new PowerHistoryMetaData { Type = type, Data = data, Info = new List<int>(info) };
 
 		public static PowerHistoryBlockEnd BlockEnd()
 		{
@@ -371,10 +395,16 @@ namespace SabberStoneCore.Kettle
             internal readonly List<int> BurnedCards = new List<int>();
             internal bool HasEffects;
             internal bool Appendages;
+            // Only the initial single-target POWER header can join a later target batch.
+            internal PowerHistoryMetaData HeaderTarget;
             // LentEffect: the entity whose hits stay in this block, though the block names another card's effect.
             internal int LentTo;
             // A META_DATA TARGET was published in this block (Targets drops ids as their hits land).
             internal bool Targeted;
+            // An EFFECT_SELECTION was published in this block (explicit or the closing default).
+            internal bool SawEffectSelection;
+            // Any entry landed inside this block (its own rows or a nested block), empty-shell blocks aside.
+            internal bool SawEntries;
             // A targeted DAMAGE landed in this block: the play spell's aim, which a following heal does not repeat.
             internal bool DamageTargeted;
         }
@@ -390,7 +420,7 @@ namespace SabberStoneCore.Kettle
         internal void TargetHeader(IEntity source, IPlayable target)
         {
             if (target != null && (source is Spell || source is HeroPower || source is BoardObject || HasPlayAncestor(source.Id)))
-                TargetRange(new[] { target.Id });
+                TargetRange(new[] { target.Id }, isHeader: true);
         }
 
         // TRIGGER headers describe the event, not effect targets. Random/explicit task selections authorize
@@ -423,14 +453,34 @@ namespace SabberStoneCore.Kettle
             else TargetRange(characters.Select(p => p.Id));
         }
 
-        internal void TargetRange(IEnumerable<int> targets, bool resolved = false)
+        internal void TargetRange(IEnumerable<int> targets, bool resolved = false, bool isHeader = false)
         {
             if (!_enabled || !(CurrentBlock?.BlockType == BlockType.POWER || resolved && CurrentBlock?.BlockType == BlockType.TRIGGER)) return;
+            // Shadowflame's native area effect plays at the sacrifice. Victims still get DAMAGE metadata.
+            if (!isHeader && CurrentBlock.SourceCardId is "EX1_303" or "VAN_EX1_303") return;
             var ids = targets.ToList();
             if (ids.Count == 0) return;
             var frame = _blocks.Peek();
             if (!frame.HasEffects && ids.All(id => frame.Targets.Contains(id))) return;
-            Add(new PowerHistoryMetaData { Type = MetaDataType.TARGET, Data = frame.Start.Source, Info = ids });
+            // Replace an unsent header only while both histories still contain it. Add stamps any random draw
+            // used to select the rest of the batch (such as Unstable Felbolt's friendly minion).
+            var header = frame.HeaderTarget;
+            if (!isHeader && !frame.HasEffects && header != null && frame.Targets.Count == 1 && ids.Contains(frame.Targets[0]))
+            {
+                int lastIndex = Last.LastIndexOf(header);
+                int fullIndex = lastIndex >= 0 ? Full.LastIndexOf(header) : -1;
+                if (fullIndex >= 0)
+                {
+                    Full.RemoveAt(fullIndex);
+                    Last.RemoveAt(lastIndex);
+                    frame.Targets.Clear();
+                    frame.HeaderTarget = null;
+                }
+            }
+            var meta = new PowerHistoryMetaData { Type = MetaDataType.TARGET, Data = frame.Start.Source, Info = ids };
+            Add(meta);
+            if (isHeader && frame.Start.BlockType == BlockType.POWER && ids.Count == 1)
+                frame.HeaderTarget = meta;
         }
 
         // Retail publishes no TARGET for a heal that follows a damage target in the same POWER block (Drain Life CS2_061,
@@ -546,7 +596,9 @@ namespace SabberStoneCore.Kettle
         internal IDisposable ColossalAppendages(IPlayable body)
         {
             if (!_enabled || _blocks.Count > 0 && _blocks.Peek().Appendages && _blocks.Peek().Start.Source == body.Id) return null;
-            Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, body.Id, "", -1, 0));
+            // The body's card id picks its retail trigger slot (TriggerEffectSlots: Wickerfang 5, Arisen Onyxia 3,
+            // Cho'gall Mastermind 4, Sinestra 1); unlisted bodies (Magmaw's refill) keep the plain 0.
+            Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, body.Id, "", -1, 0, sourceCardId: body.Card.Id));
             _blocks.Peek().Appendages = true;
             return new EffectSourceScope(this);
         }
@@ -605,17 +657,20 @@ namespace SabberStoneCore.Kettle
         private bool InOwnDeckSpawnSpell(IPlayable generated)
         {
             var block = CurrentBlock;
-            if (block == null || block.BlockType != BlockType.POWER || block.EffectIndex.GetValueOrDefault() != 0) return false;
+            if (block == null || block.EffectIndex.GetValueOrDefault() != 0) return false;
             string source = block.EffectCardId;
             if (string.IsNullOrEmpty(source))
             {
                 if (!generated.Game.IdEntityDic.TryGetValue(block.Source, out var entity)) return false;
                 source = entity.Card.Id;
             }
-            return IsDeckSpawnPlaySpell(source);
+            // Keep deck creation inside the trigger when it has its own spawn effect.
+            if (block.BlockType == BlockType.TRIGGER && block.TriggerKeyword == (int)GameTag.DEATHRATTLE)
+                return CardSets.Client.WildModules.HasDeckSpawnDeathrattle(source, generated.Card);
+            return block.BlockType == BlockType.POWER && IsDeckSpawnPlaySpell(source);
         }
 
-        internal bool GeneratedShuffle(IPlayable card, bool reveal)
+        internal bool GeneratedShuffle(IPlayable card, bool reveal, string prefab = null, int? sourceId = null)
         {
             int creation = Last.FindLastIndex(e => e is PowerHistoryFullEntity full && full.Entity.Id == card.Id
                 && full.Entity.Tags.TryGetValue(GameTag.ZONE, out int zone) && (zone == (int)Zone.INVALID || zone == (int)Zone.DECK));
@@ -632,9 +687,12 @@ namespace SabberStoneCore.Kettle
             full.Entity.Tags = new Dictionary<GameTag, int> {
                 [GameTag.ZONE] = (int)Zone.DECK, [GameTag.CONTROLLER] = card.Controller.PlayerId, [GameTag.ENTITY_ID] = card.Id
             };
-            bool ownSpell = InOwnDeckSpawnSpell(card);
+            bool customPrefab = !string.IsNullOrEmpty(prefab);
+            bool ownSpell = !customPrefab && InOwnDeckSpawnSpell(card);
+            string scopePrefab = customPrefab ? prefab : GeneratedShufflePrefab;
+            int scopeSource = sourceId ?? card.Controller.Hero.Id;
             var presentation = new List<IPowerHistoryEntry>();
-            if (!ownSpell) presentation.Add(new PowerHistorySubSpellStart { Source = card.Controller.Hero.Id, SpellPrefabGuid = GeneratedShufflePrefab });
+            if (!ownSpell) presentation.Add(new PowerHistorySubSpellStart { Source = scopeSource, SpellPrefabGuid = scopePrefab });
             presentation.Add(full);
             // Random stacks and hidden deck copies must not gain identity through presentation.
             if (reveal) presentation.Add(PowerHistoryBuilder.ShowEntity(card));
@@ -643,7 +701,7 @@ namespace SabberStoneCore.Kettle
                 new PowerHistoryMetaData { Type = MetaDataType.TARGET, Data = 0, Info = new List<int> { card.Id } }
             });
             if (!ownSpell) presentation.Add(new PowerHistorySubSpellEnd());
-            int open = ownSpell ? -1 : JoinableShuffleEnd(card, creation);
+            int open = ownSpell || customPrefab ? -1 : JoinableShuffleEnd(card, creation);
             if (open >= 0)
             {
                 // Retail SpawnToDeckSpell.AddPowerTargets flies every DECK FULL of one sub-spell together;
@@ -661,7 +719,7 @@ namespace SabberStoneCore.Kettle
 
         // Last index of an unflushed generated spawn scope into the same deck that this creation can join:
         // same block, and in between only the scope cards' own deck-side tag changes and enchantments attached to
-        // them (e.g. Academic Espionage's cost buff), Choose One options, or retirement of a replaced card from that deck.
+        // them (e.g. Academic Espionage's cost buff), stored snapshots, Choose One options, or retirement of a replaced card from that deck.
         // Any other row, such as a listener's effect, keeps its own scope.
         private int JoinableShuffleEnd(IPlayable card, int creation)
         {
@@ -686,9 +744,12 @@ namespace SabberStoneCore.Kettle
                 || scope.Source != card.Controller.Hero.Id || scope.Targets.Count != 0 || scope.RequirePublicOrigin) return -1;
             var attachments = new HashSet<int>();
             var retirements = new List<IPowerHistoryEntry>();
+            // A stored minion can have its own enchantments and payloads (Shadow of Death).
+            bool InBatch(int id) => cards.Contains(id) || attachments.Contains(id);
             bool Attached(int id) => game.IdEntityDic.TryGetValue(id, out var entity)
-                && (entity is Enchantment enchantment && enchantment.Target != null && cards.Contains(enchantment.Target.Id)
-                    || cards.Contains(entity[GameTag.PARENT_CARD])
+                && (entity is Enchantment enchantment && enchantment.Target != null && InBatch(enchantment.Target.Id)
+                    || entity[GameTag.ZONE] == (int)Zone.SETASIDE && InBatch(entity[Actions.PayloadRules.Owner])
+                    || InBatch(entity[GameTag.PARENT_CARD])
                     && game.IdEntityDic.TryGetValue(entity[GameTag.PARENT_CARD], out var parent)
                     && parent.ChooseOnePlayables?.Any(option => option.Id == id) == true);
             for (int i = end + 1; i < creation; i++)
@@ -737,6 +798,114 @@ namespace SabberStoneCore.Kettle
         /// </summary>
         internal int DelegatedPowerSource { get; set; }
 
+        // A hand impact must finish before the client creates the board actors. Project
+        // the selected cards out of hand together without reordering summons or RNG.
+        internal IDisposable HandSummonImpact(string cardId, int actor, List<int> arrivals)
+        {
+            if (!_enabled || CurrentBlock == null) return null;
+            int full = Full.Count, last = Last.Count;
+            return new EffectSourceScope(() =>
+            {
+                if (arrivals.Count == 0 || !Full.Skip(full).SequenceEqual(Last.Skip(last))) return;
+                var impact = new List<IPowerHistoryEntry> {
+                    new PowerHistoryCardSubSpell { CardId = cardId, Source = actor, RequirePublicOrigin = true }
+                };
+                foreach (int id in arrivals)
+                {
+                    var shows = Last.Skip(last).OfType<PowerHistoryShowEntity>().Where(e => e.Entity.Id == id).Take(2).ToArray();
+                    if (shows.Length != 2 || shows[0].Entity.Tags[GameTag.ZONE] != (int)Zone.HAND
+                        || shows[1].Entity.Tags[GameTag.ZONE] != (int)Zone.PLAY) continue;
+                    // Finish the reveal in the hand effect. A second SHOW after each
+                    // PLAY makes the client wait for that spawn before starting the next.
+                    foreach (var show in shows)
+                    {
+                        Full.RemoveAt(Full.IndexOf(show, full));
+                        Last.RemoveAt(Last.IndexOf(show, last));
+                    }
+                    // The hand and board slot can have the same number. In that case
+                    // the engine emits no position delta, but the actor now starts at 0.
+                    int move = Last.FindIndex(last, e => e is PowerHistoryTagChange t && t.EntityId == id
+                        && t.Tag == GameTag.ZONE && t.Value == (int)Zone.PLAY);
+                    if (move >= 0 && !(Last.ElementAtOrDefault(move + 1) is PowerHistoryTagChange position
+                        && position.EntityId == id && position.Tag == GameTag.ZONE_POSITION))
+                    {
+                        var slot = PowerHistoryBuilder.TagChange(id, GameTag.ZONE_POSITION, shows[1].Entity.Tags[GameTag.ZONE_POSITION]);
+                        Full.Insert(full + move - last + 1, slot);
+                        Last.Insert(move + 1, slot);
+                    }
+                    var reveal = shows[1];
+                    reveal.Entity.Tags[GameTag.REVEALED] = 1;
+                    reveal.Entity.Tags[GameTag.ZONE] = (int)Zone.SETASIDE;
+                    reveal.Entity.Tags[GameTag.ZONE_POSITION] = 0;
+                    impact.Add(PowerHistoryBuilder.TagChange(id, GameTag.ZONE_POSITION, 0));
+                    impact.Add(PowerHistoryBuilder.HideEntity(id, Zone.SETASIDE));
+                    impact.Add(reveal);
+                }
+                impact.Add(new PowerHistorySubSpellEnd());
+                Full.InsertRange(full, impact);
+                Last.InsertRange(last, impact);
+            });
+        }
+
+        // A spawn override needs live card actors as targets. FULL_ENTITY directly in
+        // PLAY creates the actor too late, so announce the copies in SETASIDE first
+        // and keep each board arrival at its original place among summon triggers.
+        internal IDisposable CopySummonEffect(string cardId, int actor, IEnumerable<int> copies)
+        {
+            if (!_enabled || CurrentBlock == null) return null;
+            int full = Full.Count, last = Last.Count;
+            return new EffectSourceScope(() =>
+            {
+                var ids = copies.ToList();
+                if (ids.Count == 0 || !Full.Skip(full).SequenceEqual(Last.Skip(last))) return;
+                var reveals = Last.Skip(last).OfType<PowerHistoryFullEntity>()
+                    .Where(e => ids.Contains(e.Entity.Id)).ToList();
+                if (reveals.Count != ids.Count) return;
+                foreach (var reveal in reveals)
+                {
+                    int id = reveal.Entity.Id;
+                    var tags = reveal.Entity.Tags;
+                    int index = Last.IndexOf(reveal, last);
+                    Last.RemoveAt(index);
+                    Full.RemoveAt(full + index - last);
+                    if (tags.TryGetValue(GameTag.ZONE, out int zone) && zone == (int)Zone.PLAY)
+                    {
+                        var arrival = new IPowerHistoryEntry[] {
+                            PowerHistoryBuilder.TagChange(id, GameTag.ZONE, zone),
+                            PowerHistoryBuilder.TagChange(id, GameTag.ZONE_POSITION, tags[GameTag.ZONE_POSITION])
+                        };
+                        Last.InsertRange(index, arrival);
+                        Full.InsertRange(full + index - last, arrival);
+                        tags[GameTag.ZONE_POSITION] = 0;
+                    }
+                    tags[GameTag.ZONE] = (int)Zone.SETASIDE;
+                }
+                var start = new PowerHistoryCardSubSpell { CardId = cardId, Source = actor,
+                    RequirePublicOrigin = true, Targets = ids };
+                var prefix = new List<IPowerHistoryEntry>(reveals) { start };
+                Full.InsertRange(full, prefix);
+                Last.InsertRange(last, prefix);
+                Add(new PowerHistorySubSpellEnd());
+            });
+        }
+
+        internal IDisposable SubSpell(string prefab, int source, params int[] targets)
+        {
+            if (!_enabled || CurrentBlock == null) return null;
+            Add(new PowerHistorySubSpellStart { SpellPrefabGuid = prefab, Source = source,
+                Targets = new List<int>(targets) });
+            return new EffectSourceScope(() => Add(new PowerHistorySubSpellEnd()));
+        }
+
+        internal IDisposable CardSubSpell(string cardId, int actor, IEnumerable<int> targets = null, int effectIndex = 0)
+        {
+            if (!_enabled || CurrentBlock == null) return null;
+            var start = new PowerHistoryCardSubSpell { CardId = cardId, EffectIndex = effectIndex, Source = actor, RequirePublicOrigin = true };
+            if (targets != null) start.Targets.AddRange(targets);
+            Add(start);
+            return new EffectSourceScope(() => Add(new PowerHistorySubSpellEnd()));
+        }
+
         internal IDisposable Visual(Game game, VisualPhase phase, IPlayable source = null, IEntity target = null)
         {
             if (!_enabled || CurrentBlock == null) return null;
@@ -768,7 +937,7 @@ namespace SabberStoneCore.Kettle
                 recipe = SubSpellRecipes.FindOwnPower(identity.Card.Id, phase);
             if (recipe == null || (recipe.Group ? target != null
                 : recipe.Targets == VisualTargets.Resolved && target == null)) return null;
-            int visualSource = recipe.Source == VisualSource.Inherit ? 0
+            int visualSource = recipe.Source == VisualSource.Inherit || recipe.Source == VisualSource.None ? 0
                 : recipe.Source == VisualSource.Hero ? source.Controller.Hero.Id
                 : recipe.Source == VisualSource.Dying ? DyingSource(source) : source.Id;
             return new VisualScope(this, game, recipe, phase, visualSource, target, requirePublicOrigin);
@@ -1012,9 +1181,9 @@ namespace SabberStoneCore.Kettle
             foreach (var frame in source._blocks.Reverse())
             {
                 var start = frame.Start;
-                var copy = new BlockFrame { HasEffects = frame.HasEffects, Appendages = frame.Appendages, LentTo = frame.LentTo, Targeted = frame.Targeted, DamageTargeted = frame.DamageTargeted, Start = new PowerHistoryBlockStart {
+                var copy = new BlockFrame { HasEffects = frame.HasEffects, SawEntries = frame.SawEntries, SawEffectSelection = frame.SawEffectSelection, Appendages = frame.Appendages, LentTo = frame.LentTo, Targeted = frame.Targeted, DamageTargeted = frame.DamageTargeted, Start = new PowerHistoryBlockStart {
                     BlockType = start.BlockType, Index = start.Index, EffectIndex = start.EffectIndex,
-                    TriggerKeyword = start.TriggerKeyword, Source = start.Source, Target = start.Target, EffectCardId = start.EffectCardId
+                    TriggerKeyword = start.TriggerKeyword, Source = start.Source, Target = start.Target, EffectCardId = start.EffectCardId, SourceCardId = start.SourceCardId
                 } };
                 copy.Targets.AddRange(frame.Targets);
                 copy.SelectedTargets.UnionWith(frame.SelectedTargets);
@@ -1105,20 +1274,27 @@ namespace SabberStoneCore.Kettle
             if (_drawCounter != null) StampRandomDraws(entry);
             if (entry is PowerHistoryBlockStart start)
             {
-                if (_blocks.Count > 0) _blocks.Peek().HasEffects = true;
+                if (_blocks.Count > 0) { _blocks.Peek().HasEffects = true; _blocks.Peek().SawEntries = true; }
                 _blocks.Push(new BlockFrame { Start = start });
             }
             else if (entry is PowerHistoryBlockEnd)
             {
-                if (_blocks.Count > 0) _blocks.Pop();
+                if (_blocks.Count > 0)
+                {
+                    EmitDefaultEffectSelection(_blocks.Peek());
+                    _blocks.Pop();
+                }
             }
             else if (_blocks.Count > 0)
             {
                 var frame = _blocks.Peek();
+                frame.SawEntries = true;
                 if (entry is PowerHistoryMetaData meta)
                 {
+                    if (meta.Type == MetaDataType.EFFECT_SELECTION) frame.SawEffectSelection = true;
                     if (meta.Type == MetaDataType.TARGET)
                     {
+                        frame.HeaderTarget = null;
                         frame.Targets.Clear();
                         frame.Targets.AddRange(meta.Info);
                         frame.HasEffects = false;
@@ -1164,18 +1340,51 @@ namespace SabberStoneCore.Kettle
             }
         }
 
-        // The enclosing block's effect flag before a child opens.
+        // The enclosing block's effect flag and entry mark before a child opens.
         internal bool CurrentBlockHasEffects => _blocks.Count > 0 && _blocks.Peek().HasEffects;
+        internal bool CurrentBlockHasEntries => _blocks.Count > 0 && _blocks.Peek().SawEntries;
+
+        /// <summary>
+        /// An explicit EFFECT_SELECTION (type 15, Data = the selected branch): which branch of the source card's own
+        /// select-spell FX the client plays. A listed block that closes without one gets the retail default instead
+        /// (Presentation.SelectSpellTable). Only a resolving POWER/TRIGGER block carries one: outside one the call is
+        /// a no-op, so a stray selection cannot land between blocks.
+        /// </summary>
+        internal void SelectEffect(int selection, params IEntity[] info)
+        {
+            if (!_enabled || !(CurrentBlock?.BlockType == BlockType.POWER || CurrentBlock?.BlockType == BlockType.TRIGGER)) return;
+            Add(new PowerHistoryMetaData { Type = MetaDataType.EFFECT_SELECTION, Data = selection,
+                Info = info.Select(entity => entity.Id).ToList() });
+        }
+
+        // Retail select-spell cards (SelectSpells.tsv) close their resolving POWER/TRIGGER block with an EFFECT_SELECTION
+        // MetaData; a listed card whose block resolves entries and no explicit selection gets its retail default. An
+        // empty-shell block (a battlecry that resolved elsewhere) closes silent, as retail sends it.
+        private void EmitDefaultEffectSelection(BlockFrame closing)
+        {
+            if (!closing.SawEntries || closing.SawEffectSelection) return;
+            var start = closing.Start;
+            if (start.BlockType != BlockType.POWER && start.BlockType != BlockType.TRIGGER) return;
+            string cardId = start.SourceCardId;
+            if (string.IsNullOrEmpty(cardId)) cardId = start.EffectCardId;
+            int? selection = Presentation.SelectSpellTable.DefaultSelection(cardId, start.BlockType, start.EffectIndex.GetValueOrDefault());
+            if (!selection.HasValue) return;
+            var info = closing.Targets.Count > 0 ? new List<int>(closing.Targets)
+                : new List<int> { start.Target != 0 ? start.Target : start.Source };
+            Add(new PowerHistoryMetaData { Type = MetaDataType.EFFECT_SELECTION, Data = selection.Value, Info = info });
+        }
 
         // Withdraws the innermost block when nothing was recorded since its start, as if it had never opened.
-        // Callers decide when an empty activation is not an activation at all (an unfired Secret).
-        internal bool DiscardEmptyBlock(PowerHistoryBlockStart start, bool parentHadEffects)
+        // Callers decide when an empty activation is not an activation at all (an unfired Secret). The parent's
+        // effect flag and entry mark both return to their pre-child values: the discarded child happened, as far
+        // as the client is concerned, never.
+        internal bool DiscardEmptyBlock(PowerHistoryBlockStart start, bool parentHadEffects, bool parentHadEntries)
         {
             if (!_enabled || start == null || _blocks.Count == 0 || !ReferenceEquals(_blocks.Peek().Start, start)
                 || Full.Count == 0 || !ReferenceEquals(Full[Full.Count - 1], start)
                 || Last.Count == 0 || !ReferenceEquals(Last[Last.Count - 1], start)) return false;
             _blocks.Pop();
-            if (_blocks.Count > 0) _blocks.Peek().HasEffects = parentHadEffects;
+            if (_blocks.Count > 0) { _blocks.Peek().HasEffects = parentHadEffects; _blocks.Peek().SawEntries = parentHadEntries; }
             Full.RemoveAt(Full.Count - 1);
             Last.RemoveAt(Last.Count - 1);
             return true;
@@ -1349,10 +1558,12 @@ namespace SabberStoneCore.Kettle
             bool joined = !(Last[last + (header ? 2 : 1)] is PowerHistoryBlockStart deaths && deaths.BlockType == BlockType.DEATHS)
                 && fullEnd >= 0 && Last[end] is PowerHistoryBlockEnd;
             for (int i = 0; joined && i < last - end; i++) joined = ReferenceEquals(Full[fullEnd + i], Last[end + i]);
+            // The home block's own start in Last (joined below), for the merged block's later duplicate sweep.
+            int open = -1;
             if (joined)
             {
                 depth = 1;
-                int open = end - 1;
+                open = end - 1;
                 for (; open >= 0; open--)
                 {
                     if (Last[open] is PowerHistoryBlockEnd) depth++;
@@ -1371,6 +1582,26 @@ namespace SabberStoneCore.Kettle
             Full.RemoveRange(fullEnd, last - end + 1); Full.AddRange(empties);
             Last.RemoveRange(end, last - end + 1); Last.AddRange(empties);
             child.ContinuationHome = home;
+            // The merged block resolves one effect, so it closes with one EFFECT_SELECTION: the first row the
+            // home block already carries stays (the explicit or default it emitted), a later row the joined
+            // child resolved drops instead of replaying the branch. Rows of nested blocks are their own.
+            int keep = 0;
+            depth = 0;
+            for (int i = open + 1; i < Last.Count; i++)
+            {
+                var entry = Last[i];
+                if (entry is PowerHistoryBlockStart) depth++;
+                else if (entry is PowerHistoryBlockEnd) { if (depth == 0) break; depth--; }
+                else if (depth == 0 && entry is PowerHistoryMetaData selection && selection.Type == MetaDataType.EFFECT_SELECTION)
+                {
+                    if (++keep > 1)
+                    {
+                        Last.RemoveAt(i--);
+                        int fullAt = Full.FindIndex(e => ReferenceEquals(e, selection));
+                        if (fullAt >= 0) Full.RemoveAt(fullAt);
+                    }
+                }
+            }
             return true;
         }
 
@@ -1459,6 +1690,8 @@ namespace SabberStoneCore.Kettle
         // History only, never published: the block this block's queued continuations join (itself until one could not;
         // JoinQueuedContinuation).
         internal PowerHistoryBlockStart ContinuationHome;
+        // History only, never published: the card id of the block source, for the presentation tables.
+        internal string SourceCardId;
 
 		public string Print()
 		{
@@ -1604,6 +1837,14 @@ namespace SabberStoneCore.Kettle
         public bool RequirePublicOrigin { get; set; }
         public List<int> Targets { get; set; } = new List<int>();
         public string Print() => $"{PowerType} SpellPrefabGUID={SpellPrefabGuid} Source={Source} TargetCount={Targets.Count} Targets={string.Join(",", Targets)}";
+    }
+
+    // Resolve the indexed sub-spell from the installed card definition at presentation time.
+    // The effect owner and the visible actor can differ (a spell cast from the hero).
+    public sealed class PowerHistoryCardSubSpell : PowerHistorySubSpellStart
+    {
+        public string CardId { get; set; }
+        public int EffectIndex { get; set; }
     }
 
     // The native client resolves the ritual prefab from its own card definition, so the engine only

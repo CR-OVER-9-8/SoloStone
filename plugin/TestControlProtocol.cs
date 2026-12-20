@@ -227,7 +227,7 @@ internal sealed class ControlRequest
     internal bool Mutation => Command == "handover-continue" || Command == "cancel-target" || Command == "recover-choice" || Command == "act" || Command == "end-turn" || Command == "mulligan-confirm" || Command == "concede" || Command == "choose" || Command == "press" || Command == "shop-purchase"
         || Command == "squelch" || Command == "unsquelch" || Command == "emote" || Command == "npc-emote" || Command == "npc-concede" || Command == "human-defeat" || Command == "premium-unlock-prepare" || Command == "ui-hover" || Command == "ui-unhover" || Command == "ui-escape" || Command == "choice-click" || Command == "entity-drag" || Command == "ui-drag" || Command == "ui-scroll" || Command == "open-packs" || Command == "achievement-prime" || Command == "turn-timer-debug" || Command == "spell-stall-arm"
         || Command == "craft-token-grant" || Command == "collection-jump" || Command == "gold-grant" || Command == "shop-quantity-type"
-        || Command == "clipboard-set" || Command == "collection-paste-check"
+        || Command == "clipboard-set" || Command == "collection-paste-check" || Command == "cash-in-rank"
 #if !SOLOSTONE_RELEASE
         || Command == "sandbox-stage"
 #endif
@@ -247,7 +247,13 @@ internal sealed class ControlRequest
         {
             case "hello": extras = "runId token"; Text("runId"); Text("token"); break;
             case "state": case "export-card-db": case "shop-catalog": case "export-cardbacks": case "export-coins": case "npc-cardbacks": case "cosmetics-state":
-            case "achievements-state": case "save-catalog": case "pet-database": extras = ""; break;
+            case "achievements-state": case "save-catalog": case "pet-database": case "ladder-season-status": extras = ""; break;
+            // Lab builds only: cash in the active format's season (the same atomic transaction the Options plank runs).
+            case "cash-in-rank":
+                extras = "format";
+                if (Has("format") && Text("format") != "Standard" && Text("format") != "Classic" && Text("format") != "Wild")
+                    throw new FormatException("Invalid format");
+                break;
             case "buttons": extras = "dump"; if (Has("dump")) Integer("dump", 0, 1); break;
             case "npc-queue": extras = "count mode"; Integer("count", 1, 1000); if (Has("mode") && Text("mode") != "ranked" && Text("mode") != "casual") throw new FormatException("Invalid mode"); break;
             case "cosmetic-check": extras = "productIds"; if (Has("productIds")) ProductIds(); break;
@@ -307,12 +313,13 @@ internal sealed class ControlRequest
             case "sandbox-stage": extras = "matchId scenario"; Text("matchId"); ScenarioText(); break;
 #endif
             case "entity-drag":
-                extras = "matchId optionsId entityId target position click"; Text("matchId"); Integer("optionsId", 0); Integer("entityId", 1);
+                extras = "matchId optionsId entityId target position click opposing"; Text("matchId"); Integer("optionsId", 0); Integer("entityId", 1);
                 // click: press and release on the source itself (an untargeted board location); exclusive with a destination.
                 if (Has("click")) { Integer("click", 1, 1); if (Has("target") || Has("position")) throw new FormatException("click excludes target and position"); }
                 else if (Has("target") == Has("position")) throw new FormatException("Supply target, position or click");
                 if (Has("target")) Integer("target", 1);
                 if (Has("position")) Integer("position", 1, 7);
+                if (Has("opposing")) { Integer("opposing", 1, 1); if (!Has("position")) throw new FormatException("opposing requires position"); }
                 break;
             case "pet-log": extras = "after"; if (Has("after")) Integer("after", 0); break;
             case "fx":
@@ -1040,14 +1047,16 @@ internal static class UiRules
             // Deck guide dialog buttons (guide.next, guide.close; ids exist only on our guide popups): the guide is owner-reviewed deck text that
             // may use words like "buy" or "gift" as game terms, so the popup text is not their context. Like every reviewed semantic id (guide.* is not dialog.*) their GameObject path is not checked either; id, type and label still pass the denylist.
             // The language popup's buttons (language.*) likewise: its fixed text says how to add a language in Battle.net.
-            bool guide = NativeDeckGuideText.IsDialogButtonId(element.Id) || GameLanguage.IsDialogButtonId(element.Id);
+            // Help mentions money and payment in its scam warning, and describes the in-game Shop.
+            bool reviewedDialog = NativeDeckGuideText.IsDialogButtonId(element.Id) || GameLanguage.IsDialogButtonId(element.Id)
+                || NativeHelpText.IsDialogButtonId(element.Id);
             // A pack actor's printed card text is not a commerce action (e.g. a card with "Gift" in its name).
             bool packCard = element.Pack?.ContainsKey("cardId") == true && element.Id?.StartsWith("packs.card:", StringComparison.Ordinal) == true;
             element.Denied = packCard ? Deny(element.Type, null, element.Id, null)
                 : gear ? Deny(null, null, element.Id, element.Label) ?? Deny(null, null, element.Id, element.Context)
                 : Deny(element.Type, reviewed && !localGoldControl ? null : element.Path, element.Id,
                     welcome && element.Id == NativeWelcomeText.ScrollDoneId ? WelcomeScrollLabel(element.Label) : element.Label, localGoldControl)
-                ?? (welcome || guide ? null : Deny(null, null, element.Id, element.Context, localGoldControl));
+                ?? (welcome || reviewedDialog ? null : Deny(null, null, element.Id, element.Context, localGoldControl));
             if (element.Label != null && element.Label.Length > MaxLabel) element.Label = element.Label.Substring(0, MaxLabel);
         }
         var ordered = snapshot.Elements.OrderByDescending(element => element.Hit).ThenBy(element => element.Y).ThenBy(element => element.X).ToList();

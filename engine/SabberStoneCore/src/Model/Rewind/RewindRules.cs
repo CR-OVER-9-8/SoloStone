@@ -16,6 +16,15 @@ namespace SabberStoneCore.Model.Rewind
     /// <summary>R1–R10 policy. Snapshot/replay mechanics stay independent of individual card effects.</summary>
     public static class RewindRules
     {
+        internal const string KeepBothEnchantment = "END_036e";
+
+        internal static bool KeepsBoth(Controller controller)
+        {
+            if (controller.AppliedEnchantments == null) return false;
+            var marker = Cards.FromId(KeepBothEnchantment);
+            return controller.AppliedEnchantments.Any(e => e.Card.IsSameCardAs(marker));
+        }
+
         private static long skippedNonQuiescentBoundaries;
         public static long SkippedNonQuiescentBoundaries => Interlocked.Read(ref skippedNonQuiescentBoundaries);
         private static readonly string[] Clocksworth = { "TIME_038", "TIME_038t1", "TIME_038t2", "TIME_038t3" };
@@ -115,12 +124,22 @@ namespace SabberStoneCore.Model.Rewind
                 Generic.HasDecisionPlay(game.Player1) || Generic.HasDecisionPlay(game.Player2) || !game.TaskQueue.IsQuiescent) return;
             if (transaction.Used >= transaction.Budget) { game.Rewind = null; return; }
             var controller = game.ControllerById(transaction.ControllerId);
+            transaction.KeepBoth = KeepsBoth(controller);
+            var source = game.IdEntityDic[transaction.SourceId];
+            if (transaction.KeepBoth && game.IdEntityDic.TryGetValue(source[GameTag.CREATOR], out var creator)
+                && creator.Card.Id == "END_036")
+            {
+                // Morchie's Discover can resolve both outcomes without creating timeline choice actors.
+                game.Rewind = null;
+                RunKeepBoth(game, transaction);
+                game.RefreshHistoryDisplays();
+                return;
+            }
             transaction.RewindEntityId = Entity.FromCard(controller, Cards.FromId("TIME_000tb"), zone: controller.SetasideZone).Id;
             transaction.KeepEntityId = Entity.FromCard(controller, Cards.FromId("TIME_000ta"), zone: controller.SetasideZone).Id;
             controller.Choice = new Choice(controller) { ChoiceAction = ChoiceAction.REWIND, ChoiceType = ChoiceType.GENERAL,
                 SourceId = transaction.SourceId, Choices = new List<int> { transaction.RewindEntityId, transaction.KeepEntityId } };
             transaction.OfferChoiceId = controller.Choice.DecisionId;
-            transaction.KeepBoth = controller.AppliedEnchantments?.Any(e => e.Card.Id == "END_036e") == true;
             transaction.Stage = RewindStage.Offered;
         }
 

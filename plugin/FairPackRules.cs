@@ -98,35 +98,7 @@ public static class FairPackRules
             && !rarities.Contains(Rarity.LEGENDARY)) Guarantee(rarities, Rarity.LEGENDARY);
         if (before.PacksSinceEpic == 9 && !rarities.Contains(Rarity.EPIC)) Guarantee(rarities, Rarity.EPIC);
 
-        var result = new List<string>(5);
-        var candidates = new string[pool.MaxRarityCount];
-        for (int slot = 0; slot < rarities.Length; slot++)
-        {
-            Rarity rarity = rarities[slot];
-            int cap = rarity == Rarity.LEGENDARY ? 1 : 2, count = 0;
-            string[] bucket = pool.ByRarity[rarity];
-            foreach (string id in bucket)
-            {
-                int owned = acquired(id);
-                if (owned < 0) throw new ArgumentOutOfRangeException(nameof(acquired), "Acquired count outside playset: " + id);
-                // Copies acquired under an older rarity (an epic pair later corrected to legendary) count as a full
-                // playset. This only changes draws that used to throw, so existing draws stay identical.
-                owned = Math.Min(owned, cap);
-                int inPack = 0;
-                foreach (string drawn in result) if (drawn == id) inPack++;
-                if (owned + inPack < cap) candidates[count++] = id;
-            }
-            if (count == 0)
-            {
-                foreach (string id in bucket)
-                {
-                    int inPack = 0;
-                    foreach (string drawn in result) if (drawn == id) inPack++;
-                    if (inPack < cap) candidates[count++] = id;
-                }
-            }
-            result.Add(candidates[rng.Below(count)]);
-        }
+        var result = DrawCards(pool, rarities, acquired, ref rng);
         var after = before.Copy();
         after.PacksOpened++;
         bool legendary = rarities.Contains(Rarity.LEGENDARY), epic = rarities.Contains(Rarity.EPIC);
@@ -155,6 +127,49 @@ public static class FairPackRules
         // Replace a low rarity first; if all five are the other high rarity, four still survive.
         int slot = Array.FindIndex(rarities, r => r == Rarity.COMMON || r == Rarity.RARE);
         rarities[slot < 0 ? 0 : slot] = rarity;
+    }
+
+    // Season rewards use the same lifetime duplicate protection, with their own seed stream.
+    internal static List<string> SeasonCards(string type, ulong seed, int season, int rares, int epics, Func<string, int> acquired)
+    {
+        if (rares == 0 && epics == 0) return new List<string>();
+        var rng = new PackRandom(seed, season, type + ":season");
+        var rarities = Enumerable.Repeat(Rarity.RARE, rares).Concat(Enumerable.Repeat(Rarity.EPIC, epics)).ToArray();
+        return DrawCards(GetPool(type, RuleVersion), rarities, acquired, ref rng);
+    }
+
+    private static List<string> DrawCards(Pool pool, Rarity[] rarities, Func<string, int> acquired, ref PackRandom rng)
+    {
+        var result = new List<string>(rarities.Length);
+        var candidates = new string[pool.MaxRarityCount];
+        for (int slot = 0; slot < rarities.Length; slot++)
+        {
+            Rarity rarity = rarities[slot];
+            int cap = rarity == Rarity.LEGENDARY ? 1 : 2, count = 0;
+            string[] bucket = pool.ByRarity[rarity];
+            foreach (string id in bucket)
+            {
+                int owned = acquired(id);
+                if (owned < 0) throw new ArgumentOutOfRangeException(nameof(acquired), "Acquired count outside playset: " + id);
+                // Copies acquired under an older rarity (an epic pair later corrected to legendary) count as a full
+                // playset. This only changes draws that used to throw, so existing draws stay identical.
+                owned = Math.Min(owned, cap);
+                int inPack = 0;
+                foreach (string drawn in result) if (drawn == id) inPack++;
+                if (owned + inPack < cap) candidates[count++] = id;
+            }
+            if (count == 0)
+            {
+                foreach (string id in bucket)
+                {
+                    int inPack = 0;
+                    foreach (string drawn in result) if (drawn == id) inPack++;
+                    if (inPack < cap) candidates[count++] = id;
+                }
+            }
+            result.Add(candidates[rng.Below(count)]);
+        }
+        return result;
     }
 
     private static Pool GetPool(string packType, int version, int poolVersion = 0) => Catalogue.Value.GetPool(packType, version, poolVersion);

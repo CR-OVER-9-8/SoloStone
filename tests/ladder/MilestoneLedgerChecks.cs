@@ -89,7 +89,8 @@ internal static class MilestoneLedgerChecks
                 "climb exact packs and tokens");
             Check(saved.DeckKits.Count == 1 && saved.DeckKits[0].Id == "kit:floor:gold-10" && saved.DeckKits[0].GoldCap == 3200
                 && saved.DeckKits[0].RedeemedPurchaseSequence == null, "climb kit");
-            Check(saved.OwnedCardBacks.Order().SequenceEqual(new[] { 0, LocalShop.LadderExclusiveCardBacks["Silver"], LocalShop.LadderExclusiveCardBacks["Gold"], LocalShop.LadderExclusiveCardBacks["Platinum"], LocalShop.LadderExclusiveCardBacks["Diamond"], LocalShop.LadderExclusiveCardBacks["Legend"] }.Order()), "climb five reserved backs");
+            var bonusBacks = saved.Matches.Where(m => m.BonusCardBackId > 0).Select(m => m.BonusCardBackId).Distinct();
+            Check(saved.OwnedCardBacks.Order().SequenceEqual(new[] { 0, LocalShop.LadderExclusiveCardBacks["Silver"], LocalShop.LadderExclusiveCardBacks["Gold"], LocalShop.LadderExclusiveCardBacks["Platinum"], LocalShop.LadderExclusiveCardBacks["Diamond"], LocalShop.LadderExclusiveCardBacks["Legend"] }.Concat(bonusBacks).Order()), "climb five reserved backs");
             Check(saved.Trophies.Count == 1 && saved.Trophies[0].Id == "trophy:legend" && saved.Trophies[0].MatchId == legend.Id
                 && saved.Trophies[0].Utc == legend.StartedUtc, "deterministic Legend trophy");
             Check(saved.LegendDeck != null && !saved.LegendDeck.Legacy && saved.LegendDeck.MatchId == legend.Id

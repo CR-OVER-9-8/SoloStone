@@ -6,6 +6,7 @@ internal interface ICraftingLedger
 {
     long DustBalance { get; }
     IReadOnlyDictionary<string, int> OwnedCounts();
+    IReadOnlyDictionary<string, int> MassOwnedCounts();
     int OwnedCount(string cardId);
     bool PackRevealPending { get; }
     // A Normal craft of this card would spend a held craft token instead of dust (#74).
@@ -29,7 +30,9 @@ internal sealed class LocalCraftingLedger : ICraftingLedger
     public long DustBalance => profile.DustBalance;
     public bool PackRevealPending => profile.PackRevealPending;
     public IReadOnlyDictionary<string, int> OwnedCounts() => profile.Collection;
-    public int OwnedCount(string cardId) => OwnedCounts().TryGetValue(cardId, out int count) ? count : 0;
+    // Mass disenchant enumerates physical stacks once, even when Collection displays two printings.
+    public IReadOnlyDictionary<string, int> MassOwnedCounts() => profile.StoredCollection;
+    public int OwnedCount(string cardId) => profile.OwnedCount(cardId);
     // An infinite-dust save never spends tokens (its crafts are free anyway); tokens belong to that one save and stay unspent.
     public bool CraftsWithToken(string cardId) => !profile.InfiniteDust
         && LocalCrafting.TryGetTokenRarity(cardId, out var rarity) && profile.CardTokenCount(rarity) > 0;
@@ -41,23 +44,24 @@ internal sealed class LocalCraftingLedger : ICraftingLedger
 
     public CraftPlan CommitBatch(string cardId, CraftDirection direction, int count, int expectedOwnedCount) =>
         Commit(view => LocalCrafting.PlanBatch(view, cardId, direction, count, expectedOwnedCount),
-            direction == CraftDirection.Craft ? LocalCraftOp.Craft : LocalCraftOp.Disenchant);
+            direction == CraftDirection.Craft ? LocalCraftOp.Craft : LocalCraftOp.Disenchant, cardId);
 
     public CraftPlan PlanMassDisenchant() => LocalCrafting.PlanMassDisenchant(
-        View(profile.DustBalance, profile.Collection, profile.Acquired, profile.PackRevealPending, null));
+        View(profile.DustBalance, MassOwnedCounts(), profile.Acquired, profile.PackRevealPending, null));
 
     public CraftPlan CommitMassDisenchant() => Commit(LocalCrafting.PlanMassDisenchant, LocalCraftOp.MassDisenchant);
 
-    private CraftPlan Commit(Func<CraftLedgerView, CraftPlan> plan, LocalCraftOp op)
+    private CraftPlan Commit(Func<CraftLedgerView, CraftPlan> plan, LocalCraftOp op, string cardId = null)
     {
         try
         {
-            var preview = plan(View(profile.DustBalance, profile.Collection, profile.Acquired, profile.PackRevealPending,
+            var counts = cardId == null ? MassOwnedCounts() : OwnedCounts();
+            var preview = plan(View(profile.DustBalance, counts, profile.Acquired, profile.PackRevealPending,
                 profile.InfiniteDust ? null : profile.CardTokens));
             if (!preview.Ok) return preview;
             return profile.CommitChange(next => {
                 var committed = plan(View(profile.InfiniteDust ? ProfileCatalog.UnlimitedDust : next.DustBalance,
-                    next.Collection.ToDictionary(card => card.Id, card => card.Count),
+                    cardId == null ? next.Collection.ToDictionary(card => card.Id, card => card.Count) : LocalProfile.OwnedCollection(next),
                     next.Collection.ToDictionary(card => card.Id, card => card.Acquired), next.PackRevealPending,
                     profile.InfiniteDust ? null : next.CardTokens));
                 if (!committed.Ok) throw new InvalidOperationException(committed.Error);
@@ -66,6 +70,8 @@ internal sealed class LocalCraftingLedger : ICraftingLedger
                     throw new InvalidOperationException("Invalid craft token plan.");
                 var receiptOp = committed.TokenRarity.HasValue ? LocalCraftOp.TokenCraft : op;
                 if (committed.TokenRarity.HasValue) LocalCrafting.SpendToken(next.CardTokens, committed.TokenRarity.Value);
+                if (op == LocalCraftOp.Disenchant)
+                    committed.Cards = LocalCrafting.DebitCopies(next.Collection, LocalCrafting.SalePrintings(cardId, 0), count: -committed.Cards.Single().CountDelta);
                 var cardsById = next.Collection.ToDictionary(card => card.Id, StringComparer.Ordinal);
                 foreach (var delta in committed.Cards)
                 {

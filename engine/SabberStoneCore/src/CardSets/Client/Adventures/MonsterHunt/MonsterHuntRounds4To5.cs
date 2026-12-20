@@ -33,7 +33,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
 
             register(48600, "GILA_BOSS_41h", Empty);
             register(48597, "GILA_BOSS_41p", card => Effect(card, new CustomTask((g, c, s, t, stack) => {
-                foreach (var attacker in BoardMinions(c))
+                // Retail randomizes which minion attacks next, not only each attack's target.
+                foreach (var attacker in BoardMinions(c).Shuffle(g.Random))
                 {
                     if (g.State == State.COMPLETE) break;
                     if (attacker.Zone != attacker.Controller.BoardZone || attacker.ToBeDestroyed || attacker.AttackDamage <= 0) continue;

@@ -18,10 +18,12 @@ namespace SabberStoneCore.Actions
         internal const GameTag DeathPasses = (GameTag)31368;
         internal const GameTag PreparationDepth = (GameTag)31369;
         public const GameTag HalveHeroDamage = (GameTag)31370;
+        internal const GameTag PreventHeroDamage = (GameTag)31371;
+        internal const GameTag AttackEntryDepth = (GameTag)31373;
         // Unnamed client tag. The card data puts it on Fyrakk the Blazing, Captain Crowley, Tortolla, The Great Dracorex, Razidir and
         // some spells and locations; its meaning is unknown and it is not fire immunity, so no rule reads it. Silence still clears it.
         public const GameTag Tag4128 = (GameTag)4128;
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= 31370;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= 31373;
 
         private static bool Active(Minion minion) => !minion.IsSilenced && !minion.Untouchable;
         public static bool IgnoresTaunt(ICharacter source) => IgnoresTaunt(source.Controller);
@@ -43,6 +45,16 @@ namespace SabberStoneCore.Actions
         public static int AttackLimit(ICharacter source) => source[GameTag.MEGA_WINDFURY] > 0
             || source is Hero { Weapon: not null } hero && hero.Weapon[GameTag.MEGA_WINDFURY] > 0 ? 4 : source.HasWindfury ? 2 : 1;
 
+        // An attack's own pre-hit spends its allowance if it kills the defender before contact.
+        internal static void HitBeforeCombat(Game game, IPlayable source, int damage)
+        {
+            var attack = game.CurrentEventData;
+            if (attack?.EventTarget is ICharacter defender && defender.TakeDamage(source, damage) > 0
+                && defender.Health <= 0)
+                attack.LethalPreAttackHit = true;
+            game.DeathProcessingAndAuraUpdate();
+        }
+
         // Fyrakk the Blazing: "Immune to Fire spells." It is his text, not a tag, so silence switches it off.
         public static bool PreventsFire(CardType sourceType, int school, ICharacter target) =>
             sourceType == CardType.SPELL && school == 2
@@ -61,6 +73,13 @@ namespace SabberStoneCore.Actions
             }
             return (int)Math.Min(int.MaxValue, Math.Min(int.MaxValue, Math.Max(0L, damage + addition)) * multiplier);
         }
+
+        // Blur prevents the whole hit, including Armor, without granting Immune.
+        internal static bool PreventsHeroDamage(Hero hero) =>
+            hero?.AppliedEnchantments?.Any(e => e.Card[PreventHeroDamage] != 0) == true;
+
+        // The prevention rides on the enchantment actor itself (no Enchant effects), so headless games must keep it.
+        internal static bool RetainActor(Card card) => card[PreventHeroDamage] != 0;
 
         // Bolf redirects the remaining hit in PREDAMAGE. Leave its amount intact, regardless of the minions' play order.
         // Otherwise Animated Armor caps the whole hit, including the portion absorbed by Armor.

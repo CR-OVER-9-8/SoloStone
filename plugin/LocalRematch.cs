@@ -17,7 +17,9 @@ internal static class LocalRematch
         int depth, NpcLegendField legend, double? placementRating = null, bool classic = false, bool wild = false)
     {
         var ladder = classic ? profile.ClassicLadder : wild ? profile.WildLadder : profile.Ladder;
-        int? legendNumber = ladder.LegendReached && legend != null ? legend.LegendNumber(ladder.Rating, matches.Count) : (int?)null;
+        string format = classic ? LocalProfile.ClassicFormat : wild ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
+        int? legendNumber = profile.CurrentLegendNumber(format)
+            ?? (ladder.LegendReached ? legend?.LegendNumber(ladder.Rating, matches.Count) : null);
         // The save's NPC difficulty shapes every ladder pick and rematch (NpcDifficulty.cs); Hard is today's matchmaker.
         return new MatchRequest(profile.NpcProfileSeed, matches.Count, ladder.StarIndex, placementRating ?? ladder.Rating, legendNumber,
             matches.Skip(Math.Max(0, matches.Count - depth)).Select(match => Past(match, decks, placementRating.HasValue)),

@@ -14,7 +14,7 @@ using Zone = SabberStoneCore.Enums.Zone;
 using Tag = PegasusGame.Tag;
 using Spell = SabberStoneCore.Model.Entities.Spell;
 
-// Summoned/Casts When Drawn leave the drawer's hand through SETASIDE. The native client binds a card's actor when it
+// Successful Summoned When Drawn cards can move straight from deck to board. The native client binds a card's actor when it
 // processes the zone move, so every such card must carry its identity before it reaches PLAY/GRAVEYARD, from both
 // seats, with room, a full board and a full hand.
 internal static class DrawRevealProof
@@ -106,7 +106,7 @@ internal static class DrawRevealProof
         {
             var h = new NativeHistory(); using (var s = new MemoryStream(Convert.FromBase64String(packet.Base64))) h.Deserialize(s);
             if (show < 0 && h.List.Any(e => e.HasShowEntity && e.ShowEntity.Entity == id)) show = index;
-            if (trigger < 0 && h.List.Any(e => e.HasPowerStart && e.PowerStart.Source == id && e.PowerStart.TriggerKeyword == (int)GameTag.TOPDECK)) trigger = index;
+            if (trigger < 0 && h.List.Any(e => e.HasPowerStart && e.PowerStart.Source == id && e.PowerStart.TriggerKeyword is (int)GameTag.TOPDECK or 3128)) trigger = index;
             index++;
         }
         return trigger >= 0 && show != trigger ? $"draw SHOW in packet {show}, TOPDECK block in packet {trigger}" : null;
@@ -123,7 +123,10 @@ internal static class DrawRevealProof
         int show = wire.FindIndex(e => e.HasShowEntity && e.ShowEntity.Entity == id);
         int hand = wire.FindIndex(e => e.HasTagChange && e.TagChange.Entity == id && e.TagChange.Tag == (int)GameTag.ZONE
             && e.TagChange.Value == (int)Zone.HAND);
-        if (show < 0 || hand < show) return $"draw SHOW at {show} must precede the HAND move at {hand}";
+        int trigger = wire.FindIndex(e => e.HasPowerStart && e.PowerStart.Source == id
+            && (int)e.PowerStart.Type == (int)BlockType.TRIGGER && e.PowerStart.TriggerKeyword is (int)GameTag.TOPDECK or 3128);
+        bool direct = trigger >= 0 && wire[trigger].PowerStart.TriggerKeyword == 3128 && hand < 0;
+        if (show < 0 || !direct && hand < show) return $"draw SHOW at {show} must precede the HAND move at {hand}";
         var snapshot = wire[show].ShowEntity;
         if (!leaves)
             return Value(snapshot, GameTag.REVEALED) != 0 || opponent && !string.IsNullOrEmpty(snapshot.Name)
@@ -131,15 +134,19 @@ internal static class DrawRevealProof
         if (snapshot.Name != card || Value(snapshot, GameTag.REVEALED) != 1 || Value(snapshot, GameTag.ZONE) != (int)Zone.DECK)
             return $"draw SHOW must name {card} with REVEALED=1 at ZONE=DECK before the HAND move, got name='{snapshot.Name}' "
                 + $"REVEALED={Value(snapshot, GameTag.REVEALED)} ZONE={Value(snapshot, GameTag.ZONE)}";
-        int trigger = wire.FindIndex(hand, e => e.HasPowerStart && e.PowerStart.Source == id
-            && (int)e.PowerStart.Type == (int)BlockType.TRIGGER && e.PowerStart.TriggerKeyword == (int)GameTag.TOPDECK);
-        if (trigger < 0) return "TOPDECK trigger must follow the HAND move";
+        if (trigger <= (direct ? show : hand)) return "When-drawn trigger must follow its draw";
         int depth = 0;
         for (int at = trigger + 1; at < wire.Count; at++)
         {
             var e = wire[at];
             if (e.HasPowerStart) depth++;
             if (e.HasPowerEnd && depth-- == 0) break;
+            if (direct)
+            {
+                if (e.HasTagChange && e.TagChange.Entity == id && e.TagChange.Tag == (int)GameTag.ZONE
+                    && e.TagChange.Value == (int)Zone.PLAY) return null;
+                continue;
+            }
             if (e.HasTagChange && e.TagChange.Entity == id && e.TagChange.Tag == (int)GameTag.ZONE && e.TagChange.Value != (int)Zone.HAND
                 || e.HasShowEntity && e.ShowEntity.Entity == id && Value(e.ShowEntity, GameTag.ZONE) is not (0 or (int)Zone.HAND)
                 || e.HasHideEntity && e.HideEntity.Entity == id || e.HasChangeEntity && e.ChangeEntity.Entity == id)

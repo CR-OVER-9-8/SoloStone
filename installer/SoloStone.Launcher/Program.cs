@@ -93,7 +93,9 @@ namespace SoloStone
                     if (o.Command != "uninstall") WindowsSandbox.CheckHost(o.Root);
                     o.ValidatePreviewRoot();
                 }
-                // Status only reads. Setup has no journal, and uninstall removes whatever a journal names.
+                // Uninstall can discard a release update, but needs the install record to finish a save restore.
+                if(o.Command=="uninstall" && engine.RestorePending) engine.FinishRestore();
+                // Status only reads. Setup has no journal.
                 if(o.Sandbox==null && o.Command!="setup" && (o.Command!="uninstall" || engine.Journal?.ClientSwap!=null) && o.Command!="status" && o.Command!="settings") {
                     // A helper now owns the journal and is waiting for this process to exit. Going on would race it.
                     if(engine.Resume()==ResumeOutcome.HandedOff) { progress(Messages.UpdateFinishing); return 0; }
@@ -146,6 +148,7 @@ namespace SoloStone
                 if(o.Command=="update") return RunUpdate(o,engine,progress);
                 if(o.Command=="upgrade-client") {
                     WindowsHost.RequireIdle(o.Root);
+                    engine.FinishRestore(); // The client copy is replaced, so a pending restore must finish first.
                     var upgraded=ClientUpgrade.Upgrade(new ClientUpgradeOptions { Root=o.Root, Source=o.Source, Bundle=bundle, SaveRoot=WindowsHost.SaveRoot,
                         Registered=WindowsHost.RegisteredFolders(), Check=facts=>CheckFolder(facts,o,WindowsHost.IdleFailures(o.Root)),
                         AcceptedWarning=o.AcceptWarning, AllowNoRollback=o.NoRollback, Progress=progress });
@@ -158,11 +161,13 @@ namespace SoloStone
                 }
                 if(o.Command=="delete-client-backup") {
                     WindowsHost.RequireIdle(o.Root,maintenance:true);
+                    engine.FinishRestore(); // Deleting the only other client copy must not strand a pending restore.
                     long freed=ClientUpgrade.DeleteBackup(o.Root,WindowsHost.RegisteredFolders());
                     progress("Deleted previous client backup copy (freed "+ClientUpgrade.Gb(freed)+").");
                     return 0;
                 }
                 if(o.Command=="rollback") {
+                    engine.FinishRestore(); // Rollback swaps release files, so a pending restore must finish first.
                     var result=engine.Rollback();
                     if(result.Outcome==RollbackOutcome.NoPrevious && ClientUpgrade.BackupInfo(o.Root)?.CanRestore==true) {
                         WindowsHost.RequireIdle(o.Root);
@@ -171,10 +176,20 @@ namespace SoloStone
                         progress("Rolled back client copy to Hearthstone "+restored.RestoredVersion+".");
                         return 0;
                     }
-                    progress(result.Message);
+                    progress(result.Outcome==RollbackOutcome.SaveSchemaTooNew && result.BackupId!=null
+                        ? result.Message+" Run restore-backup --id "+result.BackupId+" --rollback to continue."
+                        : result.Message);
                     return result.Outcome==RollbackOutcome.Done?0:1;
                 }
-                if(o.Command=="restore-backup") { progress(engine.RestoreBackup(o.BackupId).Message); return 0; }
+                if(o.Command=="backup-saves") {
+                    var saved=o.OutFolder!=null?engine.BackupSavesToFile(record,o.OutFolder):engine.BackupSaves(record);
+                    progress(saved.Message); return 0;
+                }
+                if(o.Command=="restore-backup") {
+                    var restored=o.FilePath!=null?engine.RestoreSavesFromFile(o.FilePath)
+                        :o.RollbackBackup?engine.RestoreRollbackBackup(o.BackupId):engine.RestoreBackup(o.BackupId);
+                    progress(restored.Message); return 0;
+                }
                 WindowsHost.RequireIdle(o.Root,maintenance:o.Command=="uninstall");
                 if(o.Command=="launch") return WindowsHost.Launch(record,bundle,engine,o.AcceptWarning,progress,o.Sandbox);
                 ConfigRepair.ResumeBackup(record); // Before uninstall removes either form of protection.
@@ -241,6 +256,7 @@ namespace SoloStone
         static int RunUpdate(Options o,UpdateEngine engine,Action<string> progress) {
             var service=new UpdateService(o.Root,UpdateConfig.Compiled(),new WebHttp(),engine);
             if(o.CheckOnly) { progress(service.Check(CancellationToken.None).Message); return 0; }
+            engine.FinishRestore(); // A pending restore must finish before release files move.
             var result=service.Apply(o.AcceptWarning,CancellationToken.None,source:o.Source);
             progress(result.Outcome==UpdateOutcome.NeedsClientUpgrade?result.Message+" Run update --source <folder> to continue.":result.Message);
             return result.Outcome==UpdateOutcome.Failed || result.Outcome==UpdateOutcome.Refused || result.Outcome==UpdateOutcome.NeedsConfirmation || result.Outcome==UpdateOutcome.NeedsClientUpgrade?1:0;

@@ -178,7 +178,7 @@ namespace SabberStoneCore.Loader
             switch (id)
             {
                 case "CS2_102_H3": return "CS2_102";
-                case "EX1_tk9b": return "EX1_158t";
+                case "EX1_tk9b": return "EX1_tk9";
                 case "CS2_073_puzzle": return "CS2_073";
                 case "CS2_103_Puzzle": return "CS2_103";
                 case "CS2_103e2_Puzzle": return "CS2_103e2";
@@ -193,7 +193,7 @@ namespace SabberStoneCore.Loader
             if (game?.FormatType != FormatType.FT_CLASSIC || card == null) return card;
             if (ScopedCards.TryGetValue(card.Id, out var variant)) return variant;
             if (Contains(card.Id)) return card;
-            if (card.Id == "EX1_158t" && Contains("VAN_EX1_tk9b")) return Cards.FromId("VAN_EX1_tk9b");
+            if (card.Id == "EX1_158t" && Contains("VAN_EX1_tk9")) return Cards.FromId("VAN_EX1_tk9");
             string id = "VAN_" + card.Id;
             if (Contains(id)) return ScopedCards.TryGetValue(id, out var scoped) ? scoped : Cards.FromId(id);
             for (int i = 0; i < HeroPowers.Length; i++)
@@ -235,10 +235,8 @@ namespace SabberStoneCore.Loader
                 ClassicCardRules.Apply(card);
                 card.ExcludeFromLegacyRandomPools = true;
                 if (card.Id == "VAN_EX1_571")
-                    card.Power = new Power { PowerTask = ComplexTask.Create(
-                        new SummonTask(card: cards["VAN_EX1_tk9"], amount: 3, addToStack: true),
-                        new SetGameTagTask(GameTag.CHARGE, 1, EntityType.STACK)) };
-                if (card.Id == "VAN_EX1_tk9")
+                    card.Power = new Power { PowerTask = new SummonTask(card: cards["VAN_EX1_tk9b"], amount: 3) };
+                if (card.Id == "VAN_EX1_tk9b")
                     card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                         SingleTask = new DestroyTask(EntityType.SOURCE) } };
             }

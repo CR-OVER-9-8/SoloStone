@@ -30,7 +30,7 @@ internal static class DeckCosmeticsSaveTests
     }
 
     // Mirrors native CollectionManager.AddDeck: the working and base decks are built from the created header.
-    private static CollectionDeck FromHeader(NetCache.DeckHeader header) => new CollectionDeck {
+    internal static CollectionDeck FromHeader(NetCache.DeckHeader header) => new CollectionDeck {
         ID = header.ID, Type = header.Type, Name = header.Name, HeroCardID = header.Hero, HeroOverridden = header.HeroOverridden,
         CosmeticCoinID = header.CosmeticCoin, RandomCoinUseFavorite = header.RandomCoinUseFavorite, CardBackID = header.CardBack,
         SeasonId = header.SeasonId, BrawlLibraryItemId = header.BrawlLibraryItemId, NeedsName = header.NeedsName,

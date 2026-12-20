@@ -90,7 +90,9 @@ namespace SabberStoneCore.Enums
         DARK_GIFT_GIVEN,
         SHATTER,
         HEAL_INTENT,
-        LAST_MANA_SPENT
+        LAST_MANA_SPENT,
+        /// <summary>Spellburst: fires once after the owner's controller casts a spell, then the keyword is spent.</summary>
+        SPELLBURST
 	}
 
 	/// <summary>

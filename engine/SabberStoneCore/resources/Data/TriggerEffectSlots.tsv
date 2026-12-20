@@ -1,0 +1,20 @@
+# SoloStone trigger-effect slot data (retail 2024-2026 XML traces; implemented cards with an empty slot 0).
+# One row per observed (card, effect_index, trigger_keyword); the loader defaults a card's block to the busiest slot.
+# card	effect_index	trigger_keyword	prefab	count
+BE_055t	1	0	BEFX_Archeadas_BuffImpact_Weapon_Super.prefab:06f50667ddc420f408ee54502f6940eb	15
+BE_557e2	1	0	BE_557_Setesh_Deathrattle_Super.prefab:c96f5a727535a544b91cc3da7dd5e8a4	50
+CATA_139	1	0	CATAFX_Wickerfang_ColossalLimb_OverrideSpawn.prefab:8b7ad9a1d87b0754c98cd66be125fd58	2
+CATA_139	4	32	CATAFX_WickerFang_Base_BuffImpact_Super.prefab:f7184d8bbdd73834fbd62326204b06bd	3
+CATA_139	5	0	CATAFX_WickerFang_Base_BuffImpact_Super.prefab:f7184d8bbdd73834fbd62326204b06bd	12
+CATA_154	1	0	CATAFX_Sinestra_ColossalLimb_OverrideSpawn.prefab:327a8b70e74307c48a550403b411ce09	1
+CATA_155	3	0	CATA_155_ArisenOnyxia_Fab_OverrideSpawn_Super.prefab:08f73a8b14156ec4ab1fd91f40eda026	6
+CATA_726	4	0	CATAFX_ChogallMastermind_ColossalLimb_OverrideSpawn.prefab:4ea391f63c875934c828765eacd2f7cb	1
+EDR_494	1	217	ReuseFX_Shadow_SpawnToHand_Super.prefab:a9d757d1dd2445340b973453f552679a	2
+EDR_819	1	217	EDRFX_Ursoc_Overridespawn.prefab:823d1919739c8a441a859b1bbbec8a80	4
+FIR_929	1	217	ReuseFX_Fire_BuffImpact_Small_Super.prefab:7f60852994db52249a8f462397b2c72a	12
+ICC_314t1	1	217	Frostmourne_OverrideSpawn.prefab:f899391938833d449a884561cf135d0e	3
+LOOT_420	1	32	Skull_of_the_Manari_FX.prefab:14fd56c1332832d47ae5aa201488f9d3	16
+TRL_901	1	32	Nature_Targeted_Heal_Minion_Paw_FX.prefab:3dcd14b24f512c84fb7ac2a5ee3a7041	1
+BE_703	1	217	BE_703_FAB_SpawnToHand_Super.prefab:a3e243ad62663344aa872b1549bca26b	4
+EDR_891	1	217	ReuseFX_Fel_Fire_OverrideSpawn_RuneCircle_Hop_Super.prefab:1ba04d9e14391484ab6316323add5aa4	49
+TLC_468	2	217	ReuseFX_Tar_OverrideSpawn_Super.prefab:39a9206ab5815bf4ea487188b3884df7	3

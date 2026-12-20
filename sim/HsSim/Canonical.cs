@@ -150,12 +150,12 @@ public static class Canonical
         });
     }
 
-    public static string State(Game game) => State(game, includeDeathrattle: true);
+    public static string State(Game game) => State(game, recorded: false);
 
     // Published replay schemas use the original ledger fields for their state fingerprint.
-    internal static string RecordedState(Game game) => State(game, includeDeathrattle: false);
+    internal static string RecordedState(Game game) => State(game, recorded: true);
 
-    private static string State(Game game, bool includeDeathrattle)
+    private static string State(Game game, bool recorded)
     {
         var text = new StringBuilder();
         IEnumerable<IEntity> entities = new IEntity[] { game, game.Player1, game.Player2 }
@@ -167,9 +167,12 @@ public static class Canonical
             var keys = entity.Card.Tags.Keys.Concat(entity.NativeTags.Keys).Concat(AuraKeys(entity)).Distinct();
 #if SOURCE_ENGINE
             // Existing recorded fingerprints included this counter only in Monster Hunt.
-            if (!includeDeathrattle && entity is Controller && !game.MonsterHunt)
+            if (recorded && entity is Controller && !game.MonsterHunt)
                 keys = keys.Where(tag => tag != SabberStoneCore.Actions.CardClassRules.NonRogueHandEntries);
 #endif
+            // Ignore visibility assigned to a specific enchantment actor in published fingerprints.
+            if (recorded && entity is Enchantment && !entity.Card.Tags.ContainsKey(GameTag.ENCHANTMENT_INVISIBLE))
+                keys = keys.Where(tag => tag != GameTag.ENCHANTMENT_INVISIBLE);
             var tags = keys.OrderBy(tag => (int)tag)
                 .Select(tag => new KeyValuePair<GameTag, int>(tag, entity[tag])).Where(pair => pair.Value != 0)
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
@@ -186,7 +189,7 @@ public static class Canonical
         }
 #if SOURCE_ENGINE
         if (game.HistoryFacts.HasConsumers)
-            text.Append("|history-facts-v1:").Append(game.HistoryFacts.CanonicalText(includeDeathrattle)).Append('\n');
+            text.Append("|history-facts-v1:").Append(game.HistoryFacts.CanonicalText(includeDeathrattle: !recorded)).Append('\n');
 #endif
         return text.ToString();
     }

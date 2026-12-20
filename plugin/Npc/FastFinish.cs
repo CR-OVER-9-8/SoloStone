@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // actions instead of passing with ready attackers and unspent mana. One action per decision (the runner calls back after
 // each action). A pure function of the fair view and its legal actions: no clock, stable tie-breaks on entity ids; the
 // only simulation is the fair view's own deterministic one-ply Apply. Live only: NativeMatch.NpcFallback calls it for
-// reason clock-cut/fast-finish; the harness and corpus never reach this path, and a search that finishes normally never
+// reason clock-cut/turn-nodes/fast-finish; the harness and corpus never reach this path, and a search that finishes normally never
 // does either.
 public static class FastFinish
 {
@@ -18,7 +18,7 @@ public static class FastFinish
     public const string Reason = "fast-finish";
     public const string Attack = "attack", Mana = "mana", None = "none";
 
-    public static bool Applies(string reason) => reason == "clock-cut" || reason == Reason;
+    public static bool Applies(string reason) => reason == "clock-cut" || reason == "turn-nodes" || reason == Reason;
 
     // Attacks first (visible lethal, favourable trades, face, then Taunt-forced), then obvious mana, else null (none:
     // END_TURN). A pending choice returns null with kind null.
@@ -30,7 +30,7 @@ public static class FastFinish
         // A pending choice (Discover, Choose One, mulligan) is never answered here: kind null, the caller decides.
         if (actions.Any(a => a.Type == PlayerTaskType.CHOOSE)) { kind = null; return null; }
         var facts = state.Facts;
-        var attack = ChooseAttack(facts, actions, state.FallbackUsesEvaluator);
+        var attack = ChooseAttack(state, actions);
         if (attack != null) { kind = Attack; return attack; }
         var mana = ChooseMana(state, facts, actions);
         if (mana != null) { kind = Mana; return mana; }
@@ -77,9 +77,13 @@ public static class FastFinish
     internal static bool Favourable(FairCard attacker, FairCard target) =>
         Kills(attacker, target) && (!Dies(attacker, target) || attacker.Type != CardType.HERO && Value(target) > Value(attacker));
 
+    private static bool HeroSurvives(FairPlayer player) =>
+        player.Hero.Health > 0 && player.PlayState != PlayState.LOST && player.PlayState != PlayState.TIED;
+
     // shells: killing a harmless payoff body is no trade, it hands the owner the payoff (death-chip).
-    private static BotAction ChooseAttack(FairFacts facts, BotAction[] actions, bool shells)
+    private static BotAction ChooseAttack(FairBotState state, BotAction[] actions)
     {
+        var facts = state.Facts;
         var own = new Dictionary<int, FairCard>();
         foreach (var card in facts.Own.Board.Concat(new[] { facts.Own.Hero })) if (card.EntityId != 0) own[card.EntityId] = card;
         var enemy = new Dictionary<int, FairCard>();
@@ -89,28 +93,55 @@ public static class FastFinish
             && own.ContainsKey(a.Source) && own[a.Source].Attack > 0 && (a.Target == face || enemy.ContainsKey(a.Target))).ToArray();
         if (attacks.Length == 0) return null;
         FairCard Attacker(BotAction a) => own[a.Source];
+        bool KeepsHeroAlive(BotAction attack)
+        {
+            try { return HeroSurvives(state.Apply(attack).Facts.Own); }
+            catch (Exception error) when (!(error is OutOfMemoryException)) { return false; }
+        }
 
         // 1. Visible lethal: the legal face swings together reach the opponent's health + armour.
         var faceSwings = attacks.Where(a => a.Target == face).ToArray();
         long faceDamage = faceSwings.GroupBy(a => a.Source).Sum(g => (long)Attacker(g.First()).Attack * AttacksLeft(Attacker(g.First())));
-        if (faceSwings.Length > 0 && faceDamage >= (long)facts.Opponent.Hero.Health + facts.Opponent.Hero.Armor)
-            return faceSwings.OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source).First();
+        long enemyLife = (long)facts.Opponent.Hero.Health + facts.Opponent.Hero.Armor;
+        if (faceSwings.Length > 0 && faceDamage >= enemyLife) {
+            BotAction progress = null;
+            foreach (var hit in faceSwings.OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source)) {
+                try {
+                    var next = state.Apply(hit);
+                    var after = next.Facts;
+                    if (!HeroSurvives(after.Own)) continue;
+                    if (after.Opponent.PlayState == PlayState.LOST) return hit;
+                    if (progress == null && !next.HasPendingChoice && after.Opponent.EffectiveLife < facts.Opponent.EffectiveLife)
+                        progress = hit;
+                }
+                catch (Exception error) when (!(error is OutOfMemoryException)) { }
+            }
+            if (progress != null) return progress;
+        }
 
         // 2. Favourable trades, highest-value victim first; survivors before even trades, cheapest attacker first.
-        var trade = attacks.Where(a => a.Target != face && Favourable(Attacker(a), enemy[a.Target])
-                && !(shells && DeckPlanEvaluator.ChipFree(enemy[a.Target])))
+        var trade = attacks.Where(a => a.Target != face && !enemy[a.Target].PassiveCantAttack && Favourable(Attacker(a), enemy[a.Target])
+                && !(state.FallbackUsesEvaluator && DeckPlanEvaluator.ChipFree(enemy[a.Target])))
             .OrderByDescending(a => Value(enemy[a.Target])).ThenBy(a => Dies(Attacker(a), enemy[a.Target]) ? 1 : 0)
-            .ThenBy(a => Value(Attacker(a))).ThenBy(a => a.Source).ThenBy(a => a.Target).FirstOrDefault();
+            .ThenBy(a => Value(Attacker(a))).ThenBy(a => a.Source).ThenBy(a => a.Target).FirstOrDefault(KeepsHeroAlive);
         if (trade != null) return trade;
 
-        // 3. Face with every attacker that can reach it (no Taunt in the way), biggest first.
-        var hit = faceSwings.OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source).FirstOrDefault();
-        if (hit != null) return hit;
+        // 3. Nonlethal face damage, biggest first. Preserve Stealth and check public attack effects.
+        if (facts.OpponentSecretCount == 0) {
+            foreach (var hit in faceSwings.Where(a => !Attacker(a).Stealth).OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source)) {
+                try {
+                    var next = state.Apply(hit);
+                    if (!next.HasPendingChoice && KeepsBoardOnFaceHit(facts, next.Facts)) return hit;
+                }
+                catch (Exception error) when (!(error is OutOfMemoryException)) { }
+            }
+        }
 
         // 4. A Taunt is in the way: hit it when the attacker survives (chip) or the ready attackers together clear it.
-        //    A hero never swings into a counterattack that kills it.
+        //    Count only swings the hero survives when estimating the clear.
         var taunts = attacks.Where(a => a.Target != face && enemy[a.Target].Taunt
-            && !(Attacker(a).Type == CardType.HERO && Dies(Attacker(a), enemy[a.Target]))).ToArray();
+            && !(Attacker(a).Type == CardType.HERO && Dies(Attacker(a), enemy[a.Target])))
+            .Where(KeepsHeroAlive).ToArray();
         bool Clears(int target)
         {
             var defender = enemy[target];
@@ -158,6 +189,12 @@ public static class FastFinish
         }
         return null;
     }
+
+    internal static bool KeepsBoardOnFaceHit(FairFacts before, FairFacts after) =>
+        HeroSurvives(after.Own)
+        && after.Opponent.EffectiveLife < before.Opponent.EffectiveLife
+        && after.Opponent.Board.Count == before.Opponent.Board.Count && after.Opponent.Hand.Count == before.Opponent.Hand.Count
+        && KeepsBoard(before, after);
 
     // Every friendly minion before the play is still on board, no weaker.
     internal static bool KeepsBoard(FairFacts before, FairFacts after)

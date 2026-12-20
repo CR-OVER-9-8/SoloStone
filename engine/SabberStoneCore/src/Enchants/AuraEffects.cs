@@ -129,6 +129,14 @@ namespace SabberStoneCore.Enchants
 
         internal int SetValue(GameTag tag) => SetValue(_setEffects, tag);
 
+        internal bool HasSet(GameTag tag)
+        {
+            if (_setEffects != null)
+                foreach (var effect in _setEffects)
+                    if (effect.Tag == tag) return true;
+            return false;
+        }
+
         internal void Set(GameTag tag, int value, int source, bool remove = false)
         {
             if (Type == CardType.LOCATION && tag != GameTag.CARD_COSTS_HEALTH && tag != GameTag.ECHO) return;
@@ -150,8 +158,9 @@ namespace SabberStoneCore.Enchants
                 case GameTag.CANT_BE_TARGETED_BY_SPELLS: _data[2] += delta; break;
                 case GameTag.CANNOT_ATTACK_HEROES when Type == CardType.HERO: _data[4] += delta; break;
                 case GameTag.HEALTH_MINIMUM: break;
-                // Presentation flags live only in the SET list; the entity indexer reads them from there.
-                case GameTag.LUNAHIGHLIGHTHINT: break;
+                // Presentation and freeze-immunity flags live only in the SET list; callers read them via SetValue.
+                case GameTag.LUNAHIGHLIGHTHINT:
+                case GameTag.CANT_BE_FROZEN: break;
                 default: this[tag] += delta; break;
             }
         }
@@ -236,6 +245,35 @@ namespace SabberStoneCore.Enchants
 		{
 			get => Type == CardType.MINION && _data[9] > 0;
 			set => _data[9] = value ? 1 : 0;
+		}
+
+		// External (aura) Stealth, Dungeon Run's Cloak of Invisibility: a counter over the owner's whole board.
+		public bool Stealth
+		{
+			get => StealthCount > 0;
+			set => StealthCount = value ? 1 : 0;
+		}
+
+		internal int StealthCount
+		{
+			get => Type == CardType.MINION && _data.Length > MinionLength + 3 ? _data[MinionLength + 3] : 0;
+			set
+			{
+				if (Type != CardType.MINION) return;
+				// Old snapshot arrays have no Stealth slot; grow only when used.
+				if (_data.Length <= MinionLength + 3) Array.Resize(ref _data, MinionLength + 4);
+				_data[MinionLength + 3] = value;
+			}
+		}
+
+		// The slot an external Stealth effect counts in, grown on first use so ref-returning appliers can increment it.
+		internal ref int StealthSlot
+		{
+			get
+			{
+				if (_data.Length <= MinionLength + 3) Array.Resize(ref _data, MinionLength + 4);
+				return ref _data[MinionLength + 3];
+			}
 		}
 
 		// Only for Hero entities
@@ -432,6 +470,8 @@ namespace SabberStoneCore.Enchants
                 hash.Append(";combat:").Append(data[legacyLength]).Append(',').Append(data[legacyLength + 1]);
             if (Type == CardType.MINION && data.Length > MinionLength + 2 && data[MinionLength + 2] != 0)
                 hash.Append(";poison:").Append(data[MinionLength + 2]);
+            if (Type == CardType.MINION && data.Length > MinionLength + 3 && data[MinionLength + 3] != 0)
+                hash.Append(";stealth:").Append(data[MinionLength + 3]);
             HashSets(hash, _setEffects);
 			hash.Append("]");
 			return hash.ToString();
@@ -549,6 +589,8 @@ namespace SabberStoneCore.Enchants
 						return _extraBattlecryAndCombo > 0 ? 1 : 0;
 					case GameTag.SPELLPOWER:
 						return _spellPower;
+					case GameTag.STEADY_SHOT_CAN_TARGET:
+						return AuraEffects.SetValue(_setEffects, t) > 0 ? 1 : 0;
 					default:
 						return 0;
 				}
@@ -605,7 +647,16 @@ namespace SabberStoneCore.Enchants
 		}
 
         internal void Set(GameTag tag, int value, int source, bool remove = false)
-            => this[tag] = Count(tag) + AuraEffects.UpdateSet(ref _setEffects, tag, source, value, remove);
+        {
+            int delta = AuraEffects.UpdateSet(ref _setEffects, tag, source, value, remove);
+            if (tag == GameTag.STEADY_SHOT_CAN_TARGET)
+            {
+                if (delta != 0)
+                    _sendHistory?.Invoke(PowerHistoryBuilder.TagChange(_controllerEntityId, tag, AuraEffects.SetValue(_setEffects, tag) > 0 ? 1 : 0));
+                return;
+            }
+            this[tag] = Count(tag) + delta;
+        }
 
         internal int Count(GameTag tag) => tag == GameTag.CHOOSE_BOTH ? _chooseBoth
             : tag == GameTag.HEALING_DOES_DAMAGE ? _restoreToDamage

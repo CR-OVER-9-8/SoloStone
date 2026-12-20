@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
-            ColossalRules.Declare(card, "CATA_432t1", "CATA_432t2", "CATA_432t3", "CATA_432t4");
+            ColossalRules.DeclareLayout(card, new[] { 1, 0, 2, -1 }, "CATA_432t2", "CATA_432t4", "CATA_432t3", "CATA_432t1");
             card.Power = new Power();
         }
 

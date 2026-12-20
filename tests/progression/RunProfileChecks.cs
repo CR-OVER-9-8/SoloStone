@@ -25,13 +25,307 @@ internal static class RunProfileChecks
         string.Join(",", s.ChosenBuckets),
         s.Offer == null ? "-" : s.Offer.Kind + ":" + string.Join(";", s.Offer.Options.Select(o => o.BucketId + "/" + o.Title + "=" + string.Join(",", o.Cards))), s.RunEndSeen);
 
+    internal static RunDefinition Paused(RunDefinition definition) => ShippedRuns.Paused(definition);
+
+    // Exercise the plugin catalog and real save transactions. Only this test assembly embeds the book.
+    private static void ChapterProgress(string dir)
+    {
+        var book = RunCatalog.ForAdventure(9800);
+        var dungeon = RunCatalog.ForScenario(2663);
+        var hunt = RunCatalog.ForScenario(2706);
+        Check(book != null && RunCatalog.ForScenario(9801) == book && RunCatalog.ForScenario(9802) == book
+            && RunCatalog.ForScenario(0) == null && RunCatalog.ForScenario(9899) == null
+            && dungeon.Id == "loot" && hunt.Id == "gil" && RunCatalog.ForBonusScenario(hunt.BonusChallenge.Scenario) == hunt,
+            "one catalog routes both chapters, both ordinary adventures and the bonus mission");
+        // Play the ordinary adventures switched on, whatever their shipped pause switch says.
+        dungeon = ShippedRuns.Enabled(dungeon);
+        hunt = ShippedRuns.Enabled(hunt);
+        RunEngine Engine(RunDefinition d) => new RunEngine(RunAdmission.Evaluate(d, Playable, Labelled));
+        var engine = Engine(book);
+        var off = Paused(book);
+        var paused = Engine(off);
+        string path = Path.Combine(dir, "chapters.xml");
+        string pending, receipt;
+        int gold;
+        long dust;
+        using (var profile = new LocalProfile(path))
+        {
+            Reject(() => profile.StartRun(paused, "MAGE", "HERO_08", 1, 9801), "a paused book cannot create a run");
+            Reject(() => profile.StartRun(engine, "MAGE", "HERO_08", 1, 9802), "a direct start cannot skip the first chapter");
+            profile.StartRun(engine, "MAGE", "HERO_08", 1, 9801);
+            profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won);
+            profile.ChooseRunReward(engine, 0);
+            string fight = profile.BeginRunFight(engine).Id;
+            Reject(() => profile.ResolveRunFight(paused, fight, RunFightResult.Won), "a paused campaign cannot settle a fight");
+            profile.CommitFailure = step => { if (step == "replace") throw new IOException("injected chapter save failure"); };
+            try { Reject(() => profile.ResolveRunFight(engine, fight, RunFightResult.Won), "a refused chapter clear can be retried"); }
+            finally { profile.CommitFailure = null; }
+            Check(!profile.ChapterCleared(book, "first") && profile.RunFightUnderway(book) && profile.UnshownRunRewards(book).Count == 0,
+                "the clear, fight and payout roll back together");
+            var won = profile.ResolveRunFight(engine, fight, RunFightResult.Won);
+            Reject(() => profile.ResolveRunFight(engine, fight, RunFightResult.Won), "a chapter cannot settle twice");
+            Check(book.Entry(won) == RunTarget.DungeonCrawl && !profile.CanPlayRunScenario(book, 9802),
+                "the first chapter keeps its unseen end banner before moving on");
+            Reject(() => profile.MarkRunEndSeen(paused), "a paused chapter cannot consume its end banner");
+            profile.MarkRunEndSeen(engine);
+            Check(book.Entry(profile.RunOf(book)) == RunTarget.ChapterBook && profile.CanPlayRunScenario(book, 9802),
+                "a committed clear unlocks the next chapter");
+            profile.StartRun(engine, "MAGE", "HERO_08", 2, 9802);
+            var second = profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won);
+            Check(second.ChapterId == "second" && second.Offer != null && !profile.CanPlayRunScenario(book, 9801),
+                "an active second chapter cannot be replaced by the first");
+            pending = Describe(second);
+            profile.SetRunClientFlag(book, 8, new long[] { 4 });
+            receipt = profile.UnshownRunRewards(book).Single().Id;
+            gold = profile.StoredGoldBalance;
+            dust = profile.DustBalance;
+        }
+        ReplaceableChapterRuns(dir, path, book, engine, paused);
+        // A clear comes only with the won run counted in Wins, so a slot listing more cleared chapters than won runs (or a
+        // won chapter run missing from its clears) was edited or corrupted: it is refused at load and the file left as it was.
+        var serializer = new XmlSerializer(typeof(LocalProfileData));
+        string ChapterVariant(string source, string name, Action<LocalRunSlot> change)
+        {
+            LocalProfileData data;
+            using (var input = File.OpenRead(source)) data = (LocalProfileData)serializer.Deserialize(input);
+            change(data.Runs.Single(slot => slot.Definition == book.Id));
+            string file = Path.Combine(dir, name + ".xml");
+            using (var output = File.Create(file)) serializer.Serialize(output, data);
+            return file;
+        }
+        void RefusedClears(string file, string what)
+        {
+            byte[] original = File.ReadAllBytes(file);
+            Exception refused = null;
+            try { new LocalProfile(file).Dispose(); }
+            catch (Exception error) when (error is InvalidOperationException || error is IOException || error is InvalidDataException) { refused = error; }
+            bool named = false;
+            for (var error = refused; error != null; error = error.InnerException) named |= error.Message.Contains(book.Id + " " + what);
+            Check(named && original.SequenceEqual(File.ReadAllBytes(file)), "refused at load, file untouched: " + what);
+        }
+        using (var profile = new LocalProfile(ChapterVariant(path, "cleared-with-win", slot => { })))
+            Check(profile.ChapterCleared(book, "first") && profile.RunWins(book).Single().Runs == 1, "a cleared chapter with its won run loads");
+        // The refusal must name the rule: zero won runs would also orphan the earned card back, which is checked later.
+        RefusedClears(ChapterVariant(path, "cleared-without-wins", slot => slot.Wins.ForEach(w => { w.Runs = 0; w.DebugRuns = 0; })),
+            "cleared chapters without won runs");
+        RefusedClears(ChapterVariant(path, "two-cleared-one-win", slot => slot.ClearedChapters.Add("second")), "cleared chapters without won runs");
+        // A V24 reader drops chapter fields. Upgrade a pre-chapter save before writing any book progress.
+        Check(LocalProfile.SaveVersion >= 25 && LocalProfile.IsSupportedVersion(24), "chapter saves require a schema above V24");
+        string legacy = Path.Combine(dir, "ordinary-v24.xml");
+        using (var profile = new LocalProfile(legacy))
+            profile.StartRun(Engine(dungeon), "MAGE", "HERO_08", 99);
+        var older = System.Xml.Linq.XDocument.Load(legacy);
+        older.Root.Element("Version").Value = "24";
+        older.Save(legacy);
+        byte[] v24 = File.ReadAllBytes(legacy);
+        using (var profile = new LocalProfile(legacy))
+        {
+            Check(File.ReadAllBytes(legacy + ".v24.bak").SequenceEqual(v24) && profile.RunOf(dungeon).Seed == 99,
+                "V24 migration backs up the original bytes and keeps the ordinary run");
+            profile.StartRun(engine, "MAGE", "HERO_08", 1, 9801);
+        }
+        using (var profile = new LocalProfile(legacy))
+            Check(profile.RunOf(book).ChapterId == "first" && profile.RunOf(dungeon).Seed == 99
+                && System.Xml.Linq.XDocument.Load(legacy).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString()
+                && File.ReadAllBytes(legacy + ".v24.bak").SequenceEqual(v24),
+                "chapter writes use the current schema and leave the V24 backup intact");
+        using (var profile = new LocalProfile(path))
+        {
+            byte[] before = File.ReadAllBytes(path);
+            Check(off.Entry(null) == RunTarget.None && profile.RunOf(off) == null && !profile.CanPlayRunScenario(off, 9802)
+                && profile.NextRunReward(new[] { off }, off, true, false, _ => true) == null
+                && profile.UnshownRunCardBacks(off).Count == 0 && profile.OwnedCardBacks.Contains(119),
+                "off hides resume and pending claims but keeps earned ownership");
+            Reject(() => profile.BeginRunFight(paused), "a paused chapter cannot start a fight");
+            Reject(() => profile.ChooseRunReward(paused, 0), "a paused offer cannot be claimed");
+            Reject(() => profile.RetireRun(paused), "a paused chapter cannot retire");
+            Reject(() => profile.SetRunClientFlag(off, 8, new long[] { 5 }), "a paused client flag cannot change");
+            Reject(() => profile.MarkRunRewardsShown(off, new[] { receipt }), "a paused receipt cannot be dismissed");
+            Reject(() => profile.MarkRunCardBacksShown(off, new[] { 119 }), "a paused card back cannot be dismissed");
+            Check(before.SequenceEqual(File.ReadAllBytes(path)), "paused operations leave the entire save byte-identical");
+            // Commit unrelated changes while the chapter is hidden. The profile must still copy its slot.
+            profile.StartRun(Engine(dungeon), "MAGE", "HERO_08", 3);
+            profile.StartRun(Engine(hunt), "MAGE", "HERO_08", 4);
+            Check(profile.RunOf(Paused(dungeon)) == null && profile.RunOf(hunt).Seed == 4
+                && profile.RunOf(Paused(hunt)) == null && profile.RunOf(dungeon).Seed == 3,
+                "either ordinary adventure can pause independently while the other is playable");
+        }
+        using (var profile = new LocalProfile(path))
+        {
+            var run = profile.RunOf(book);
+            Check(run.ChapterId == "second" && Describe(run) == pending && profile.ChapterCleared(book, "first")
+                && profile.RunClientFlags(book).Single().Values.Single() == 4 && profile.RunOf(dungeon).Seed == 3 && profile.RunOf(hunt).Seed == 4,
+                "on again restores the exact offer and progress alongside both ordinary runs");
+            Check(profile.UnshownRunRewards(book).Single().Id == receipt && profile.UnshownRunCardBacks(book).Single() == 119
+                && profile.NextRunReward(new[] { hunt, book, dungeon }, hunt, true, false, _ => true) == book,
+                "a pending chapter receipt is visible again from the chooser");
+            profile.MarkRunRewardsShown(book, new[] { receipt });
+            profile.MarkRunCardBacksShown(book, new[] { 119 });
+            Check(profile.StoredGoldBalance == gold && profile.DustBalance == dust && profile.OwnedCardBacks.Count(x => x == 119) == 1,
+                "presentation does not pay twice");
+            profile.ChooseRunReward(engine, 0);
+            var resumed = profile.BeginRunFight(engine);
+            Check(resumed.Encounter.ToSpec(book).MissionId == 9802, "the resumed fight still launches the second mission");
+        }
+        using (var profile = new LocalProfile(path))
+        {
+            profile.RecoverInterrupted();
+            Check(profile.UnshownRunRewards(book).Count == 0 && profile.UnshownRunCardBacks(book).Count == 0
+                && profile.RunOf(book).ChapterId == "second" && profile.RunOf(book).Offer == null,
+                "interruption releases only the fight marker, without repeating claims");
+            profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won);
+            Check(profile.ChapterCleared(book, "second") && profile.RunWins(book).Single().Runs == 2,
+                "the second chapter completes through the same run engine");
+        }
+        using (var profile = new LocalProfile(path))
+            Check(profile.ChapterCleared(book, "first") && profile.ChapterCleared(book, "second") && profile.RunOf(book).Status == RunStatus.Won,
+                "both clears and the won chapter run load back");
+        RefusedClears(ChapterVariant(path, "won-chapter-not-cleared", slot => slot.ClearedChapters.Remove("second")),
+            "won chapter missing from cleared chapters");
+    }
+
+    // A client save batch with a paused adventure's key is refused whole before anything is written (#534 review): the
+    // plugin's SavePreferences asks the catalog first. Shipped keys: Dungeon Run 24/42, Monster Hunt 31/43.
+    private static void PausedSaveBatch()
+    {
+        var shipped = RunCatalog.All;
+        var dungeon = RunCatalog.ForScenario(2663);
+        var hunt = RunCatalog.ForScenario(2706);
+        bool Refused(params int[] keys) => RunCatalog.WritesPausedRun(keys);
+        try
+        {
+            Check(RunCatalog.ForSaveKey(24) == dungeon && RunCatalog.ForSaveKey(42) == dungeon
+                && RunCatalog.ForSaveKey(31) == hunt && RunCatalog.ForSaveKey(43) == hunt
+                && RunCatalog.ForSaveKey(0) == null && RunCatalog.ForSaveKey(1) == null,
+                "each shipped run save key names its adventure; key 0 and an unrelated key name none");
+            Check(!Refused(24, 42, 31, 43, 9821, 9822) && !Refused(1, 24, 2) && !Refused(0) && !Refused(1) && !Refused()
+                && !RunCatalog.WritesPausedRun(null),
+                "with every adventure enabled no batch is refused for a paused key");
+            RunDefinition pausedDungeon = Paused(dungeon), pausedHunt = Paused(hunt);
+            IReadOnlyList<RunDefinition> With(params RunDefinition[] paused) =>
+                shipped.Select(definition => paused.FirstOrDefault(p => p.Id == definition.Id) ?? definition).ToList();
+
+            RunCatalog.TestOverride = With(pausedDungeon);
+            Check(Refused(24) && Refused(42) && Refused(1, 24, 2) && Refused(31, 42) && Refused(43, 0, 24)
+                && !Refused(31, 43) && !Refused(1, 31, 2) && !Refused(0) && !Refused(1),
+                "with Dungeon Run paused a batch is refused whole when any request writes its server or client key");
+            RunCatalog.TestOverride = With(pausedHunt);
+            Check(Refused(31) && Refused(43) && Refused(24, 1, 43) && !Refused(24, 42) && !Refused(1, 24, 2) && !Refused(0),
+                "with Monster Hunt paused only batches that write its keys are refused");
+            RunCatalog.TestOverride = With(pausedDungeon, pausedHunt);
+            Check(Refused(24) && Refused(43) && !Refused(1, 2) && !Refused(0) && !Refused(9821, 9822),
+                "with both adventures paused their keys are refused and other keys are not");
+        }
+        finally { RunCatalog.TestOverride = shipped; }
+        Check(!Refused(24) && !Refused(43) && RunCatalog.ForSaveKey(24) == dungeon, "the shipped catalog is restored after the test override");
+    }
+
+    // A downgrade must preserve progress that a newer definition can still resume.
+    private static void ReplaceableChapterRuns(string dir, string path, RunDefinition book, RunEngine engine, RunEngine paused)
+    {
+        RunEngine Engine(RunDefinition d) => new RunEngine(RunAdmission.Evaluate(d, Playable, Labelled));
+        string Copy(string name, Func<string, string> edit = null)
+        {
+            string file = Path.Combine(dir, name);
+            string xml = File.ReadAllText(path);
+            File.WriteAllText(file, edit == null ? xml : edit(xml));
+            return file;
+        }
+        string Chapter(string file, string chapter)
+        {
+            File.WriteAllText(file, File.ReadAllText(file).Replace("<ChapterId>second</ChapterId>", chapter == null ? "" : "<ChapterId>" + chapter + "</ChapterId>"));
+            return file;
+        }
+        // Everything of the slot but its run, plus the balances a start must not touch.
+        string Kept(LocalProfile profile, RunDefinition definition) => string.Join("|",
+            profile.ChapterCleared(definition, "first"), profile.ChapterCleared(definition, "second"),
+            string.Join(",", profile.RunWins(definition).Select(w => w.Class + ":" + w.Bosses + "/" + w.Runs)),
+            string.Join(",", profile.RunClientFlags(definition).Select(f => f.Subkey + "=" + string.Join(";", f.Values))),
+            string.Join(",", profile.UnshownRunRewards(definition).Select(r => r.Id)),
+            string.Join(",", profile.UnshownRunCardBacks(definition)), string.Join(",", profile.UnlockedRunTreasures(definition)),
+            profile.StoredGoldBalance, profile.DustBalance, string.Join(",", profile.OwnedCardBacks));
+        // One start that replaces the dormant run: the adventure is open again, the new run is fresh, and the slot is kept.
+        void Replaces(string file, RunDefinition definition, int scenario, string chapter, string what)
+        {
+            using (var profile = new LocalProfile(file))
+            {
+                RunEngine starter = Engine(definition);
+                Check(profile.RunOf(definition) == null && profile.CanPlayRunScenario(definition, scenario)
+                    && (definition.Chapters.Count == 0 || definition.Entry(profile.RunOf(definition)) == RunTarget.ChapterBook),
+                    what + ": the stored run is dormant and does not lock the adventure");
+                byte[] before = File.ReadAllBytes(file);
+                Reject(() => profile.StartRun(starter, "MAGE", "HERO_08", 7, 9899), what + ": an unknown mission still cannot start");
+                Reject(() => profile.StartRun(paused, "MAGE", "HERO_08", 7, 9801), what + ": a paused adventure still cannot start");
+                Check(before.SequenceEqual(File.ReadAllBytes(file)), what + ": a refused start leaves the save byte-identical");
+                string kept = Kept(profile, definition);
+                var fresh = profile.StartRun(starter, "MAGE", "HERO_08", 7, scenario);
+                Check(fresh.ChapterId == chapter && fresh.Status == RunStatus.Active && fresh.Seed == 7 && fresh.BossesDefeated == 0
+                    && fresh.Offer == null && Kept(profile, definition) == kept, what + ": a new start replaces it and keeps the slot");
+                Check(profile.BeginRunFight(starter).Encounter.ToSpec(definition).MissionId == scenario, what + ": the new run stages its own mission");
+            }
+            using (var profile = new LocalProfile(file))
+                Check(profile.RunOf(definition)?.Seed == 7 && profile.RunOf(definition).ChapterId == chapter, what + ": the replacement is committed");
+        }
+
+        void Protected(string file, RunDefinition definition, string what)
+        {
+            byte[] before = File.ReadAllBytes(file);
+            using (var profile = new LocalProfile(file))
+            {
+                Check(profile.RunOf(definition) == null && definition.Scenarios().All(id => !profile.CanPlayRunScenario(definition, id)),
+                    what + ": no chapter can replace the saved run");
+                Reject(() => profile.StartRun(Engine(definition), "MAGE", "HERO_08", 7), what + ": a direct start is refused");
+            }
+            Check(before.SequenceEqual(File.ReadAllBytes(file)), what + ": the save is unchanged");
+        }
+
+        Protected(Chapter(Copy("unknown-chapter.xml"), "future"), book, "active unknown chapter");
+        var newer = Reauthored(book, json => json["version"] = 2);
+        string future = Copy("newer-chapter.xml", xml => xml.Replace("<DefinitionVersion>1</DefinitionVersion>", "<DefinitionVersion>2</DefinitionVersion>"));
+        Protected(future, book, "active chapter after downgrade");
+        using (var restored = new LocalProfile(future))
+        using (var original = new LocalProfile(path))
+        {
+            var resumed = restored.RunOf(newer);
+            Check(resumed?.ChapterId == "second" && resumed.Offer != null && Describe(resumed) == Describe(original.RunOf(book)),
+                "restoring the newer definition resumes the same deck and offer");
+        }
+        Replaces(Copy("older-chapter.xml"), newer, 9801, "first", "obsolete chapter definition");
+        string lost = Copy("lost-unknown-chapter.xml"), retired = Copy("retired-unknown-chapter.xml");
+        using (var profile = new LocalProfile(lost))
+        {
+            profile.ChooseRunReward(engine, 0);
+            Check(profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Lost) is { Status: RunStatus.Lost, RunEndSeen: false }
+                && !profile.CanPlayRunScenario(book, 9801), "a known lost chapter keeps its end banner first");
+        }
+        using (var profile = new LocalProfile(retired))
+        {
+            profile.ChooseRunReward(engine, 0);
+            Check(profile.RetireRun(engine).Status == RunStatus.Retired, "a known chapter run can retire");
+        }
+        Protected(Chapter(lost, "future"), book, "unknown chapter with an unseen end banner");
+        File.WriteAllText(lost, File.ReadAllText(lost).Replace("<RunEndSeen>false</RunEndSeen>", "<RunEndSeen>true</RunEndSeen>"));
+        Replaces(lost, book, 9801, "first", "an acknowledged end banner from an unknown chapter");
+        Replaces(Chapter(retired, "future"), book, 9802, "second", "a retired run of an unknown chapter");
+        // The chapter list changed shape without a version bump, both ways.
+        Replaces(Chapter(Copy("ordinary-in-book.xml"), null), book, 9801, "first", "an ordinary run under a chapter definition");
+        var flat = Reauthored(book, json => ((System.Text.Json.Nodes.JsonObject)json).Remove("chapters"));
+        Check(flat.Chapters.Count == 0 && flat.Version == book.Version && Engine(flat).Admission.IsReady, "the book without chapters parses");
+        Protected(Copy("chapter-in-flat.xml"), flat, "active chapter under a definition without chapters");
+    }
+
+    private static RunDefinition Reauthored(RunDefinition definition, Action<System.Text.Json.Nodes.JsonNode> edit)
+    {
+        using var resource = typeof(RunCatalog).Assembly.GetManifestResourceStream(definition.ResourceName);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(resource);
+        edit(json);
+        return RunDefinition.Parse(json.ToJsonString());
+    }
+
     private static void ChooserRewards(string dir)
     {
-        const string catalog = "data/runs";
-        string root = RepoRoot.Find(catalog + "/gil-v1.json");
-        RunDefinition Load(string id) => RunDefinition.Parse(File.ReadAllText(Path.Combine(root, catalog, id + "-v1.json")));
-        var hunt = Load("gil");
-        var dungeon = Load("loot");
+        var hunt = ShippedRuns.Enabled("gil");
+        var dungeon = ShippedRuns.Enabled("loot");
         var visible = new[] { hunt, dungeon };
         string path = Path.Combine(dir, "chooser-rewards.xml");
         void EarnReward(LocalProfile profile, RunDefinition definition, bool retire)
@@ -56,16 +350,66 @@ internal static class RunProfileChecks
                 "the chooser restores Dungeon Run's pending reward with Monster Hunt selected and its end banner unseen");
             profile.MarkRunEndSeen(new RunEngine(RunAdmission.Evaluate(hunt, _ => true, _ => true)));
             Check(Next(true) == hunt, "the chooser can present the selected adventure once its run end was seen");
+            var hiddenHunt = Paused(hunt);
+            var hiddenDungeon = Paused(dungeon);
+            Check(profile.NextRunReward(new[] { hiddenHunt, dungeon }, hiddenHunt, true, false, _ => true) == dungeon
+                && profile.NextRunReward(new[] { hiddenDungeon, hunt }, hiddenDungeon, true, false, _ => true) == hunt
+                && profile.NextRunReward(new[] { hiddenHunt, hiddenDungeon }, hiddenHunt, true, false, _ => true) == null,
+                "the chooser skips only paused receipts, including when all adventures are paused");
             profile.MarkRunRewardsShown(hunt, profile.UnshownRunRewards(hunt).Select(receipt => receipt.Id));
             Check(Next(false) == null && Next(true) == dungeon, "dismissing the first chooser batch leaves the other adventure eligible");
             profile.MarkRunRewardsShown(dungeon, profile.UnshownRunRewards(dungeon).Select(receipt => receipt.Id));
             Check(Next(true) == null, "acknowledged chooser rewards stay dismissed");
+            string xml = File.ReadAllText(path);
+            Check(!xml.Contains("<ChapterId") && !xml.Contains("<ClearedChapters"), "ordinary runs still write no chapter fields");
         }
+    }
+
+    // Review of #534: the Modes screen opens the chooser whenever the visible adventures offer more than one way in,
+    // counting a bonus challenge (only the chooser reaches it). Pausing Dungeon Run must not hide Monster Hunt's.
+    private static void ChooserEntries()
+    {
+        var shipped = RunCatalog.All;
+        var dungeon = RunCatalog.ForScenario(2663);
+        var hunt = RunCatalog.ForScenario(2706);
+        var book = RunCatalog.ForAdventure(9800);
+        Check(hunt.BonusChallenge != null && dungeon.BonusChallenge == null && book.BonusChallenge == null,
+            "only Monster Hunt has a bonus challenge among the catalog's adventures");
+        bool OpensChooser(params RunDefinition[] catalog)
+        {
+            try
+            {
+                RunCatalog.TestOverride = catalog;
+                return RunCatalog.UsesChooser(RunCatalog.All.Where(definition => definition.Enabled));
+            }
+            finally { RunCatalog.TestOverride = shipped; }
+        }
+        Check(OpensChooser(dungeon, hunt), "both adventures visible open the chooser");
+        Check(OpensChooser(Paused(dungeon), hunt), "Dungeon Run paused still opens the chooser for Monster Hunt's bonus challenge");
+        Check(!OpensChooser(dungeon, Paused(hunt)), "Monster Hunt paused opens Dungeon Run directly");
+        Check(!OpensChooser(Paused(dungeon), Paused(hunt)) && !RunCatalog.UsesChooser(Array.Empty<RunDefinition>()),
+            "no visible adventure opens no chooser");
+        Check(!OpensChooser(book) && !OpensChooser(Paused(dungeon), Paused(hunt), book),
+            "a lone adventure without a bonus challenge opens directly, chapters or not");
+        Check(OpensChooser(book, dungeon) && OpensChooser(book, Paused(dungeon), hunt)
+            && !RunCatalog.UsesChooser(new[] { dungeon, Paused(hunt) }),
+            "the rule counts only visible adventures and their bonus challenges");
+        Check(RunCatalog.All == shipped, "the test catalog is restored");
     }
 
     internal static void Run(string root)
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
+        // Review #534 item 9: every check below runs on the shipped catalog with each adventure switched on, so a maintainer
+        // pausing a shipped adventure ("enabled": false) leaves this suite green. Checks that pause one restore this catalog.
+        var authored = RunCatalog.TestOverride;
+        RunCatalog.TestOverride = ShippedRuns.EnabledCatalog();
+        try { RunAll(root); }
+        finally { RunCatalog.TestOverride = authored; }
+    }
+
+    private static void RunAll(string root)
+    {
         RunDefinition definition = RunDefinition.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "runs", "complete-run.json")));
         var engine = new RunEngine(RunAdmission.Evaluate(definition, Playable, Labelled));
         string dir = Path.Combine(root, "runs"); Directory.CreateDirectory(dir);
@@ -83,9 +427,13 @@ internal static class RunProfileChecks
         FightXpChecks(dir, engine);
         DraftMetadataChecks(dir);
         MonsterHuntProfileChecks(dir);
+        ChooserEntries();
         ChooserRewards(dir);
+        ChapterProgress(dir);
+        PausedSaveBatch();
         DungeonRunFeatChecks.Run(dir);
         MonsterHuntFeatChecks.Run(dir);
+        RunCatalogChecks.Run();
         int Packs(LocalProfile profile) => profile.PackInventory.Sum(pack => pack.Count);
         // Drives a run of cls to a chosen end: bosses wins first (its offers drained), then a loss, a retire, or all eight.
         RunState EndRun(LocalProfile profile, string cls, string hero, long seed, int bosses, string end)
