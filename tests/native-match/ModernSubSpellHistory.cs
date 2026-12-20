@@ -373,7 +373,8 @@ internal static partial class Program
                 "DINO_138" => "ReuseFX_Decay_Missile_AcidGlob_Super_Simultaneous:1e8b03e89cf4f7a4d8dc823cf8132ad1",
                 "JAIL_432" => "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0",
                 "EDR_472" or "TIME_019" or "TLC_987" => "ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de",
-                "TIME_427" or "EDR_860" => "ReuseFX_Holy_Missile_Smite_Medium_Super_Quick_FastActorTriggers:30caf938696e3224bb610c73b35469e6",
+                "TIME_427" => "ReuseFX_Holy_Missile_Smite_Medium_Super_Quick_FastActorTriggers:30caf938696e3224bb610c73b35469e6",
+                "EDR_860" => "ReuseFX_Nature_Missile_Thorns_Super:b8d48f046002bb54d977bdebbfe0e49f",
                 _ => "ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33" };
             var shots = entries.Where(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == prefab).Select(e => e.SubSpellStart).ToArray();
             var damage = entries.Where(e => e.HasMetaData && (int)e.MetaData.Type == 1).Select(e => e.MetaData.Info.Single()).ToArray();
@@ -461,7 +462,7 @@ internal static partial class Program
             var damage = body.Where(e => e.HasMetaData && (int)e.MetaData.Type == 1).Select(e => e.MetaData.Info.Single()).ToArray();
             bool group = id is "JAIL_398" or "FIR_778" or "JAIL_007" or "CORE_WC_701";
             string prefab = id switch {
-                "CAP_803" => "ReuseFX_Holy_Missile_Smite_Medium_Super_Quick_FastActorTriggers:30caf938696e3224bb610c73b35469e6",
+                "CAP_803" => "ReuseFX_Necrotic_Missile_Bone_Small_Super:d25c28f8f4b12964d8ab765bac643495",
                 "EDR_110" => "ReuseFX_Decay_Missile_AcidGlob_Super_Simultaneous:1e8b03e89cf4f7a4d8dc823cf8132ad1",
                 "EDR_421" => "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0",
                 "TLC_401" => "ReuseFX_Frost_Missile_Snowball_Medium_Fast_Super_Simultaneous:4fecda861d7d78b4186c3a3c3091c1e5",
@@ -740,10 +741,13 @@ internal static partial class Program
             for (int i = 0; i < 5; i++) Check(Equals(next.Invoke(left, null), next.Invoke(right, null)), id + " generated-route cue leaves RNG unchanged");
             InvokeProcess(match, task); FlushFieldHistory(match); var entries = History(capture, cursor);
             string prefab = id switch {
-                "ONY_018t2" or "BE_554" or "BE_153" or "BE_153t" or "CAP_101" or "FIR_916" or "FIR_939" or "TLC_227" => "ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed",
+                "ONY_018t2" or "BE_554" or "BE_153" or "BE_153t" or "FIR_916" or "FIR_939" => "ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed",
+                "CAP_101" => "ReuseFX_Generic_Missile_Throw_Bomb_Dynamite_Super:63de8756b8c2c704ba59d9a31ed4e820",
+                "TLC_227" => "ReuseFX_Fire_Missile_BrightFlames_Small_Super:603648d6b1f89654b80c3b28613dd541",
                 "JAIL_307" => "ReuseFX_Fire_AE_Flood_BothSides_Super:1d77444aaeef20d4494e2ad82c551341",
                 "EDR_820b" or "EDR_570A" => "ReuseFX_Shadow_Fire_AE_Shockwave_Small_BothSides_Super:1f77cfbb2d94e3f4982cf07e849fa699",
-                "BE_086" or "BE_071" or "JAIL_941t" or "CATA_498" or "JAIL_515" or "CATA_785" => "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0",
+                "BE_086" or "BE_071" or "JAIL_941t" or "CATA_498" or "CATA_785" => "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0",
+                "JAIL_515" => "WWFX_RenoLoneRanger_Bullet_Shadow_Super:19bba2060d172604daa32b51641c6adf",
                 // Issue #26: Demonic Assault uses its CardDef's fel missile, Gorishi Stinger a glaive, Medivh's Triumph one shockwave.
                 "CORE_SW_088" => "ReuseFX_Fel_Fire_Missile_Small_Super_Quick:c09acf66646f50c4f9396a863c1e8b90",
                 "TLC_630t" => "ReuseFX_Physical_DemonHunter_Missile_Glaive_Small_Super:636507efb4db26a4a9437ed0561e110e",
@@ -752,7 +756,8 @@ internal static partial class Program
                 "CATA_464t" => "ReuseFX_Frost_DeathKnight_Missile_Small_Super_WithIdle:c31bdfb48572b6d488f9de72d3a677c7",
                 "EDR_263a" => "ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e176ec954bdc6f4bb7494e521d35c8a",
                 "EDR_813b" => "ReuseFX_Decay_Missile_AcidGlob_Super_Simultaneous:1e8b03e89cf4f7a4d8dc823cf8132ad1",
-                "BE_559" or "WW_001t" or "CAP_006" or "TLC_620" => "ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33",
+                "WW_001t" => "GILAFX_Rock_Missile_FX_Small:ff4e8608c719bde45b8398d1f0d1e95b",
+                "BE_559" or "CAP_006" or "TLC_620" => "ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33",
                 "JAIL_445" => "ReuseFX_Necrotic_Missile_Bone_Small_Super:d25c28f8f4b12964d8ab765bac643495",
                 _ => "ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de" };
             var shots = entries.Where(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == prefab).Select(e => e.SubSpellStart).ToArray();
@@ -768,7 +773,7 @@ internal static partial class Program
                     : "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0";
                 Check(!entries.Any(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == perHit), id + " suppresses grouped per-hit cues");
             }
-            Check(shots.All(s => s.SourceEntityId == (group ? source.Id : owner.Hero.Id)), id + " visual source correct");
+            Check(shots.All(s => s.SourceEntityId == (group || id == "WW_001t" ? source.Id : owner.Hero.Id)), id + " visual source correct");
             Check(quarantined || (group ? shots.All(s => s.TargetEntityIds.Count == 0) : shots.Select(s => s.TargetEntityIds.Single()).SequenceEqual(damage)), id + " target order correct");
             Check(entries.Count(e => e.HasSubSpellStart) == entries.Count(e => e.HasSubSpellEnd), id + " scopes balanced");
             capture.SerializeAll();
@@ -902,6 +907,7 @@ internal static partial class Program
                 "DINO_413" => "ReuseFX_Frost_Missile_Snowball_Medium_Fast_Super_Simultaneous:4fecda861d7d78b4186c3a3c3091c1e5",
                 "EDR_459" => "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0",
                 "TIME_004" or "TIME_858" or "TLC_452t27" => "ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de",
+                "TLC_600" => "ReuseFX_Fire_AE_Targeted_Breath_Small_Super:d6b53b52d57ee504eacaf77f3dd5550c",
                 _ => "ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33" };
             var shots = entries.Where(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == prefab).Select(e => e.SubSpellStart).ToArray();
             var damage = entries.Where(e => e.HasMetaData && (int)e.MetaData.Type == 1).Select(e => e.MetaData.Info.Single()).ToArray();
@@ -945,7 +951,7 @@ internal static partial class Program
             InvokeProcess(match, task); FlushFieldHistory(match); var entries = History(capture, cursor);
             string prefab = id switch {
                 // #26's second report: Flash Flood is a Demon Hunter eye beam, Fumigate plays its own cloud.
-                "CATA_533" => "ReuseFX_Fel_DemonHunter_Missile_EyeBeam_Small_Super:19f497e56d4024342a2879a13a492eb8",
+                "CATA_533" => "ReuseFX_Fel_DemonHunter_Missile_EyeBeam_Small_Super_Quick:93124dbf64dc3d045b3ecc52fb6bbda4",
                 "TLC_901" => "TLCFX_901_Fumigate_Super:2781e5badd1556b49bf824643c973f3d",
                 "JAIL_805" or "CATA_475" or "CATA_999" => "ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e176ec954bdc6f4bb7494e521d35c8a",
                 "CAP_001" or "CATA_156" or "CORE_CATA_007" or "DINO_132" => "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0",
@@ -1188,12 +1194,17 @@ internal static partial class Program
             for (int i = 0; i < 5; i++) Check(Equals(next.Invoke(left, null), next.Invoke(right, null)), id + " presentation leaves RNG unchanged");
             InvokeProcess(match, task); FlushFieldHistory(match); var entries = History(capture, cursor);
             string prefab = id switch {
-                "JAIL_891" or "JAIL_892" => "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0",
+                "JAIL_891" => "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0",
+                "JAIL_892" => "ReuseFX_Warlock_Skull_Missile:9fcd6c9d979075447b4b920d9bc61f58",
                 "TIME_218" or "EDR_262" => "ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e176ec954bdc6f4bb7494e521d35c8a",
                 // Sylvanas's Triumph shoots arrows, not shadow bolts (#26's second report).
-                "TIME_750" or "TIME_600" or "CATA_557" => "ReuseFX_Generic_Missile_Arrow_Super_Simultaneous:bbd7f9a5ebabd8e45b0a22cb4446f1d9",
+                "TIME_600" or "CATA_557" => "ReuseFX_Generic_Missile_Arrow_Super_Simultaneous:bbd7f9a5ebabd8e45b0a22cb4446f1d9",
+                "TIME_750" => "ReuseFX_Physical_Impact_Slash_Small_Super_Random:52e25d29540a75e4bbe7af7d917988ad",
                 "EDR_941" or "CATA_978" => "ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de",
-                "EDR_814" => "ReuseFX_Decay_Missile_AcidGlob_Super_Simultaneous:1e8b03e89cf4f7a4d8dc823cf8132ad1",
+                "EDR_814" => "DRGFX_CorrosiveBreath_SingleTarget_FX:4706665df25de324fb169eda33759766",
+                "DINO_406" => "ReuseFX_Fire_AE_Targeted_Breath_Small_Super:d6b53b52d57ee504eacaf77f3dd5550c",
+                "END_025" => "ReuseFX_Fire_Missile_BrightFlames_Small_Super:603648d6b1f89654b80c3b28613dd541",
+                "EDR_255" => "ReuseFX_BreathOfDreams_FX:faec59f01f901e1489e2e24778f26932",
                 _ => "ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed" };
             var shots = entries.Where(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == prefab).Select(e => e.SubSpellStart).ToArray();
             var damage = entries.Where(e => e.HasMetaData && (int)e.MetaData.Type == 1).Select(e => e.MetaData.Info.Single()).ToArray();

@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_ENEMY_TARGET, 0 }
             });
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                if (t is Minion minion && Generic.ReturnToHandBlock(minion.Controller, minion))
+                if (t is Minion minion && Generic.ReturnToHandFromEffect(s, minion))
                     PlayLockRules.LockHand(minion, (IPlayable)s, "CATA_215e", g.CurrentPlayer == minion.Controller ? 2 : 1);
             }) };
         }

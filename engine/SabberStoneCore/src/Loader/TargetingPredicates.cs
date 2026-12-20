@@ -106,6 +106,18 @@ namespace SabberStoneCore.Loader
 				? c.HandZone.CountOf(p => p.Card.IsRace(Race.DRAGON)) > 1
 				: c.DragonInHand;
 
+		internal static AvailabilityPredicate MinimumManaCrystals(int count)
+			=> (c, card) => Conditions.SelfCondition.HasManaCrystals(c, count);
+
+		public static readonly AvailabilityPredicate HasOverloadedMana
+			= (c, card) => c.OverloadLocked > 0 || c.OverloadOwed > 0;
+
+		public static readonly AvailabilityPredicate SteadyShotCanTarget
+			= (c, card) => c[GameTag.STEADY_SHOT_CAN_TARGET] != 0;
+
+		public static readonly TargetingPredicate ReqMinionOrEnemyHero
+			= t => t is Minion || t.Controller != t.Game.CurrentPlayer;
+
 		public static readonly AvailabilityPredicate ReqNumMinionSlots
 			= (c, card) => c.BoardZone.FreeSpace >= Math.Max(1, card.PlayRequirements[PlayReq.REQ_NUM_MINION_SLOTS]);
 

@@ -650,7 +650,7 @@ internal static class NativeCrafting
         var changes = new List<CollectionManager.CardModification>();
         var owned = ledger.OwnedCounts();
         if (premiums.Length == 0) premiums = new[] { TAG_PREMIUM.NORMAL };
-        foreach (string id in cardIds.Where(id => !string.IsNullOrEmpty(id)).Distinct(StringComparer.Ordinal))
+        foreach (string id in cardIds.Where(id => !string.IsNullOrEmpty(id)).SelectMany(LocalDecks.VisibleCollectionPrintings).Distinct(StringComparer.Ordinal))
         foreach (TAG_PREMIUM premium in premiums)
         {
             int count = premium == TAG_PREMIUM.NORMAL ? (owned.TryGetValue(id, out int normal) ? normal : 0)
@@ -744,7 +744,7 @@ internal static class NativeCrafting
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         // Native counts every version and can omit cards whose native count lags the ledger; build the preview directly
         // from the ledger's Normal extras so the displayed total matches CommitMassDisenchant.
-        var owned = ledger.OwnedCounts();
+        var owned = ledger.MassOwnedCounts();
         var manager = CollectionManager.Get();
         var preview = new List<CollectibleCard>();
         bool incomplete = false;
@@ -786,7 +786,7 @@ internal static class NativeCrafting
     {
         var ledger = CraftingLedgerRegistry.Current;
         if (ledger.PackRevealPending || massPreviewIncomplete) return false;
-        var owned = ledger.OwnedCounts();
+        var owned = ledger.MassOwnedCounts();
         return TryMassTotals(GameUtils.GetAllCollectibleCardIds()
             .Where(id => LocalCrafting.TryGetPrice(id, out _, out _)).Select(id => {
                 LocalCrafting.TryGetPrice(id, out _, out int sell);

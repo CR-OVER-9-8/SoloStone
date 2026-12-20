@@ -462,7 +462,7 @@ static partial class Program
         // A stored pending match no longer refuses (#149: the game settles it on its next start); a
         // running game's save lock still does, before any of this, with no backup spent.
         var p=NewFixture(temp); var pOffer=Offer(p,"2.0.0"); PlayerStart(p,pOffer,"start:3");
-        File.WriteAllText(Path.Combine(p.Saves,"profile.xml"),ProfileXml(15,"<Match>open</Match>"));
+        File.WriteAllText(Path.Combine(p.Saves,"profile.xml"),ProfileXml(15,PendingXml()));
         Check(PlayerStart(p,pOffer).Outcome==UpdateOutcome.Swapped,"a stored pending match updates without a refusal (#149)");
         var q=NewFixture(temp); var qOffer=Offer(q,"2.0.0"); PlayerStart(q,qOffer,"start:3"); int qHandOffs=q.Host.HandOffs;
         using(var held=new FileStream(Path.Combine(q.Saves,"profile.xml.lock"),FileMode.CreateNew,FileAccess.Write,FileShare.None)) {

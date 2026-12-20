@@ -385,7 +385,8 @@ namespace SabberStoneCore.Model.Events
                         bool matches = type == SequenceType.Target ? trigger.Type == TriggerType.TARGET :
                             type == SequenceType.PlayCard ? trigger.Type == TriggerType.PLAY_CARD || trigger.Type == TriggerType.AFTER_PLAY_CARD :
                             type == SequenceType.PlayMinion ? trigger.Type == TriggerType.PLAY_MINION || trigger.Type == TriggerType.AFTER_PLAY_MINION :
-                            trigger.Type == TriggerType.CAST_SPELL || trigger.Type == TriggerType.AFTER_CAST;
+                            trigger.Type == TriggerType.CAST_SPELL || trigger.Type == TriggerType.AFTER_CAST
+                            || trigger.Type == TriggerType.SPELLBURST;
                         if (matches) { member.Validated = trigger.Validated; state.Members[n] = member; }
                     }
                 return;

@@ -34,7 +34,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			{
 				if (!(p is Minion minion))
 					break;
-				Generic.ReturnToHandBlock.Invoke(minion.Controller, minion);
+				Generic.ReturnToHandFromEffect(source, minion);
 			}
 
 			return TaskState.COMPLETE;

@@ -14,6 +14,7 @@ internal static class CardPowerWiringProof
             ["BT_126"] = "BT_126e",
             ["CATA_563"] = "CATA_563e2",
             ["CATA_897"] = "CATA_897e3",
+            ["DRG_308"] = "DRG_308e",
             ["GIL_614"] = "GIL_614e2",
             ["JAIL_303"] = "JAIL_303e",
             ["LOOT_161"] = "LOOT_161e",
@@ -75,6 +76,7 @@ internal static class CardPowerWiringProof
             "BT_126" => Summon(p, "CS2_182"),
             "CATA_563" => Add(p, "GAME_005"),
             "CATA_897" => Add(p, "CS2_182"),
+            "DRG_308" => Summon(p.Opponent, "CS2_182"),
             "GIL_614" => Summon(p.Opponent, "CS2_182"),
             "JAIL_303" => Add(p.Opponent, "CS2_182"),
             "LOOT_161" => Summon(p, "CS2_182"),
@@ -86,7 +88,7 @@ internal static class CardPowerWiringProof
             foreach (var other in p.DeckZone.Where(card => card != payload).ToArray())
                 p.SetasideZone.Add(p.DeckZone.Remove(other));
 
-        var body = (Minion)Play(game, p, cardId, cardId is "GIL_614" or "LOOT_161" ? (Minion)payload : null);
+        var body = (Minion)Play(game, p, cardId, cardId is "DRG_308" or "GIL_614" or "LOOT_161" ? (Minion)payload : null);
         if (cardId is "CATA_563" or "CATA_897") PlayerDecisionProof.Answer(game, payload.Id);
         if (cardId == "JAIL_303") PlayerDecisionProof.Answer(game, p.Choice.Choices.Single());
 
@@ -98,6 +100,8 @@ internal static class CardPowerWiringProof
             "BT_126" => payload.Zone == p.GraveyardZone && attachment.ScriptTag1 == payload.Card.AssetId,
             "CATA_563" => payload.Zone == p.SetasideZone && attachment.CapturedCard == payload.Card,
             "CATA_897" => payload.Zone == p.GraveyardZone && attachment.CapturedCard == payload.Card,
+            "DRG_308" => payload.Zone == p.Opponent.BoardZone && attachment.CapturedCard == payload.Card
+                && attachment[GameTag.TAG_SCRIPT_DATA_NUM_1] == payload.Card.AssetId,
             "GIL_614" => payload.Zone == p.Opponent.BoardZone && attachment.ScriptTag1 == payload.Id
                 && payload.AppliedEnchantments.Single(e => e.Card.Id == "GIL_614e1").Target == payload,
             "JAIL_303" => payload.Zone == p.Opponent.HandZone && attachment[DiscoverRealRules.BoundEntity] == payload.Id,
@@ -118,6 +122,7 @@ internal static class CardPowerWiringProof
             "CATA_563" => p.TemporaryMana == temporaryMana + 1,
             "CATA_897" => p.HandZone.Single() is var returned && returned.Id != payload.Id
                 && returned.Card == payload.Card && returned.Cost == 3,
+            "DRG_308" => p.BoardZone.Count == 1 && p.BoardZone[0].Card == payload.Card && p.BoardZone[0].Id != payload.Id,
             "GIL_614" or "JAIL_303" => payload.Zone == p.Opponent.GraveyardZone,
             "LOOT_161" => p.BoardZone.Count == 2 && p.BoardZone.All(m => m.Card == payload.Card && m.Id != payload.Id),
             "TLC_603" => payload.Zone == p.GraveyardZone,

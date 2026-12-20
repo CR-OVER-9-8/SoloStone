@@ -67,7 +67,8 @@ internal static class HistoryShapeHooks
             prefix: new(typeof(HistoryShapeHooks), nameof(BeforeHealing)), postfix: new(typeof(HistoryShapeHooks), nameof(AfterHealing)));
         harmony.Patch(AccessTools.Method(typeof(EngineHistory), nameof(EngineHistory.Add)),
             postfix: new(typeof(HistoryShapeHooks), nameof(AfterHistory)));
-        harmony.Patch(AccessTools.Method(typeof(TaskQueue), nameof(TaskQueue.Process)),
+        // Both Process overloads reach ProcessNext once per queued task, including nested Deathrattles.
+        harmony.Patch(AccessTools.Method(typeof(TaskQueue), "ProcessNext"),
             prefix: new(typeof(HistoryShapeHooks), nameof(BeforeTask)), postfix: new(typeof(HistoryShapeHooks), nameof(AfterTask)));
         harmony.Patch(AccessTools.Method(typeof(TaskQueue), nameof(TaskQueue.Execute)),
             prefix: new(typeof(HistoryShapeHooks), nameof(BeforeExecute)), postfix: new(typeof(HistoryShapeHooks), nameof(AfterTask)));

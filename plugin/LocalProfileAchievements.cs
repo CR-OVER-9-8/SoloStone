@@ -280,10 +280,28 @@ public sealed partial class LocalProfile
         }
     }
 
+    // A paused run mode (its definition says enabled: false) is hidden and inert: its slot and feat rows stay in the save
+    // unchanged, but nothing backfills, counts, shows, notices or claims its feats until it is on again. The plugin answers
+    // from RunCatalog (LocalProfileRuns.cs); a build that compiles no run modes pauses none.
+    static partial void QueryRunModePaused(string mode, ref bool paused);
+
+    internal static bool RunModePaused(string mode)
+    {
+        bool paused = false;
+        QueryRunModePaused(mode, ref paused);
+        return paused;
+    }
+
+    internal static bool RunFeatHidden(string id) =>
+        DungeonRunAchievements.IsFeat(id) ? RunModePaused(DungeonRunAchievements.Mode)
+            : MonsterHuntAchievements.IsFeat(id) && RunModePaused(MonsterHuntAchievements.Mode);
+
     private void BackfillRunFeats()
     {
-        var dungeon = data.Runs.FirstOrDefault(row => row.Definition == DungeonRunAchievements.Mode);
-        var hunt = data.Runs.FirstOrDefault(row => row.Definition == MonsterHuntAchievements.Mode);
+        LocalRunSlot FeatSlot(string mode) =>
+            data.Runs.FirstOrDefault(row => row.Definition == mode) is LocalRunSlot slot && !RunModePaused(mode) ? slot : null;
+        var dungeon = FeatSlot(DungeonRunAchievements.Mode);
+        var hunt = FeatSlot(MonsterHuntAchievements.Mode);
         var dungeonIds = UnclaimedDungeonRunFeats(data, dungeon);
         var huntIds = UnclaimedMonsterHuntFeats(data, hunt);
         if (dungeonIds.Count == 0 && huntIds.Count == 0) return;
@@ -365,13 +383,13 @@ public sealed partial class LocalProfile
     }
 
     internal int UnclaimedFeatCount => data.Achievements.Unlocks.Count(row => row.Unclaimed)
-        + data.DungeonRunFeatUnlocks.Count(row => row.Unclaimed)
-        + data.MonsterHuntFeatUnlocks.Count(row => row.Unclaimed);
+        + data.DungeonRunFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
+        + data.MonsterHuntFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
 
     // Rewards belong to settlement. Only dismissing the reveal consumes the marker.
     internal bool ClaimFeat(string id)
     {
-        if (data.PackRevealPending || data.Pending != null) return false;
+        if (data.PackRevealPending || data.Pending != null || RunFeatHidden(id)) return false;
         var next = Snapshot();
         var regular = next.Achievements.Unlocks.SingleOrDefault(row => row.Id == id);
         var dungeon = next.DungeonRunFeatUnlocks.SingleOrDefault(row => row.Id == id);

@@ -49,4 +49,38 @@ internal static partial class Program
         capture.SerializeAll();
         Console.WriteLine("PASS C16 opponent Discover/generated hand/backlog privacy and decision completion");
     }
+
+    [GroupProof("food-chain-native", ProofKind.Native)]
+    private static void FoodChainNative()
+    {
+        foreach (bool bot in new[] { false, true })
+        {
+            var (match, capture) = AnimationMatch(bot);
+            var owner = match.Game.CurrentPlayer;
+            var quest = QuestNativeProof.Play(match.Game, owner, "TLC_830");
+            FlushFieldHistory(match);
+            int cursor = capture.Packets.Count;
+            foreach (int attack in new[] { 3, 7, 3 })
+            {
+                var beast = QuestNativeProof.Add(owner, "CS2_172");
+                beast[GameTag.ATK] = attack;
+                FlushFieldHistory(match);
+                var option = owner.Options().First(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Source?.Id == beast.Id);
+                InvokeProcess(match, option);
+                FlushFieldHistory(match);
+            }
+            var flags = new[] { GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.TAG_SCRIPT_DATA_NUM_2,
+                GameTag.TAG_SCRIPT_DATA_NUM_3, GameTag.TAG_SCRIPT_DATA_NUM_4 };
+            var progress = History(capture, cursor).Where(row => row.HasTagChange && row.TagChange.Entity == quest.Id)
+                .Select(row => row.TagChange).ToArray();
+            Check(progress.Where(tag => flags.Contains((GameTag)tag.Tag)).Select(tag => (tag.Tag, tag.Value))
+                .SequenceEqual(new[] { ((int)flags[1], 1), ((int)flags[3], 1) })
+                && progress.Where(tag => tag.Tag == (int)GameTag.QUEST_PROGRESS).Select(tag => tag.Value).SequenceEqual(new[] { 1, 2 }),
+                "Food Chain publishes precisely the completed rows and total for either seat");
+            CheckPlayAdmission(capture, "Food Chain");
+            capture.SerializeAll();
+            match.StopNpc();
+        }
+        Console.WriteLine("PASS Food Chain individual progress flags, both seats");
+    }
 }

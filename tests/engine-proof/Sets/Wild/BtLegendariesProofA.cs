@@ -114,7 +114,7 @@ internal static class BtLegendariesProofA
         Check(p.HandZone.Count == 10, "Evocation fills the hand to ten");
         Check(p.HandZone.OfType<Spell>().Count() == 10, "every generated card is a spell");
         Check(p.HandZone.All(s => TemporaryRules.IsTemporary(s)), "every generated spell is Temporary");
-        Check(p.HandZone.All(s => s.Card.Class == CardClass.MAGE), "every generated spell is a Mage spell");
+        Check(p.HandZone.All(s => SabberStoneCore.Actions.CardClassRules.IsClassCard(s.Card, CardClass.MAGE)), "every generated spell is a Mage spell");
         Check(p.GraveyardZone.Count(c => c.Card.Id == "BT_006") == 1, "Evocation itself is spent");
         Core2026Proof.End(game);
         Check(p.HandZone.Count == 0, "the Temporary spells are discarded at the controller's turn end");

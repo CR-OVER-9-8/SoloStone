@@ -1,6 +1,6 @@
 {
  "version": 1,
- "_doc": "Personality archetypes (WP3): HOW an NPC plays and behaves, never how well (skills-v1). pro/veteran/gambler are the golden personalities, 1:1 with NpcCatalog.cs. Warm archetypes may not mock (load fails). Mock rules only on HumanMisplay/HumanBigTurn (public-only detection), capped at PersonalityCatalog.MaxMocksPerMatch per match by NpcPresentation. Bot emotes: Greetings, WellPlayed, Thanks, Wow, Oops, Threaten (Sorry has no qualified native transport). bandWeights = [bronze, silver, gold, platinum, diamond, legend] generation weights; tasteAffinity multiplies them per DeckTaste.",
+ "_doc": "Personality archetypes (WP3): HOW an NPC plays and behaves, never how well (skills-v1). pro/veteran/gambler are the golden personalities, 1:1 with NpcCatalog.cs. Warm archetypes may not mock (load fails). Mock rules only on HumanMisplay/HumanBigTurn (public-only detection), capped at PersonalityCatalog.MaxMocksPerMatch per match by NpcPresentation. Bot emotes: Greetings, WellPlayed, Thanks, Wow, Oops, Threaten, Sorry (Sorry rules stay hidden until the player unlocks the emote). Reply rules are capped per match by replyCap and paced by replyGapSeconds, separately from the spontaneous budget. bandWeights = [bronze, silver, gold, platinum, diamond, legend] generation weights; tasteAffinity multiplies them per DeckTaste.",
  "archetypes": [
   {
    "id": "pro",
@@ -78,8 +78,50 @@
       "maxUses": 1,
       "humanEmote": "WellPlayed",
       "mock": false
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "WellPlayed",
+      "chance": 0.6,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Thanks"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Wow",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Wow"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "WellPlayed",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Oops"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "WellPlayed",
+      "chance": 0.4,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Threaten"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Thanks",
+      "chance": 0.8,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Sorry"
      }
-    ]
+    ],
+    "replyCap": 3,
+    "replyGapSeconds": 2.0
    }
   },
   {
@@ -190,8 +232,18 @@
       "maxUses": 1,
       "humanEmote": "Sorry",
       "mock": false
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "WellPlayed",
+      "chance": 0.8,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Thanks"
      }
-    ]
+    ],
+    "replyCap": 4,
+    "replyGapSeconds": 2.5
    }
   },
   {
@@ -334,8 +386,42 @@
       "maxUses": 1,
       "humanEmote": "WellPlayed",
       "mock": false
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Threaten",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Wow"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Oops",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Oops"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Wow",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Thanks"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Wow",
+      "chance": 0.6,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Sorry"
      }
-    ]
+    ],
+    "replyCap": 5,
+    "replyGapSeconds": 1.5
    }
   },
   {
@@ -423,8 +509,42 @@
       "maxUses": 1,
       "humanEmote": "Greetings",
       "mock": false
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Oops",
+      "chance": 0.3,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Wow"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Oops",
+      "chance": 0.3,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Oops"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Oops",
+      "chance": 0.3,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Thanks"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Oops",
+      "chance": 0.4,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Sorry"
      }
-    ]
+    ],
+    "replyCap": 3,
+    "replyGapSeconds": 2.5
    }
   },
   {
@@ -561,8 +681,42 @@
       "maxUses": 1,
       "humanEmote": "WellPlayed",
       "mock": false
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Wow",
+      "chance": 0.6,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Wow"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Threaten",
+      "chance": 0.4,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Oops"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Wow",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Thanks"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Wow",
+      "chance": 0.6,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Sorry"
      }
-    ]
+    ],
+    "replyCap": 5,
+    "replyGapSeconds": 1.5
    }
   },
   {
@@ -613,7 +767,9 @@
       "maxUses": 1,
       "mock": false
      }
-    ]
+    ],
+    "replyCap": 0,
+    "replyGapSeconds": 2.5
    }
   },
   {
@@ -715,8 +871,34 @@
       "maxUses": 1,
       "humanEmote": "Threaten",
       "mock": false
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Thanks",
+      "chance": 0.6,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Oops"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Thanks",
+      "chance": 0.9,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Thanks"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Greetings",
+      "chance": 0.8,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Sorry"
      }
-    ]
+    ],
+    "replyCap": 4,
+    "replyGapSeconds": 2.5
    }
   },
   {
@@ -795,8 +977,50 @@
       "maxUses": 1,
       "humanEmote": "Greetings",
       "mock": false
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "WellPlayed",
+      "chance": 0.7,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Wow"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "WellPlayed",
+      "chance": 0.6,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Oops"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Greetings",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Threaten"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Greetings",
+      "chance": 0.7,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Thanks"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Thanks",
+      "chance": 0.9,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Sorry"
      }
-    ]
+    ],
+    "replyCap": 3,
+    "replyGapSeconds": 2.5
    }
   },
   {
@@ -867,8 +1091,58 @@
       "maxUses": 1,
       "humanEmote": "Greetings",
       "mock": false
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "WellPlayed",
+      "chance": 0.7,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "WellPlayed"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Wow",
+      "chance": 0.4,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Wow"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Oops",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Oops"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Oops",
+      "chance": 0.3,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Threaten"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "WellPlayed",
+      "chance": 0.4,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Thanks"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Greetings",
+      "chance": 0.4,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Sorry"
      }
-    ]
+    ],
+    "replyCap": 3,
+    "replyGapSeconds": 1.5
    }
   },
   {
@@ -1012,8 +1286,42 @@
       "maxUses": 1,
       "humanEmote": "Oops",
       "mock": false
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Wow",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "WellPlayed"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Oops",
+      "chance": 0.5,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Wow"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Oops",
+      "chance": 0.4,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Thanks"
+     },
+     {
+      "trigger": "ReplyToHumanEmote",
+      "emote": "Wow",
+      "chance": 0.7,
+      "maxUses": 1,
+      "mock": false,
+      "humanEmote": "Sorry"
      }
-    ]
+    ],
+    "replyCap": 5,
+    "replyGapSeconds": 1.5
    }
   }
  ]

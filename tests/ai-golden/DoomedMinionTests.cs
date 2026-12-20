@@ -81,7 +81,7 @@ public static class DoomedMinionTests
         Check(detected.Count == 10, "detected set: " + string.Join(",", detected.OrderBy(x => x)));
         // Frail Ghoul and the optional Classic Force of Nature Treant both expire at end of turn.
         var own = Cards.All.Where(c => c.Type == CardType.MINION && DoomedMinions.Dooms(c.Power?.Trigger, false)).Select(c => c.Id).ToArray();
-        var expected = ClassicAiValues.Available ? new[] { "HERO_11bpt", "VAN_EX1_tk9" } : new[] { "HERO_11bpt" };
+        var expected = ClassicAiValues.Available ? new[] { "HERO_11bpt", "VAN_EX1_tk9b" } : new[] { "HERO_11bpt" };
         Check(new HashSet<string>(own).SetEquals(expected), "printed self-destroy minions: " + string.Join(",", own));
     }
 

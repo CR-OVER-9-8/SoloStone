@@ -74,6 +74,35 @@ internal static partial class Program
         }
     }
 
+    private static void FinleyChoiceOverlay()
+    {
+        var (capture, match) = ChoiceRetirementMatch(CardClass.ROGUE);
+        var player = match.Game.Player1;
+        int previousPower = player.Hero.HeroPower.Id;
+        var finley = Generic.DrawCard(player, Cards.FromId("LOE_076"));
+        FlushFieldHistory(match);
+        var choice = ChoiceRetirementPlay(match, capture, finley, 1);
+        int selected = choice.Entities.FirstOrDefault(id => match.Game.IdEntityDic[id].Card.Id == "HERO_11bp");
+        if (selected == 0) selected = choice.Entities[0];
+        int answerStart = capture.Packets.Count;
+        match.SendChoices(choice.Id, new List<int> { selected });
+        var history = DeckDiscoverWireHistory(capture, answerStart);
+        Check(capture.Packets.Skip(answerStart).Any(p => p.Id == 13), "Finley acknowledges the choice");
+        Check(player.Hero.HeroPower.Id == selected && history.Any(row => IsZone(row, previousPower, EngineZone.SETASIDE))
+            && history.Any(row => IsZone(row, selected, EngineZone.PLAY)), "Finley replaces the previous hero power on the wire");
+        Check(choice.HideChosen, "Finley dismisses the GENERAL overlay for the promoted power");
+        Check(!history.Any(row => IsZone(row, selected, EngineZone.REMOVEDFROMGAME)), "Finley keeps the promoted power in play");
+        var options = capture.Last<AllOptions>(14);
+        Check(options.Options.Any(option => option.MainOption?.Id == selected)
+            && options.Options.All(option => option.MainOption?.Id != previousPower),
+            "Finley's new power is clickable immediately");
+        var faults = NativeAdmission.ValidatePackets(capture.HistorySnapshots()
+            .Select(packet => (IReadOnlyList<PowerHistoryData>)packet.List));
+        Check(faults.All(fault => fault.Rule != "R7"), "Finley drag prediction keeps choice admission outside its minion drop: "
+            + string.Join("; ", faults.Where(fault => fault.Rule == "R7")));
+        capture.SerializeAll();
+    }
+
     private static (Capture, NativeMatch) ChoiceRetirementMatch(CardClass hero)
     {
         var capture = new Capture();

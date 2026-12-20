@@ -3,6 +3,7 @@ using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
 using static Core2026Proof;
 
 internal static class HideousHuskProof
@@ -13,10 +14,11 @@ internal static class HideousHuskProof
     private static void Unpinned_HideousHusk(Game g, Controller p, string id)
     {
         var location = LocationProofs.Location(p); var left = Summon(p, "CS2_182"); var right = Summon(p, "CS2_182");
-        var source = StandardSetsProof.PlayAt(g, p, id, 2);
+        var source = Add(p, id);
+        Core2026Proof.Check(g.Process(PlayCardTask.Any(p, source, zonePosition: 2)), "Husk plays between neighbors");
         var leeches = p.BoardZone.Where(m => m.Card.Id == "EDR_810t").ToArray();
         Core2026Proof.Check(leeches.Length == 2 && leeches.All(m => m.AttackDamage == 0 && m.Health == 2 && m.Card.Cost == 1 && m.IsRace(Race.BEAST)), "exact 0/2 Leech tokens");
-        Core2026Proof.Check(p.BoardZone.Slots.Select(o => o.Id).SequenceEqual(new[] { location.Id, left.Id, source.Id }.Concat(leeches.Select(m => m.Id)).Append(right.Id)), "living source summons right in creation order across physical slots");
+        Core2026Proof.Check(p.BoardZone.Slots.Select(o => o.Id).SequenceEqual(new[] { location.Id, left.Id, leeches[0].Id, source.Id, leeches[1].Id, right.Id }), "Husk summons one Leech on each side across physical slots");
         foreach (var leech in leeches) leech.Silence();
         int enemy = p.Opponent.Hero.Health; End(g); Core2026Proof.Check(p.Opponent.Hero.Health == enemy, "silenced Leeches do not drain"); End(g);
         StandardSetsProof.ParkBoard(p);

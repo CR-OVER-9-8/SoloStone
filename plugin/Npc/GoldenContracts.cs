@@ -77,9 +77,15 @@ public sealed class EmoteProfile
     public double MinGapMilliseconds { get; }
     public int SwingThreshold { get; }
     public IReadOnlyList<EmoteRule> Rules { get; }
+    // Player-emote replies are capped and paced separately from the spontaneous budget (#575).
+    public int ReplyCap { get; }
+    public int ReplyGapMilliseconds { get; }
     // Rules for the same trigger are ordered alternatives; each chance applies if earlier alternatives declined.
     public EmoteProfile(int budget, double gapSeconds, params EmoteRule[] rules)
-    { Budget = budget; MinGapMilliseconds = gapSeconds * 1000; SwingThreshold = 8; Rules = GoldenData.Copy(rules); }
+        : this(budget, gapSeconds, rules.Any(r => r.Trigger == NpcReaction.ReplyToHumanEmote) ? 4 : 0, 2.5, rules) { }
+    public EmoteProfile(int budget, double gapSeconds, int replyCap, double replyGapSeconds, params EmoteRule[] rules)
+    { Budget = budget; MinGapMilliseconds = gapSeconds * 1000; SwingThreshold = 8; ReplyCap = Math.Max(0, replyCap);
+      ReplyGapMilliseconds = (int)Math.Max(0, replyGapSeconds * 1000); Rules = GoldenData.Copy(rules); }
 }
 
 // Lethal has a separate per-decision cap and a shared per-turn allocation.

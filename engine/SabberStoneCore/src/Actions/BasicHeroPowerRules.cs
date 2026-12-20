@@ -119,6 +119,13 @@ namespace SabberStoneCore.Actions
             EnrollPowerAuras(controller, power);
         }
 
+        internal static void DetachPowerAuras(HeroPower power)
+        {
+            foreach (var aura in LeafAuras(power.Game.Auras).Where(a =>
+                a.Type == AuraType.HEROPOWER || a.Type == AuraType.OP_HEROPOWER).ToArray())
+                aura.DeApply(power);
+        }
+
         public static void EnrollPowerAuras(Controller c, HeroPower power)
         {
             ActivatePowerTrigger(power);

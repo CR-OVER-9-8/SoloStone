@@ -66,6 +66,14 @@ namespace SabberStoneCore.Triggers
 	    public bool RemoveAfterTriggered;
         public bool OrderDeathByPlay;
         public bool DormantHelperAfterCounteredPlay;
+        private static readonly HashSet<Trigger> PreserveControllerOnCopyTriggers = new HashSet<Trigger>();
+        public static Trigger WithPreservedControllerOnCopy(Trigger trigger)
+        {
+            PreserveControllerOnCopyTriggers.Add(trigger);
+            return trigger;
+        }
+        internal static bool PreservesControllerOnCopy(Trigger trigger) =>
+            trigger != null && PreserveControllerOnCopyTriggers.Contains(trigger);
 
 		public TriggerType Type => _triggerType;
         internal bool IsActive => !_removed;
@@ -84,8 +92,9 @@ namespace SabberStoneCore.Triggers
 			    case TriggerType.AFTER_PLAY_MINION:
 				    _sequenceType = SequenceType.PlayMinion;
 					return;
-			    case TriggerType.CAST_SPELL:
+				case TriggerType.CAST_SPELL:
 			    case TriggerType.AFTER_CAST:
+			    case TriggerType.SPELLBURST:
 				    _sequenceType = SequenceType.PlaySpell;
 					return;
 				case TriggerType.TARGET:
@@ -123,14 +132,32 @@ namespace SabberStoneCore.Triggers
 		internal Trigger Clone(Game game) => Activate(game.IdEntityDic[_sourceId], cloning: true, asAncillary: IsAncillaryTrigger);
 
 		// Retained callbacks can outlive ActivatedTrigger (for example on a replaced hero).
-		internal Trigger CloneDetached(Game game) => new Trigger(this, game.IdEntityDic[_sourceId])
+		internal Trigger CloneDetached(Game game)
 		{
-			TriggerActivation = TriggerActivation,
-			Validated = Validated,
-			_removed = _removed
-		};
+			Trigger detached = CreateInstance(game.IdEntityDic[_sourceId]);
+			detached.TriggerActivation = TriggerActivation;
+			detached.Validated = Validated;
+			detached._removed = _removed;
+			detached.CopyCloneState(this, game);
+			return detached;
+		}
 
 		public bool Validated { get; set; }
+
+		/// <summary>Subclasses override to build their own kind; every activation and clone goes through this factory.</summary>
+		protected virtual Trigger CreateInstance(IEntity owner) => new Trigger(this, owner);
+
+		/// <summary>Subclasses override to carry live runtime state across Game cloning.</summary>
+		protected virtual void CopyCloneState(Trigger source, Game targetGame) { }
+
+		/// <summary>Called whenever a sequence marks this trigger Validated, naming the validating source.</summary>
+		protected virtual void NoteValidated(IEntity source) { }
+
+		/// <summary>
+		/// Per-event re-check at dispatch, after sequence validation: returning false skips the fire without spending
+		/// one-shot triggers or consuming the validated sequence. Spellburst uses it to pin eligibility to the cast.
+		/// </summary>
+		protected virtual bool EligibleAtDispatch(IEntity source) => true;
 
 		/// <summary>
 		/// Create a new instance of <see cref="Trigger"/> object in source's Game. During activation, the instance's <see cref="Process(IEntity)"/> subscribes to the events in <see cref="TriggerManager"/>.
@@ -149,12 +176,13 @@ namespace SabberStoneCore.Triggers
                     return null;
 			}
 
-			var instance = new Trigger(this, source);
+			var instance = CreateInstance(source);
 			if (cloning)
 			{
 				instance.TriggerActivation = TriggerActivation;
 				instance.Validated = Validated;
 				instance._removed = _removed;
+				instance.CopyCloneState(this, source.Game);
 			}
 
 			if (asAncillary)
@@ -245,6 +273,7 @@ namespace SabberStoneCore.Triggers
 					source.Game.TriggerManager.CastSpellTrigger += instance._processHandler;
 					break;
 				case TriggerType.AFTER_CAST:
+				case TriggerType.SPELLBURST:
 					source.Game.TriggerManager.AfterCastTrigger += instance._processHandler;
 					break;
 				case TriggerType.PREDAMAGE:
@@ -374,6 +403,11 @@ namespace SabberStoneCore.Triggers
 			if (!Validated)
 				return;
 
+			// Per-cast dispatch re-check (Spellburst): a stale shared Validated bit or a captured frame shadow must
+			// never fire a listener that is not eligible for this exact event.
+			if (!EligibleAtDispatch(source))
+				return;
+
 		    ProcessInternal(source);
 
 			if (_triggerType == TriggerType.TURN_END && !_removed && (_owner.Controller.ExtraEndTurnEffect || Actions.RepeatRules.DoublesEndEffect(_owner) ||
@@ -408,7 +442,11 @@ namespace SabberStoneCore.Triggers
             // A waiting Sigil fires as a SIGIL-keyed TRIGGER block and leaves SECRET at its end (Actions/SigilRules).
             ISimpleTask task = SingleTask;
             int? keyword = _triggerType == TriggerType.INSPIRE && _owner.Card[GameTag.INSPIRE] != 0
-                ? (int)GameTag.INSPIRE : null;
+                ? (int)GameTag.INSPIRE
+                // Spellburst carries its keyword so the client names the lightning-bolt block and native-match R7 can admit it.
+                : _triggerType == TriggerType.SPELLBURST ? (int)GameTag.SPELLBURST : null;
+            if (_isSecret && _owner.Card.Id is "EX1_130" or "VAN_EX1_130")
+                keyword = (int)GameTag.SECRET;
             if (Actions.SigilRules.IsActive(_owner))
             {
                 keyword = (int)Actions.SigilRules.Sigil;
@@ -522,6 +560,7 @@ namespace SabberStoneCore.Triggers
 				    Game.TriggerManager.CastSpellTrigger -= _processHandler;
 				    break;
 			    case TriggerType.AFTER_CAST:
+			    case TriggerType.SPELLBURST:
 				    Game.TriggerManager.AfterCastTrigger -= _processHandler;
 				    break;
 				case TriggerType.PREDAMAGE:
@@ -713,8 +752,12 @@ namespace SabberStoneCore.Triggers
 
 		    //bool extra = false;
 
-		    switch (_triggerType)
-		    {
+			switch (_triggerType)
+			{
+				// #557: opening hands and mulligans are dealt before the first turn, not drawn for triggers, so a passive
+				// listener (Monster Hunt's Cultist S'thara) must not fire on them.
+				case TriggerType.DRAW when Game.Step < Step.MAIN_BEGIN:
+					return;
 			    case TriggerType.PLAY_CARD when source.Id == _owner.Id:
 				case TriggerType.SUMMON when source == _owner:
 			    case TriggerType.AFTER_SUMMON when source.Id == _owner.Id && TriggerSource != TriggerSource.SELF:
@@ -739,6 +782,7 @@ namespace SabberStoneCore.Triggers
 		    }
 
 		    Validated = true;
+		    NoteValidated(source);
 	    }
 
 		public override string ToString()

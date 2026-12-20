@@ -14,6 +14,8 @@
     <Compile Include="../../plugin/LocalProfile.cs" Link="LocalProfile.cs" />
     <Compile Include="../../plugin/DeckStats.cs" Link="DeckStats.cs" />
     <Compile Include="../../plugin/LocalAchievements.cs" Link="LocalAchievements.cs" />
+    <Compile Include="../../plugin/LocalAchievementCosmeticCopy.cs" Link="LocalAchievementCosmeticCopy.cs" />
+    <Compile Include="../../plugin/GameLanguage.cs" Link="GameLanguage.cs" />
     <Compile Include="../../plugin/LocalProfileAchievements.cs" Link="LocalProfileAchievements.cs" />
     <Compile Include="../../plugin/LocalProfileCheats.cs" />
     <Compile Include="../../plugin/ProfileCatalog.cs" />
@@ -35,6 +37,7 @@
     <Compile Include="../../plugin/BoardChoice.cs" Link="BoardChoice.cs" />
     <Compile Include="../../plugin/LadderRules.cs" Link="LadderRules.cs" />
     <Compile Include="../../plugin/LocalProfileLadder.cs" Link="LocalProfileLadder.cs" />
+    <Compile Include="../../plugin/LocalProfileSeason.cs" Link="LocalProfileSeason.cs" />
     <Compile Include="../../plugin/LocalLadderMilestones.cs" Link="LocalLadderMilestones.cs" />
     <Compile Include="../../plugin/LocalProfileMilestones.cs" Link="LocalProfileMilestones.cs" />
     <Compile Include="../../plugin/FairPackRules.cs" Link="FairPackRules.cs" />

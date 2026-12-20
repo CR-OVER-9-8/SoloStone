@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
-            ColossalRules.Declare(card, "CATA_139t", "CATA_139t2", "CATA_139t3", "CATA_139t4");
+            ColossalRules.DeclareLayout(card, new[] { 1, 0, 2, -1 }, "CATA_139t3", "CATA_139t2", "CATA_139t4", "CATA_139t");
             StatGainRules.DeclareListener(card, (body, gain) => {
                 if (!(gain.Sender is Minion leg) || leg.Controller != body.Controller
                     || leg.Zone != body.Controller.BoardZone || !IsLeg(leg.Card.Id)) return;

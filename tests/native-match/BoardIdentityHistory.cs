@@ -33,7 +33,7 @@ internal static partial class Program
         // This historical deck predates Felbat's history enrollment.
         var historicalFelbat = Cards.FromId("EDR_892").Clone();
         historicalFelbat.ConsumesHistory = false;
-        var game = new SabberStoneCore.Model.Game(new GameConfig {
+        var config = new GameConfig {
             Player1Name = "Player", Player2Name = "RocketRhoda",
             Player1HeroClass = hero1.Class, Player1HeroCard = hero1,
             Player2HeroClass = hero2.Class, Player2HeroCard = hero2,
@@ -42,7 +42,11 @@ internal static partial class Program
                 c.GetString() == historicalFelbat.Id ? historicalFelbat : Cards.FromId(c.GetString())).ToList(),
             RandomSeed = fixture.GetProperty("engineSeed").GetInt32(), FormatType = FormatType.FT_WILD,
             StartPlayer = 1, Shuffle = true, SkipMulligan = false, History = true, EnableCorpses = true,
-            Logging = false });
+            Logging = false };
+        // This journal predates #574. Reproduce the original four-card mulligan without changing modern games.
+        typeof(GameConfig).GetProperty("LegacyMulliganOrder", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(config, true);
+        var game = new SabberStoneCore.Model.Game(config);
         typeof(SabberStoneCore.Model.Game).GetProperty("OfflinePools").SetValue(game, policy.BuildManifest());
         game.StartGame();
         var capture = new Capture(); var traces = new List<string>();

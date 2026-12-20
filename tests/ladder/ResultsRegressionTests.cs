@@ -24,6 +24,7 @@ internal static class ResultsRegressionTests
         MatchTierTimeoutRetiresDone(true);
         PlayerWaitIsNotATimeout();
         BoundaryFormFollowsLastMove();
+        LifetimeGamesSplitFromSeasonGames();
         CatchUpTierFailureRequiresContinue(true);
         CatchUpTierFailureRequiresContinue(false);
         CatchUpGuardsReleaseAfterCompletion();
@@ -745,6 +746,30 @@ internal static class ResultsRegressionTests
         }
     }
 
+    // #615 review: the Legend numbering reads lifetime ranked games, so a cash-in reset must shrink the season
+    // counters without shrinking the lifetime ones.
+    private static void LifetimeGamesSplitFromSeasonGames()
+    {
+        var first = ResultsTests.Match("lifetime-1", "Won", 20, 21);
+        var second = ResultsTests.Match("lifetime-2", "Won", 21, 22);
+        var third = ResultsTests.Match("lifetime-3", "Won", 22, 23);
+        var afterReset = LocalResultsReceipt.FromHistory(new[] { first, second, third }, third, seasonReset: 1);
+        Check(afterReset.SeasonGamesBefore == 1 && afterReset.SeasonGamesAfter == 2,
+            "season counters skip the matches the cash-in reset away");
+        Check(afterReset.LifetimeGamesBefore == 2 && afterReset.LifetimeGamesAfter == 3,
+            "lifetime counters keep every earlier ranked game across a cash-in");
+        var casual = ResultsTests.Match("lifetime-casual", "Won", 22, 23);
+        casual.Mode = CasualRules.Mode;
+        var withCasual = LocalResultsReceipt.FromHistory(new[] { first, second, casual, third }, third, seasonReset: 1);
+        Check(withCasual.LifetimeGamesBefore == 2 && withCasual.LifetimeGamesAfter == 3
+            && withCasual.SeasonGamesBefore == 1 && withCasual.SeasonGamesAfter == 2,
+            "Casual games count in neither the season nor the lifetime ranked counters");
+        var firstGame = LocalResultsReceipt.FromHistory(new[] { first }, first, seasonReset: 0);
+        Check(firstGame.LifetimeGamesBefore == 0 && firstGame.LifetimeGamesAfter == 1,
+            "a profile's first ranked game numbers Legend from zero before, one after");
+        Console.WriteLine("PASS LifetimeGamesSplitFromSeasonGames");
+    }
+
     private static void BoundaryFormFollowsLastMove()
     {
         var win = ResultsTests.Match("edge-win", "Won", 20, 21);
@@ -769,8 +794,17 @@ internal static class ResultsRegressionTests
         var floorWin = ResultsTests.Match("floor-win", "Won", 29, 30);
         var protectedLoss = ResultsTests.Match("protected-loss", "Lost", 30, 30);
         var held = LocalResultsReceipt.FromHistory(new[] { floorWin, protectedLoss }, protectedLoss);
-        Check(held.ArrivedByWinBefore && held.ArrivedByWinAfter && held.RankText.StartsWith("Rank: Bronze 1 (no stars lost)"), "protected loss keeps winning boundary form");
-        CheckMedals(held, 118, 3, 118, 3);
+        Check(held.ArrivedByWinBefore && held.ArrivedByWinAfter && held.RankText.StartsWith("Rank: Silver 10 (no stars lost)"),
+            "protected loss displays the rank floor already reached");
+        CheckMedals(held, 120, 0, 120, 0);
+        foreach (string mode in new[] { null, CasualRules.ClassicRanked, CasualRules.WildRanked })
+        {
+            var diamond = ResultsTests.Match("diamond-floor", "Won", 134, 135);
+            diamond.Mode = mode;
+            var reached = LocalResultsReceipt.FromHistory(new[] { diamond }, diamond);
+            Check(reached.RankText.Contains("Diamond 6 → Diamond 5"), "results show Diamond 5 on the reward crossing");
+            CheckMedals(reached, 188, 2, 190, 0);
+        }
         var legend = ResultsTests.Match("legend", "Won", 149, 150);
         CheckMedals(LocalResultsReceipt.FromHistory(new[] { legend }, legend), 198, 2, 200, 0);
         foreach (int rule in new[] { 0, 1 })

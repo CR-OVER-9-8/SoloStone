@@ -77,9 +77,31 @@ namespace SabberStoneCore.Kettle
 			}
 
 			var playCards = list.Where(p => p.PlayerTaskType == PlayerTaskType.PLAY_CARD).ToList();
-			foreach (int sourceId in playCards.Select(p => p.Source.Id).Distinct())
+			foreach (var group in playCards.GroupBy(p => p.Source.Id))
 			{
-				IEnumerable<PlayerTask> targets = playCards.Where(p => p.Source.Id == sourceId && p.ActionTarget != null && p.ChooseOne <= 0);
+				int sourceId = group.Key;
+				var source = game.IdEntityDic[sourceId];
+				if (Actions.EitherSideRules.Supports(source.Card))
+				{
+					foreach (var branch in group.Where(p => p.ChooseOne == 1 || p.ChooseOne == 2)
+						.GroupBy(p => p.ChooseOne).OrderBy(branch => branch.Key))
+					{
+						var branchTargets = branch.Where(p => p.ActionTarget != null).Select(p => p.ActionTarget.Id).Distinct().ToList();
+						result.PowerOptionList.Add(new PowerOption
+						{
+							OptionType = OptionType.POWER,
+							MainOption = new PowerSubOption
+							{
+								EntityId = sourceId,
+								PowerKeyword = branch.Key == 2 ? Actions.EitherSideRules.OpposingPowerKeyword : 0,
+								Targets = branchTargets.Count > 0 ? branchTargets : null
+							}
+						});
+					}
+					continue;
+				}
+
+				IEnumerable<PlayerTask> targets = group.Where(p => p.ActionTarget != null && p.ChooseOne <= 0);
 				var mainOption = new PowerOption
 				{
 					OptionType = OptionType.POWER,
@@ -91,7 +113,7 @@ namespace SabberStoneCore.Kettle
 				};
 				result.PowerOptionList.Add(mainOption);
 
-				AddBranches(mainOption, game.IdEntityDic[sourceId], playCards.Where(p => p.Source.Id == sourceId));
+				AddBranches(mainOption, source, group);
 			}
 
 			foreach (PlayerTask trade in list.Where(p => p.PlayerTaskType == PlayerTaskType.TRADE_CARD))

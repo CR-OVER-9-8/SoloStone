@@ -64,8 +64,9 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="source"></param>
 		/// <param name="damage"></param>
 		/// <param name="waveArtificers">Mo'arg count at the start of a simultaneous spell damage wave.</param>
+		/// <param name="fatigue">The source hero represents an environmental hit, including on redirection.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null);
+		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false);
 
 		/// <summary>
 		/// This character gets healed by a certain other entity.
@@ -349,8 +350,9 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="combat">Only the two direct hits resolved by Attack.</param>
 		/// <param name="outgoingApplied">Redirected damage already passed the source modifiers.</param>
 		/// <param name="waveArtificers">Mo'arg count at the start of a simultaneous spell damage wave.</param>
+		/// <param name="fatigue">The source hero represents an environmental hit, including on redirection.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null)
+		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false)
 		{
 			Game game = Game;
 			using var damageHit = _history ? game.PowerHistory.DamageHit() : null;
@@ -358,15 +360,27 @@ namespace SabberStoneCore.Model.Entities
             bool lightcaller = combat && source is Hero attackingHero && attackingHero.Weapon?.Card.Id == "BE_000"
                 || source is Weapon weaponSource && weaponSource.Card.Id == "BE_000";
 			var minion = this as Minion;
-            if (!outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
+            if (!fatigue && !outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
             // Mo'arg Artificer (BT_733): minions take double damage from spells; heroes and every
             // non-spell source keep the printed amount.
             if (source is Spell && minion != null)
                 damage = Actions.DamageArithmetic.Double(damage, waveArtificers ?? Actions.SpellDamageRules.CountMoargArtificers(game));
             if (Actions.CombatRules.PreventsFire(source.Card.Type, source.Card[GameTag.SPELL_SCHOOL], this)) return 0;
 
+			// Retail (Tyrande/Eternal Firebolt clip): a granted repeat fires at the victim the earlier cast
+			// killed, and that second hit still registers on the corpse in the graveyard. The allowance is
+			// strictly the active repeat cast (never the initial cast, whose Origin is already set), strictly
+			// the witnessed victim of this repeat — the target that died during the earlier cast — so every
+			// other off-board minion, and every other corpse, stays undamageable.
+			bool corpseHit = false;
 			if (minion != null && (minion.Zone.Type != Enums.Zone.PLAY || minion.Untouchable))
-				return 0;
+			{
+				corpseHit = minion.Zone.Type == Enums.Zone.GRAVEYARD
+					&& source is Spell repeatSpell && repeatSpell[Actions.RepeatRules.Origin] != 0
+					&& Actions.RepeatRules.IsRepeating(repeatSpell)
+					&& minion[Actions.RepeatRules.TargetWitness] == repeatSpell.Id;
+				if (!corpseHit) return 0;
+			}
 
 			using var damageHistory = _history ? game.PowerHistory.EffectSource(source, this) : null;
             using var visual = _history && !combat ? game.PowerHistory.Visual(game,
@@ -402,7 +416,7 @@ namespace SabberStoneCore.Model.Entities
 			// place event related data
 			game.TaskQueue.StartEvent();
 			EventMetaData temp = game.CurrentEventData;
-			game.CurrentEventData = new EventMetaData(source, this, amount);
+			game.CurrentEventData = new EventMetaData(source, this, amount) { IsFatigue = fatigue };
 
 			// added pre damage
 			if (_history)
@@ -478,7 +492,7 @@ namespace SabberStoneCore.Model.Entities
             if (!healthReplaced)
                 using (game.Facts.SuppressHealth()) SetDamage(Actions.DamageArithmetic.Add(Damage, amount), poisonSource == null);
             // Hero health facts describe the capped tag delta; observers below still receive full resolved damage.
-            long historyDamageSequence=game.Facts.DamageResolved(source,this,healthBefore,armor-(hero?.Armor??0),hero == null ? amount : Damage-damageBefore,combat);
+            long historyDamageSequence=game.Facts.DamageResolved(source,this,healthBefore,armor-(hero?.Armor??0),hero == null ? amount : Damage-damageBefore,combat,fatigue);
             visual?.Dispose();
             if (hero != null && healthBefore > 10 && hero.Health > 0 && hero.Health <= 10)
                 CardSets.Client.Adventures.MonsterHunt.MonsterHuntHagatha.ReportWounded(hero);
@@ -515,8 +529,8 @@ namespace SabberStoneCore.Model.Entities
 			game.TriggerManager.OnDamageTrigger(this);
 			game.TriggerManager.OnDealDamageTrigger(source);
 
-			// Check if the source is Overkill
-			if (source.HasOverkill && source.Controller == game.CurrentPlayer && Health < 0)
+			// Check if the source is Overkill; a corpse hit is not a fresh death and fires none.
+			if (!fatigue && !corpseHit && source.HasOverkill && source.Controller == game.CurrentPlayer && Health < 0)
 			{
 				game.Log(LogLevel.VERBOSE, BlockType.TRIGGER, "TakeDamage", !_logging ? "" : $"{source}' Overkill is triggered.");
 
@@ -528,7 +542,7 @@ namespace SabberStoneCore.Model.Entities
 			game.TaskQueue.EndEvent();
 			game.CurrentEventData = temp;
 
-            if (source.HasLifeSteal || lightcaller)
+            if (!fatigue && (source.HasLifeSteal || lightcaller))
                 Actions.HealingRules.Lifesteal(source, dealt, lightcaller);
 
 			if (hero != null)
@@ -543,7 +557,11 @@ namespace SabberStoneCore.Model.Entities
         private static IPlayable PoisonousDamageSource(IPlayable source, bool combat)
         {
             if (combat && source is Hero hero && hero.Weapon?.Poisonous == true) return hero.Weapon;
-            return (source is Minion minion ? minion.Poisonous : source[GameTag.POISONOUS] == 1) ? source : null;
+            if (source is Minion minion) return minion.Poisonous ? minion : null;
+            if (source is Spell && source.Controller != null
+                && (CardSets.Client.WildEffectHooks.PoisonousSpells?.Invoke(source.Controller) ?? false))
+                return source;
+            return source[GameTag.POISONOUS] == 1 ? source : null;
         }
 
 		/// <summary>
@@ -990,6 +1008,8 @@ namespace SabberStoneCore.Model.Entities
 			}
 		}
 
+		internal bool CannotBeFrozen => this[GameTag.CANT_BE_FROZEN] != 0 || (AuraEffects?.SetValue(GameTag.CANT_BE_FROZEN) ?? 0) > 0;
+
 		public bool IsFrozen
 		{
 			get
@@ -1001,6 +1021,8 @@ namespace SabberStoneCore.Model.Entities
 			{
 				if (value)
 				{
+					if (CannotBeFrozen)
+						return;
 					Game.TriggerManager.OnFreezeTrigger(this);
 					base[GameTag.FROZEN] = 1;
 				}
@@ -1036,10 +1058,16 @@ namespace SabberStoneCore.Model.Entities
 
 		public bool HasStealth
 		{
-			get => _modifiedStealth ?? (_modifiedStealth = Card.Stealth).Value;
+			// Printed Stealth follows in-place card changes; only explicit changes are overrides. External Stealth (a
+			// board aura, Dungeon Run's Cloak of Invisibility) rides on top and survives attacking.
+			get => (AuraEffects?.Stealth ?? false) || (_modifiedStealth ?? Card.Stealth);
 			set
 			{
-				base[GameTag.STEALTH] = value ? 1 : 0;
+				// External Stealth keeps the effective value unchanged.
+				if (AuraEffects?.Stealth ?? false)
+					_data[GameTag.STEALTH] = value ? 1 : 0;
+				else
+					base[GameTag.STEALTH] = value ? 1 : 0;
 				_modifiedStealth = value;
 			}
 		}

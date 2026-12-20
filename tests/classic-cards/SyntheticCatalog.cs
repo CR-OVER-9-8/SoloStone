@@ -21,15 +21,22 @@ internal static class SyntheticCatalog
                 string id = i < minions.Length ? "VAN_" + minions[i]
                     : i < minions.Length + glowCards.Length ? "VAN_" + glowCards[i - minions.Length]
                     : i < minions.Length + glowCards.Length + baneOfDoomCards.Length ? baneOfDoomCards[i - minions.Length - glowCards.Length]
+                    : i == 380 ? "VAN_EX1_158"
+                    : i == 381 ? "VAN_EX1_283"
+                    : i == 499 ? "VAN_EX1_158e"
+                    : i == 501 ? "VAN_EX1_tk9b"
                     : i == 502 ? "VAN_EX1_tk9" : $"VAN_fixture_{i}";
-                bool spell = id == "VAN_EX1_539" || id == "VAN_EX1_408" || id == "VAN_EX1_409" || id == "VAN_EX1_625" || id == "VAN_EX1_320";
+                bool spell = id == "VAN_EX1_539" || id == "VAN_EX1_408" || id == "VAN_EX1_409" || id == "VAN_EX1_625" || id == "VAN_EX1_320" || id == "VAN_EX1_158";
                 root.Add(new XElement("Entity", new XAttribute("CardID", id), new XAttribute("ID", 990000 + i),
-                    Tag(GameTag.CARD_SET, 1646), Tag(GameTag.CARDTYPE, (int)(spell ? CardType.SPELL : CardType.MINION)),
-                    Tag(GameTag.CLASS, (int)CardClass.NEUTRAL), Tag(GameTag.ATK, 1),
-                    Tag(GameTag.HEALTH, 3), Tag(GameTag.COLLECTIBLE, i < 382 ? 1 : 0),
+                    Tag(GameTag.CARD_SET, 1646), Tag(GameTag.CARDTYPE, (int)(spell ? CardType.SPELL : id == "VAN_EX1_158e" ? CardType.ENCHANTMENT : CardType.MINION)),
+                    Tag(GameTag.CLASS, (int)CardClass.NEUTRAL), Tag(GameTag.ATK, id.StartsWith("VAN_EX1_tk9") ? 2 : 1),
+                    Tag(GameTag.HEALTH, id.StartsWith("VAN_EX1_tk9") ? 2 : 3), Tag(GameTag.COLLECTIBLE, i < 382 ? 1 : 0),
                     id == "VAN_EX1_320" ? new XElement("Tag", new XAttribute("enumID", (int)GameTag.CARDTEXT),
                         new XAttribute("type", "String"), "$3") : null,
                     id == "VAN_EX1_320" ? Tag(GameTag.COST, 5) : null,
+                    id == "VAN_EX1_tk9b" ? Tag(GameTag.CHARGE, 1) : null,
+                    id == "VAN_EX1_283" ? Tag(GameTag.FREEZE, 1) : null,
+                    id == "VAN_EX1_283" ? Tag(GameTag.BATTLECRY, 1) : null,
                     baneOfDoomCards.Contains(id) && id != "VAN_EX1_320" ? Tag(GameTag.CARDRACE, (int)Race.DEMON) : null));
             }
             root.SetAttributeValue("schema", 3);
@@ -76,6 +83,9 @@ internal static class SyntheticCatalog
             var baneGame = new Game(config);
             baneGame.StartGame();
             TestBaneOfDoom(baneGame, variant);
+            var rulesGame = new Game(config);
+            rulesGame.StartGame();
+            TestFrostAndSoul(rulesGame, variant);
         }
         finally { File.Delete(path); }
     }
@@ -133,6 +143,33 @@ internal static class SyntheticCatalog
             throw new InvalidDataException("Classic Bane of Doom did not summon a Classic Demon minion.");
 
         Console.WriteLine("PASS Classic Bane of Doom damage, cost, kill and summon");
+    }
+
+    private static void TestFrostAndSoul(Game game, Card victimDefinition)
+    {
+        var p = game.CurrentPlayer;
+        p.BaseMana = 10;
+        var enemy = p.Opponent;
+        var victim = (Minion)Entity.FromCard(enemy, victimDefinition, zone: enemy.BoardZone);
+        var frost = (Minion)Generic.DrawCard(p, Cards.FromId("VAN_EX1_283"));
+        if (!game.Process(PlayCardTask.Any(p, frost, victim)) || !victim.IsFrozen)
+            throw new InvalidDataException("Classic Frost Elemental Battlecry did not freeze its target.");
+        frost.IsExhausted = false;
+        if (!game.Process(MinionAttackTask.Any(p, frost, enemy.Hero)))
+            throw new InvalidDataException("Classic Frost Elemental attack rejected.");
+        bool combatFroze = enemy.Hero.IsFrozen;
+
+        var soul = Generic.DrawCard(p, Cards.FromId("VAN_EX1_158"));
+        if (!game.Process(PlayCardTask.Any(p, soul)))
+            throw new InvalidDataException("Classic Soul of the Forest play rejected.");
+        frost.ToBeDestroyed = true;
+        game.DeathProcessingAndAuraUpdate();
+        var treant = p.BoardZone.Single();
+        game.Process(EndTurnTask.Any(p));
+        if (combatFroze || treant.Card.Id != "VAN_EX1_tk9" || treant.HasCharge
+            || treant.AttackDamage != 2 || treant.Health != 2 || treant.Zone != p.BoardZone)
+            throw new InvalidDataException($"Classic card rules: combat froze={combatFroze}, Treant={treant.Card.Id}, Charge={treant.HasCharge}, survived={treant.Zone == p.BoardZone}.");
+        Console.WriteLine("PASS Classic Frost Elemental and Soul of the Forest");
     }
 
     private static XElement Tag(GameTag tag, int value) =>

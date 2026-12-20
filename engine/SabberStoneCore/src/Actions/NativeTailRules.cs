@@ -14,6 +14,16 @@ namespace SabberStoneCore.Actions
         public const int IllusionKey = 115174;
         public static bool IsInternalTag(GameTag tag) => tag == SorryEnabled || tag == NozdormuEnabled;
 
+        public static int IllusionChoiceDbf(IPlayable entity, int viewerPlayerId)
+        {
+            if (!(entity is Enchantment { Target: IPlayable host }) || entity.Card.Id != "EDR_780e1") return 0;
+            int pair = entity[PayloadRules.Link];
+            if (pair == 0) return 0;
+            var entry = PayloadRules.Entries(host, IllusionKey).FirstOrDefault(e =>
+                e[PayloadRules.Link] == pair && e[PayloadRules.OriginPlayer] == viewerPlayerId);
+            return entry?[PayloadRules.Value] switch { 1 => 62722, 0 => 62723, _ => 0 };
+        }
+
         public static void CopyIllusion(IPlayable source)
         {
             var c = source.Controller;
@@ -26,9 +36,12 @@ namespace SabberStoneCore.Actions
             {
                 var body = bodies[i];
                 if (body.Zone != body.Controller.BoardZone) continue;
-                Enchantment.GetInstance(body.Controller, source, body, Cards.FromId("EDR_780e1"));
-                var entry = PayloadRules.StoreValue(body, IllusionKey, selected == i ? 1 : 0);
+                var enchantment = Enchantment.GetInstance(body.Controller, source, body, Cards.FromId("EDR_780e1"));
+                var entry = PayloadRules.StoreValue(body, IllusionKey, selected == i ? 1 : 0,
+                    PayloadPolicy.Copy | PayloadPolicy.Silence);
+                enchantment[PayloadRules.Link] = pair;
                 entry[PayloadRules.Link] = pair; entry[PayloadRules.Recipient] = i;
+                entry[PayloadRules.OriginPlayer] = c.PlayerId;
             }
         }
 

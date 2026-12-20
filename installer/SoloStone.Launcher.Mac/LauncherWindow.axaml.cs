@@ -3,7 +3,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -18,6 +20,7 @@ namespace SoloStone
         InstallRecord record;
         Verdict verdict;
         ClientBackupInfo clientBackup;
+        MacStatus currentStatus;
         ClientUpgradePlan upgradePlan;
         string offeredVersion;
         bool busy;
@@ -93,15 +96,17 @@ namespace SoloStone
                         record = null;
                         verdict = null;
                         clientBackup = null;
+                        currentStatus = null;
                         recoveryBlocked = true;
                         ShowNotice(failure.Message, isError: true);
                         UpdateButtonsEnabled();
                         return;
                     }
                     record = status.Record;
+                    currentStatus = status;
                     verdict = status.Verdict;
                     clientBackup = status.ClientBackup;
-                    recoveryBlocked = record == null && status.RecoveryBlocked;
+                    recoveryBlocked = status.RecoveryBlocked;
 
                     if (!string.IsNullOrEmpty(status.RecoveryNote))
                         ShowNotice(status.RecoveryNote, isError: false);
@@ -125,6 +130,7 @@ namespace SoloStone
                         PlayButton.Content = blocked ? (verdict?.RetryRunning == true ? "Waiting…" : "Blocked") : "Run Setup";
                         UninstallButton.IsVisible = false;
                         UpgradeClientButton.IsVisible = false;
+                        BackupSavesButton.IsVisible = false;
                         RollbackButton.IsVisible = false;
                         DeleteBackupButton.IsVisible = false;
                         UpdateBar.IsVisible = false;
@@ -142,6 +148,7 @@ namespace SoloStone
 
                     UninstallButton.IsVisible = true;
                     UpgradeClientButton.IsVisible = true;
+                    BackupSavesButton.IsVisible = true;
                     RollbackButton.IsVisible = clientBackup != null && clientBackup.CanRestore;
                     DeleteBackupButton.IsVisible = clientBackup != null;
                     if (clientBackup != null)
@@ -257,6 +264,10 @@ namespace SoloStone
 
             UninstallButton.IsEnabled = idle && record != null;
             UpgradeClientButton.IsEnabled = idle && record != null;
+            OpenSavesButton.IsEnabled = CanOpenSaves;
+            BackupSavesButton.IsEnabled = idle && !modalOpen && currentStatus?.CanBackupSaves == true;
+            RestoreSavesButton.IsVisible = record != null;
+            RestoreSavesButton.IsEnabled = idle && !modalOpen && currentStatus?.CanRestoreSaves == true;
             RollbackButton.IsEnabled = idle && clientBackup != null && clientBackup.CanRestore;
             DeleteBackupButton.IsEnabled = idle && clientBackup != null;
             UpdatesToggle.IsEnabled = idle && record != null;
@@ -617,10 +628,83 @@ namespace SoloStone
 
         // ---- Utility & uninstall handlers ----
 
+        async void OnBackupSaves(object sender, RoutedEventArgs e)
+        {
+            if (!BackupSavesButton.IsEnabled) return;
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Back up saves",
+                SuggestedFileName = Texts.DefaultBackupFileName(),
+                DefaultExtension = "zip",
+                ShowOverwritePrompt = true,
+                FileTypeChoices = new[] { new FilePickerFileType("SoloStone save backup") { Patterns = new[] { "*.zip" } } }
+            });
+            if (file?.TryGetLocalPath() is string path && !string.IsNullOrWhiteSpace(path))
+                RunSaveOperation("Backing up your saves…", () => backend.BackupSavesToFile(path).Message);
+        }
+
+        async void OnRestoreSaves(object sender, RoutedEventArgs e)
+        {
+            if (!RestoreSavesButton.IsEnabled) return;
+            var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = Texts.RestoreSavesTitle,
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("SoloStone backups and saves") { Patterns = new[] { "*.zip", "*.xml" } },
+                    new FilePickerFileType("SoloStone save backup") { Patterns = new[] { "*.zip" } },
+                    new FilePickerFileType("SoloStone profile") { Patterns = new[] { "*.xml" } }
+                }
+            });
+            if (picked == null || picked.Count == 0 || !(picked[0].TryGetLocalPath() is string path) || string.IsNullOrWhiteSpace(path)) return;
+
+            var confirm = new Button { Content = Texts.RestoreSavesTitle };
+            confirm.Classes.Add("primary");
+            var cancel = new Button { Content = Texts.Cancel, IsCancel = true };
+            var dialog = new Window
+            {
+                Title = Texts.RestoreSavesTitle, Width = 440, SizeToContent = SizeToContent.Height,
+                CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new StackPanel
+                {
+                    Margin = new Thickness(24), Spacing = 12,
+                    Children =
+                    {
+                        new TextBlock { Text = Path.GetFileName(path), FontWeight = FontWeight.SemiBold },
+                        new TextBlock { Text = Texts.RestoreFileWarning(path), TextWrapping = TextWrapping.Wrap },
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8,
+                            Children = { cancel, confirm }
+                        }
+                    }
+                }
+            };
+            confirm.Click += (_, _) => dialog.Close(true);
+            cancel.Click += (_, _) => dialog.Close();
+            if (await dialog.ShowDialog<bool>(this)) RunSaveOperation(Texts.RestoringSaves, () => backend.RestoreSavesFromFile(path).Message);
+        }
+
+        async void RunSaveOperation(string headline, Func<string> operation)
+        {
+            busy = true;
+            HeadlineText.Text = headline;
+            UpdateButtonsEnabled();
+            try { ShowNotice(await Task.Run(operation), isError: false); }
+            catch (Exception ex) { ShowNotice(Messages.Friendly(ex), isError: true); }
+            finally { RefreshStatus(); }
+        }
+
+        void OnOpenProject(object sender, RoutedEventArgs e) => MacHost.OpenUrl(Texts.ProjectUrl);
+
+        bool CanOpenSaves => !busy && !gameRunning && !recoveryBlocked;
+
         void OnOpenSaves(object sender, RoutedEventArgs e)
         {
-            Directory.CreateDirectory(MacHost.SaveRoot);
-            MacHost.RevealInFinder(MacHost.SaveRoot);
+            if (!CanOpenSaves) return;
+            try { MacHost.RevealInFinder(backend.PrepareSavesFolder()); }
+            catch (Exception ex) when (Messages.Expected(ex)) { ShowNotice(Messages.Friendly(ex), isError: true); }
         }
 
         void OnOpenLogs(object sender, RoutedEventArgs e)

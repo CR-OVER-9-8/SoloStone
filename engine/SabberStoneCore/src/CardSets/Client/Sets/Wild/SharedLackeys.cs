@@ -10,6 +10,17 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 {
     internal static class SharedLackeys
     {
+        internal static Power TitanicBattlecry() => new Power
+        {
+            InfoCardId = "ULD_616e",
+            PowerTask = new AddEnchantmentTask("ULD_616e", EntityType.TARGET)
+        };
+
+        internal static Power TitanicBuff() => new Power
+        {
+            Enchant = new Enchant(Effects.Health_N(2), Effects.TauntEff)
+        };
+
         // A generator can ship before the expansion that owns an individual Lackey.
         // Prefer that expansion's definition whenever it already registered the token.
         internal static void Apply(Action<int, string, Action<Card>> register, IReadOnlyDictionary<int, string> modules)
@@ -31,16 +42,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             {
                 PowerTask = ComplexTask.Create(new RandomMinionTask(GameTag.COST, 2), new SummonTask())
             });
-            Add(53163, "ULD_616", new Power
-            {
-                PowerTask = new AddEnchantmentTask("ULD_616e", EntityType.TARGET)
-            }, card => card.SetPlayRequirements(new Dictionary<PlayReq, int>
+            Add(53163, "ULD_616", TitanicBattlecry(), card => card.SetPlayRequirements(new Dictionary<PlayReq, int>
             {
                 [PlayReq.REQ_TARGET_IF_AVAILABLE] = 0,
                 [PlayReq.REQ_MINION_TARGET] = 0,
                 [PlayReq.REQ_FRIENDLY_TARGET] = 0
             }));
-            Add(55642, "ULD_616e", new Power { Enchant = new Enchant(Effects.Health_N(2), Effects.TauntEff) });
+            Add(55642, "ULD_616e", TitanicBuff());
             Add(55378, "DRG_052", new Power { PowerTask = new DiscoverTask(DiscoverType.DRAGON) });
         }
     }

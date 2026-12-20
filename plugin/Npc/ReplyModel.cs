@@ -19,6 +19,15 @@ public static class ReplyModel
         SearchAllowance(samples, replyNodes, ownSecrets) + samples * VerificationAllowance(WitnessLimit(replyNodes, ownSecrets));
     public static ReplyJob Job(FairBotState leaf, NpcProfile profile, int seed, DeckPlanEvaluator evaluator,
         IEnumerable<string> publiclyPlayed = null, int replyNodes = -1, int samples = -1) => new ReplyJob(leaf, profile, seed, evaluator, publiclyPlayed, replyNodes, samples);
+    internal static (FairBotState Actual, FairBotState Policy) SampleRoots(FairBotState ended, HandSample sample,
+        int seed, bool keepDeckOrder, bool searchPolicy = false)
+    {
+        var determinized = ended.Determinize(sample.Cards, seed);
+        var actual = determinized.ForReply(keepDeckOrder: keepDeckOrder);
+        var policy = searchPolicy && ended.HasOwnSecrets
+            ? determinized.ForReply(sampleSecrets: true, keepDeckOrder: keepDeckOrder) : null;
+        return (actual, policy);
+    }
     internal static double Blend(IEnumerable<KeyValuePair<double, double>> outcomes, double beta)
     {
         var sorted = outcomes.OrderBy(p => p.Key).ToArray(); double mass = sorted.Sum(p => p.Value);
@@ -28,6 +37,20 @@ public static class ReplyModel
         return (1 - beta) * mean + beta * worst / (mass * .25);
     }
 }
+
+internal sealed class ReplyLethalWitness
+{
+    internal readonly HandSample Sample;
+    internal readonly IReadOnlyList<BotAction> Line;
+    internal readonly int Seed;
+    internal readonly bool KeepDeckOrder;
+
+    internal ReplyLethalWitness(HandSample sample, IReadOnlyList<BotAction> line, int seed, bool keepDeckOrder)
+    {
+        Sample = sample; Line = line; Seed = seed; KeepDeckOrder = keepDeckOrder;
+    }
+}
+
 public sealed class ReplyJob : INodeJob
 {
     private FairBotState leaf;
@@ -46,11 +69,17 @@ public sealed class ReplyJob : INodeJob
     private readonly List<BotAction> actualWitness = new List<BotAction>();
     private TurnBeam beam;
     private LethalJob verification;
+    private IReadOnlyList<BotAction> verificationLine;
     private double sampleValue;
     private int index;
     private readonly List<KeyValuePair<double, double>> outcomes = new List<KeyValuePair<double, double>>();
     private readonly List<KeyValuePair<double, double>> survivals = new List<KeyValuePair<double, double>>();
     private readonly List<KeyValuePair<double, double>> unknowns = new List<KeyValuePair<double, double>>();
+    private readonly List<ReplyLethalWitness> lethalWitnesses = new List<ReplyLethalWitness>();
+    internal IReadOnlyList<ReplyLethalWitness> LethalWitnesses => lethalWitnesses.AsReadOnly();
+    internal bool HasUntestedLoss { get; private set; }
+    private int SampleSeed => unchecked(seed + 7919 * (index + 1));
+    private bool KeepDeckOrder => profile.Fixes.On("own-deck-value");
     internal IReadOnlyList<KeyValuePair<double, double>> Outcomes => GoldenData.Copy(outcomes);
     internal IReadOnlyList<KeyValuePair<double, double>> Untested => GoldenData.Copy(unknowns);
     internal Action<FairBotState, IReadOnlyList<BotAction>, double> ObserveSample { get; set; }
@@ -153,10 +182,9 @@ public sealed class ReplyJob : INodeJob
                 return;
             }
             if (beam == null) {
-                var determinized = ended.Determinize(Samples[index].Cards, unchecked(seed + 7919 * (index + 1)));
-                bool keepDeck = profile.Fixes.On("own-deck-value");
-                actualRoot = ended.HasOwnSecrets ? determinized.ForReply(keepDeckOrder: keepDeck) : null;
-                sampleRoot = determinized.ForReply(sampleSecrets: ended.HasOwnSecrets, keepDeckOrder: keepDeck);
+                var roots = ReplyModel.SampleRoots(ended, Samples[index], SampleSeed, KeepDeckOrder, searchPolicy: true);
+                actualRoot = roots.Policy != null ? roots.Actual : null;
+                sampleRoot = roots.Policy ?? roots.Actual;
                 beam = GoldenAblation.LegacyEval ? new TurnBeam(sampleRoot, s => s.Evaluate(), replyNodes, ReplyModel.BeamWidth, true)
                     : new TurnBeam(sampleRoot, s => -evaluator.ReplyValue(s.Facts, facts, s.ForReplyHand(facts)), replyNodes, ReplyModel.BeamWidth, true,
                         prune: profile.Budget.Brain != null && profile.Budget.Brain.Prune);
@@ -196,6 +224,7 @@ public sealed class ReplyJob : INodeJob
         if (score <= -999000 && line != null && line.Count > 0) {
             // Reserved upstream, independently of how much of R the beam consumed. Each replay action is charged.
             verification = LethalJob.Verify(sampleRoot, line, ReplyModel.VerificationAllowance(line.Count), measureReplies: true);
+            verificationLine = line;
         } else CompleteSample(sampleValue, 0, score <= -999000 ? 1 : 0);
     }
     private void CompleteSample(double score, double verifiedLoss, double untested = 0)
@@ -205,6 +234,9 @@ public sealed class ReplyJob : INodeJob
         // Unknown holdouts are not evidence of survival. Keep their mass separate and rank its lower bound.
         survivals.Add(new KeyValuePair<double, double>(Math.Max(0, 1 - verifiedLoss - untested), weight));
         unknowns.Add(new KeyValuePair<double, double>(untested, weight));
+        if (verifiedLoss > 0) lethalWitnesses.Add(new ReplyLethalWitness(Samples[index], verificationLine, SampleSeed, KeepDeckOrder));
+        HasUntestedLoss |= untested > 0;
+        verificationLine = null;
         index++; beam = null; verification = null; sampleRoot = null; actualRoot = null; actualReply = null; actualLine = null;
     }
 }

@@ -19,11 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power {
                 PowerTask = new CustomTask((g,c,s,t,stack) => { if (KindredRules.BeginMatchedClause((IPlayable)s) > 0) ((Minion)s).IsRush = true; }),
                 Trigger = new Trigger(TriggerType.ATTACK) { TriggerSource = TriggerSource.SELF,
-                    SingleTask = new CustomTask((g,c,s,t,stack) => {
-                        var defender = g.CurrentEventData?.EventTarget as ICharacter;
-                        if (defender != null) defender.TakeDamage((IPlayable)s,3);
-                        g.DeathProcessingAndAuraUpdate();
-                    }) } };
+                    SingleTask = new CustomTask((g,c,s,t,stack) => CombatRules.HitBeforeCombat(g, (IPlayable)s, 3)) } };
         }
     }
 }

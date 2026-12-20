@@ -40,6 +40,7 @@ internal static class AchievementExclusiveCosmeticTests
             .OrderBy(id => id, StringComparer.Ordinal);
         check(rewards.SequenceEqual(all.Select(row => row.Id).OrderBy(id => id, StringComparer.Ordinal)),
             "achievement reward catalog equals closed cosmetic registry");
+        AcquisitionCopy(check);
 
         var shop = LocalShop.Default;
         check(all.All(row => shop.Products.All(product => product.Id != row.Id)), "achievement cosmetics absent from sale products");
@@ -131,5 +132,34 @@ internal static class AchievementExclusiveCosmeticTests
             check(File.ReadAllBytes(forgedPath).SequenceEqual(before), "forged achievement receipt preserves bytes: " + exclusive.Id);
         }
         Console.WriteLine("PASS achievement-exclusive cosmetic registry");
+    }
+
+    private static void AcquisitionCopy(Action<bool, string> check)
+    {
+        const string skin = "HERO_05k", flavor = "Retail flavor.", label = "Tab caption";
+        const int back = 519;
+        const string english = "Retail flavor.\n\nEarned through Big Game Hunter.\nOpen Tab caption to view the condition.";
+        foreach (string locale in new[] { "enUS", "enGB", "xxYY", null })
+            check(LocalAchievementCosmeticCopy.ForHeroSkin(skin, flavor, locale, label) == english,
+                "English Feats acquisition copy");
+        foreach (string feat in new[] { null, "", " \t" })
+            check(LocalAchievementCosmeticCopy.Build(flavor, feat, "enUS", label) ==
+                "Retail flavor.\n\nOpen Tab caption to view the condition.", "English acquisition copy without a feat name uses the tab caption");
+
+        foreach (string locale in GameLanguage.Locales.Where(locale => locale != "enUS"))
+        {
+            string portrait = LocalAchievementCosmeticCopy.ForHeroSkin(skin, "  " + flavor + "  ", locale, label);
+            string cardBack = LocalAchievementCosmeticCopy.ForCardBack(back, flavor + "\r\n\r\nRetail unlock.", locale, label);
+            string backFeat = LocalAchievementCatalog.All.Single(row => row.Reward.CardBackId == back).Name;
+            check(portrait.StartsWith(flavor + "\n\n") && portrait.Contains("Big Game Hunter")
+                && portrait.Contains(label)
+                && !portrait.Contains("Open Feats"), "localized portrait acquisition copy: " + locale);
+            check(cardBack == portrait.Replace("Big Game Hunter", backFeat), "localized card-back acquisition copy: " + locale);
+        }
+        check(LocalAchievementCosmeticCopy.ForHeroSkin(skin, null, "zhCN", "成就") ==
+            "完成“Big Game Hunter”后获得。\n打开“成就”查看达成条件。", "zhCN Feats acquisition copy without flavor");
+        check(LocalAchievementCosmeticCopy.ForHeroSkin("HERO_01", flavor, "zhCN", label) == null
+            && LocalAchievementCosmeticCopy.ForCardBack(0, flavor, "zhCN", label) == null,
+            "keep retail acquisition copy for other cosmetics");
     }
 }

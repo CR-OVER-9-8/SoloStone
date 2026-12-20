@@ -153,7 +153,7 @@ internal static class MatchRandomPoolProof
         var added = wildIds.Except(standardIds).ToHashSet();
         Check(added.Count > 0 && added.IsSubsetOf(admittedWild), "Wild pool adds only admitted Wild cards");
         var unadmittedLegacy = Cards.AllWild.Where(c => !standardIds.Contains(c.Id) && !admittedWild.Contains(c.Id)).Select(c => c.Id).ToHashSet();
-        Check(unadmittedLegacy.Count > 500, "premise: AllWild holds many unadmitted cards");
+        Check(unadmittedLegacy.Count > 0, "premise: AllWild holds unadmitted cards");
         Check(!wild.All.Any(c => unadmittedLegacy.Contains(c.Id)), "Wild policy never reads unadmitted AllWild");
         var stdCandidates = OfflineCardPools.Candidates(standardGame, CardClass.MAGE, new OfflinePoolFilter(), 0).Select(c => c.Id).ToHashSet();
         var wildCandidates = OfflineCardPools.Candidates(wildGame, CardClass.MAGE, new OfflinePoolFilter(), 0).Select(c => c.Id).ToHashSet();

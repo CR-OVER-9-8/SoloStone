@@ -186,6 +186,14 @@ internal static class NpcPresentationTests
             using (var bytes = new MemoryStream()) ui.Last().Serialize(bytes);
         }
         Check(NpcCatalog.All.SelectMany(p => p.Personality.Emotes.Rules).All(r => values.ContainsKey(r.Emote)), "profile has unmapped emote");
+        // #575: the NPC's own Sorry sends through the pinned mapping once the player unlocked the emote.
+        match.Game.Player2[SabberStoneCore.Actions.NativeTailRules.SorryEnabled] = 1;
+        match.NativeNpcSorrySupported = () => true;
+        Check(match.SendNpcPresentation(new NpcPresentationEvent(2, "Sorry")) && ui.Last().Emote == (int)EmoteType.SORRY,
+            "NPC Sorry packet mapping");
+        match.NativeNpcSorrySupported = null;
+        Check(!match.SendNpcPresentation(new NpcPresentationEvent(2, "Sorry")) && ui.Last().Emote == (int)EmoteType.SORRY,
+            "locked Sorry never sends");
         int count = ui.Count;
         Check(!match.SendNpcPresentation(new NpcPresentationEvent(2, "invalid")) && ui.Count == count, "invalid emote sent");
         Console.WriteLine("PASS pinned emote values " + string.Join(",", values.Select(p => p.Key + "=" + p.Value)));
@@ -795,7 +803,8 @@ internal static class NpcPresentationTests
             ui.Clear();
             if (gate == "budget" || gate == "prior farewell")
             {
-                var trigger = gate == "budget" ? NpcReaction.ReplyToHumanEmote : NpcReaction.BotDoomed;
+                // Replies spend ReplyCap, not Budget (#575), so the budget gate must exhaust the spontaneous supply itself.
+                var trigger = gate == "budget" ? NpcReaction.OwnBigTurn : NpcReaction.BotDoomed;
                 presentation.Queue(trigger, 1, delayMilliseconds: 0);
                 Check(presentation.Tick(true, false) && ui.Count(p => p.HasEmote) == 1, gate + " fixture did not emit");
                 ui.Clear();
@@ -807,6 +816,23 @@ internal static class NpcPresentationTests
             match.TickNpc();
             Check(match.Game.State == State.COMPLETE && match.OpponentConceded && !ui.Any(p => p.HasEmote),
                 gate + " blocked tilt concession or emitted an unwanted cue");
+            match.StopNpc();
+        }
+        // #575: replies spend ReplyCap and never the spontaneous budget, so a spent reply must not block the tilt cue.
+        {
+            var packets = new List<object>();
+            var ui = new List<UserUI>();
+            var match = TiltMatch(matchId, packets, ui);
+            var presentation = TiltPresentation(match, 1);
+            ui.Clear();
+            presentation.Queue(NpcReaction.ReplyToHumanEmote, 1, delayMilliseconds: 0);
+            Check(presentation.Tick(true, false) && ui.Count(p => p.HasEmote) == 1, "reply fixture did not emit");
+            ui.Clear();
+            match.ActNpc(End(match));
+            Check(match.Game.State != State.COMPLETE && ui.Where(p => p.HasEmote).Select(p => p.Emote)
+                .SequenceEqual(new[] { (int)EmoteType.THREATEN }), "a spent reply consumed the tilt cue's spontaneous budget");
+            match.TickNpc();
+            Check(match.Game.State == State.COMPLETE && match.OpponentConceded, "tilt concession lost after a spent reply");
             match.StopNpc();
         }
     }
@@ -869,6 +895,9 @@ internal static class NpcPresentationTests
             {
                 presentation.Queue(NpcReaction.BotDoomed, match.NpcPublicEventIndex, delayMilliseconds: 0);
                 Check(!presentation.Tick(true, false) && !ui.Any(p => p.HasEmote), "aborted tilt repeated a sent farewell");
+                // #575: the reply gap runs from the last sent emote (the Threaten cue); step the frozen clock past it.
+                double settled = match.NpcClock() + 2501;
+                match.NpcClock = () => settled;
             }
             presentation.Queue(NpcReaction.ReplyToHumanEmote, match.NpcPublicEventIndex, "Greetings", delayMilliseconds: 0);
             match.TickNpc();

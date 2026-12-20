@@ -23,7 +23,7 @@ namespace SabberStoneCore.Actions
             Link = (GameTag)32303, Generation = (GameTag)32304, Value = (GameTag)32305,
             Recipient = (GameTag)32306, Stored = (GameTag)32307;
         public const GameTag CopySourceController = (GameTag)32308, HeldCopyPlayed = (GameTag)32309,
-            Tracking = (GameTag)32310;
+            Tracking = (GameTag)32310, OriginPlayer = (GameTag)32320;
         public const int WeaponSpell = 18055;
         public static int WeaponSpellDbfId(IPlayable weapon)
         {
@@ -58,7 +58,7 @@ namespace SabberStoneCore.Actions
         {
             foreach (var entry in Entries(c, GeneratedDecision)) Remove(entry);
         }
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 32300 && (int)tag <= 32319 || (int)tag >= CopyPlayHistory.TagBase;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 32300 && (int)tag <= 32320 || (int)tag >= CopyPlayHistory.TagBase;
         internal static void ReplaceCoin(IPlayable card)
         {
             var replacement = CoinDefinition(card.Controller, card.Card);
@@ -411,6 +411,7 @@ namespace SabberStoneCore.Actions
                 var duplicate = Generic.Copy(entry.Controller, copy, entry, Zone.SETASIDE, preserveCapturedState: true);
                 Attach(copy, entry[Key], duplicate, (PayloadPolicy)entry[Policy]);
                 foreach (var tag in new[] { Link, Generation, Value, Recipient }) duplicate[tag] = entry[tag];
+                if (entry[OriginPlayer] != 0) duplicate[OriginPlayer] = entry[OriginPlayer];
             }
             if (Entries(copy).Length != 0 || copy.AppliedEnchantments?.Any(e => Entries(e).Length != 0) == true)
                 copy.Card.UpdateHistoryDisplays(copy);

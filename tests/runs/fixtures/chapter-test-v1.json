@@ -1,0 +1,26 @@
+{
+  "schema": "solostone.run/1",
+  "id": "chapter-test",
+  "version": 1,
+  "name": "Two short chapters",
+  "source": "Synthetic test fixture",
+  "enabled": true,
+  "client": { "adventure": 9800, "mode": 5, "scenario": 9801, "wing": 9811, "extraWings": [9812], "serverKey": 9821, "clientKey": 9822, "board": 61 },
+  "chapters": [
+    { "id": "first", "scenario": 9801 },
+    { "id": "second", "scenario": 9802 }
+  ],
+  "playerHealth": { "base": 15, "perWin": 5 },
+  "fight": { "playerFirst": true, "bossCoin": false },
+  "rounds": [
+    { "round": 1, "rewards": ["activeTreasure"] },
+    { "round": 2, "rewards": [] }
+  ],
+  "classes": [{ "class": "MAGE", "deck": ["CS2_024", "CS2_029", "CS2_182"] }],
+  "bosses": [
+    { "id": "one", "hero": "HERO_02", "heroPower": "CS2_049", "rounds": [1], "source": "fixture", "deck": [{ "id": "CS2_182", "count": 2 }] },
+    { "id": "two", "hero": "HERO_04", "heroPower": "CS2_101", "rounds": [2], "source": "fixture", "deck": [{ "id": "CS2_120", "count": 2 }] }
+  ],
+  "treasures": { "active": ["CS2_023", "CS2_025", "CS2_028"] },
+  "cardBackRewards": [{ "when": "allClasses", "cardBack": 119, "source": "fixture" }]
+}

@@ -20,6 +20,7 @@
     <Compile Include="../../plugin/LocalClassRewards.cs" />
     <Compile Include="../../plugin/LadderRules.cs" />
     <Compile Include="../../plugin/LocalProfileLadder.cs" />
+    <Compile Include="../../plugin/LocalProfileSeason.cs" Link="LocalProfileSeason.cs" />
     <Compile Include="../../plugin/LocalLadderMilestones.cs" />
     <Compile Include="../../plugin/LocalProfileMilestones.cs" />
     <Compile Include="../../plugin/LocalEconomy.cs" />

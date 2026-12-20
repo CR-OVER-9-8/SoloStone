@@ -1825,5 +1825,5 @@ internal static partial class HistoryShapeProof
         }
     }
 
-    internal static void Run() { FullEntityRegistration(); ConditionalDeathrattle(); FutureFullMetadata(); DebtShapes(); NarrowBaselineExemptions(); SaturatedDamage(); B14Presentation(); SpellVfxTargets(); SplitKeywordBlocksAreIndependent(); SplitAcrossKeywordWrappers(); SplitBaselineShapes(); SplitDevouringPlagueRegression(); SplitDistinctActivations(); SplitEffectBlocks(); DisabledHistoryHooks(); DisabledRecorderDoesNotEnumerateTargets(); CustomResolvedHits(); PoisonousWaves(); NestedTriggerDamageDuringCombat(); HeroDamageProvenance(); ReviewerRegressions(); Synthetic(); HookBoundaries(); EmissionRanges(); Focused(); }
+    internal static void Run() { FullEntityRegistration(); ConditionalDeathrattle(); StolenMinionTarget(); FutureFullMetadata(); DebtShapes(); NarrowBaselineExemptions(); SaturatedDamage(); B14Presentation(); SpellVfxTargets(); SplitKeywordBlocksAreIndependent(); SplitAcrossKeywordWrappers(); SplitBaselineShapes(); SplitDevouringPlagueRegression(); SplitDistinctActivations(); SplitEffectBlocks(); DisabledHistoryHooks(); DisabledRecorderDoesNotEnumerateTargets(); CustomResolvedHits(); PoisonousWaves(); NestedTriggerDamageDuringCombat(); HeroDamageProvenance(); ReviewerRegressions(); Synthetic(); HookBoundaries(); EmissionRanges(); Focused(); }
 }

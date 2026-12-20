@@ -40,10 +40,11 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
 
             // Cloak of Invisibility: Your minions have permanent Stealth (minions only: its spells were fixed in patch 11.0).
             register(47020, "LOOTA_832", card => Passive(card, s => PlayerEnchant(s, PlayerEnchantCloak)));
-            // The engine's Stealth has no aura form, so the player enchantment stealths each friendly minion as it arrives.
+            // The player enchantment is a continuous friendly-board Stealth aura, like Captured Flag's shape: minions that
+            // arrive later (a transform's result) are covered too, and a minion stolen to the other board loses the Stealth
+            // with the board it left (#552).
             register(47623, PlayerEnchantCloak, card => {
-                card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_SUMMON) {
-                    TriggerSource = TriggerSource.MINIONS, SingleTask = new AddEnchantmentTask("LOOTA_832e", EntityType.TARGET) } };
+                card.Power = new Power { Aura = new Aura(AuraType.BOARD, Effects.StealthAuraEff) };
                 PermanentStealthRules.Mark(card);
                 DungeonRunCards.Plain(card);
             });

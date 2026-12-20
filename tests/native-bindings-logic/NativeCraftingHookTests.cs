@@ -1081,6 +1081,11 @@ internal static class CraftingLedgerRegistry
     internal static ICraftingLedger Current;
 }
 
+internal static class LocalDecks
+{
+    internal static IEnumerable<string> VisibleCollectionPrintings(string id) { yield return id; }
+}
+
 internal sealed class FakeCraftingLedger : ICraftingLedger
 {
     public long DustBalance { get; internal set; } = 1000;
@@ -1094,6 +1099,7 @@ internal sealed class FakeCraftingLedger : ICraftingLedger
     internal readonly HashSet<string> Tokens = new();
     public bool CraftsWithToken(string id) => Tokens.Contains(id);
     public IReadOnlyDictionary<string, int> OwnedCounts() { SnapshotReads++; return new Dictionary<string, int>(Counts); }
+    public IReadOnlyDictionary<string, int> MassOwnedCounts() => OwnedCounts();
     public int OwnedCount(string id) { SingleReads++; return Counts.GetValueOrDefault(id); }
     public CraftPlan CommitBatch(string id, CraftDirection direction, int count, int expected)
     {

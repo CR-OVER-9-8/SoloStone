@@ -15,6 +15,14 @@ internal static class LocalUiTextChecks
         }
 
         var english = Read(prefix + "enUS.json");
+        string englishHelp = string.Format(english["help.body"], NativeHelpText.DiscordInvite);
+        string[] helpLines = englishHelp.Split('\n');
+        check(english["help.body"] == NativeHelpText.BodyFormat && englishHelp == NativeHelpText.Body,
+            "English Help resource and native fallback match");
+        check(englishHelp.Length <= 720 && helpLines.Length <= 14 && helpLines.All(line => line.Length <= 120),
+            "English Help fits the 1280x720 popup budget");
+        check(englishHelp.Contains("not affiliated with Blizzard"), "English Help states Blizzard non-affiliation");
+        CheckHelpControls(check);
         var files = assembly.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
         check(files.Contains(prefix + "zhCN.json"), "Chinese translations are embedded");
         foreach (string file in files)
@@ -76,14 +84,19 @@ internal static class LocalUiTextChecks
                 "Chinese options values, including a pending restart");
             check(LocalUiText.Get("options.tracker.enable-all", "") == "全部开启" && LocalUiText.Get("options.tracker.disable-all", "") == "全部关闭",
                 "Chinese tracker master switch");
-            check(LocalUiText.Get("help.discord", "") == "加入 Discord" && LocalUiText.Format("help.body", "", "invite").Contains("Discord：invite\n\n"),
-                "Chinese Help preserves the supplied invite");
+            string help = LocalUiText.Format("help.body", "", "invite");
+            check(LocalUiText.Get("help.discord", "") == "加入 Discord" && help.Contains("Discord：invite\n\n")
+                && help.StartsWith("SoloStone 是由社区推动的免费项目（github.com/KeyStarr/SoloStone）")
+                && help.Contains("应要求退款。\n\n<b>构筑对战</b>") && help.Contains("与暴雪无关"),
+                "Chinese Help starts with the refund notice, states Blizzard non-affiliation and preserves the supplied invite");
             check(LocalUiText.Get("future.key", "fallback") == "fallback", "unknown key fallback");
             foreach (var id in new[] { "frFR", null, "enUS" })
             {
                 locale = id;
+                help = LocalUiText.Format("help.body", "", "invite");
                 check(LocalUiText.Get("options.tracker", "") == "Tracker Options" && LocalUiText.Format("options.difficulty", "", SaveMenuText.Level("hard")) == "NPC Difficulty: Hard"
-                    && LocalUiText.Format("help.body", "", "invite").Contains("Discord: invite"), "English options and Help fallback");
+                    && help.Contains("Discord: invite") && help.StartsWith("SoloStone is a free, community-driven project (github.com/KeyStarr/SoloStone).")
+                    && help.Contains("should ask for a refund.\n\n<b>Constructed</b>"), "English options and Help fallback");
                 check(LocalUiText.Get("menu.change-profile", "") == "Change Profile" && LocalUiText.Get("menu.report-issue", "") == "Report Issue",
                     "English game menu fallback");
                 check(LocalUiText.Get("save.cosmetics", "") == "All cosmetics" && SaveMenuText.Level("medium") == "Medium"
@@ -95,4 +108,32 @@ internal static class LocalUiTextChecks
         }
         finally { LocalUiText.LocaleProvider = null; }
     }
+
+    private static void CheckHelpControls(Action<bool, string> check)
+    {
+        check(NativeHelpText.IsDialogButtonId("help.discord") && NativeHelpText.IsDialogButtonId("help.close")
+            && !NativeHelpText.IsDialogButtonId("home.help") && !NativeHelpText.IsDialogButtonId("help.close#2"),
+            "only Help's exact dialog button ids receive the context exemption");
+
+        var snapshot = new UiSnapshot();
+        snapshot.Elements.Add(new UiElement { Id = "help.discord", Type = "Button", Label = NativeHelpText.DiscordLabel, Context = NativeHelpText.Body });
+        snapshot.Elements.Add(new UiElement { Id = "help.close", Type = "Button", Label = NativeHelpText.CloseLabel, Context = NativeHelpText.Body });
+        snapshot.Elements.Add(new UiElement { Id = "dialog.confirm", Type = "Button", Label = "OK", Context = NativeHelpText.Body });
+        UiRules.Finish(snapshot);
+        check(snapshot.Find("help.discord").Denied == null && snapshot.Find("help.close").Denied == null,
+            "TestControl allows both Help buttons with the anti-scam body as context");
+        check(snapshot.Find("dialog.confirm").Denied == "denylist:money", "other dialogs still check their context");
+
+        snapshot.Find("help.discord").Label = "Payment";
+        snapshot.Find("help.close").Type = "CheckoutButton";
+        UiRules.Finish(snapshot);
+        check(snapshot.Find("help.discord").Denied == "denylist:payment" && snapshot.Find("help.close").Denied == "denylist:checkout",
+            "Help buttons still check their label and type");
+    }
+}
+
+// Deck UI checks don't load the shop's native adapter or use its product ids.
+internal static class NativeShopPurchase
+{
+    internal static bool IsLocalPmtId(long id) => throw new NotSupportedException();
 }

@@ -207,11 +207,12 @@ internal static partial class Program
             if (SnapshotTag(data[show], GameTag.ZONE) != (int)(automatic ? EngineZone.DECK : EngineZone.HAND))
                 failures.Add(name + ": automatic SHOW must retain DECK; ordinary/tutor SHOW must carry HAND");
             int hand = data.FindIndex(e => IsZone(e, drawn.Id, EngineZone.HAND));
-            Check(hand > show, name + " hand move follows draw SHOW");
+            bool summon = drawn.Zone == owner.BoardZone && id is "TLC_513t2" or "EDR_260t";
+            Check(summon ? hand < 0 : hand > show, name + " direct board summon or hand move after draw SHOW");
             int trigger = data.FindIndex(e => e.HasPowerStart && e.PowerStart.Source == drawn.Id && (int)e.PowerStart.Type == (int)BlockType.TRIGGER);
             // An Illusion that cannot fit keeps its hand residence (Draw.cs TOPDECK).
             bool held = id == "EDR_260t" && fullBoard;
-            Check(automatic ? trigger > hand && (drawn.Zone != owner.HandZone) != held : trigger < 0 && drawn.Zone == owner.HandZone,
+            Check(automatic ? trigger > (summon ? show : hand) && (drawn.Zone != owner.HandZone) != held : trigger < 0 && drawn.Zone == owner.HandZone,
                 name + " automatic trigger follows hand move; ordinary draw stays in hand");
             // Name before the public move so native presentation starts with the correct definition.
             // A later SHOW can refresh identity but cannot guarantee recovery of hidden null-zone actors.
@@ -223,7 +224,7 @@ internal static partial class Program
             // #195, retail SCH_307t/AT_035t draws (both seats): a card that resolves out of the hand is named by its draw
             // SHOW, at ZONE=DECK with REVEALED=1, before the HAND move. The client shows an opponent's drawn card face up
             // only when REVEALED is set at the HAND move, and holds a drawn card up until the TOPDECK block moves it.
-            // Board bodies then go HAND -> PLAY directly; spells/failed summons resolve through SETASIDE.
+            // Board bodies go DECK -> PLAY; spells/failed summons resolve through SETASIDE.
             if (automatic && !held)
             {
                 bool boardBody = drawn.Zone == owner.BoardZone;
@@ -252,7 +253,7 @@ internal static partial class Program
             cases++;
         }
         Check(failures.Count == 0, string.Join("\n", failures));
-        Console.WriteLine($"PASS draw entry history: {cases} cases; ordinary/tutor and automatic draws, both overloads and players; named REVEALED DECK SHOW before HAND before TOPDECK");
+        Console.WriteLine($"PASS draw entry history: {cases} cases; ordinary/tutor and automatic draws, both overloads and players; named REVEALED DECK SHOW and direct board entry for successful summons");
     }
 
     private static void DumpDrawHistory(string name, Capture capture, int cursor)

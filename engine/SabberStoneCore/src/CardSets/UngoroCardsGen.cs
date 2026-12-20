@@ -548,7 +548,7 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
-					Condition = new SelfCondition(p => p.Cost == 1),
+					Condition = SelfCondition.IsPaidCost(1),
 					SingleTask = new QuestProgressTask("UNG_920t1")
 				}
 			}));
@@ -568,6 +568,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.PLAY_MINION)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsRace(Race.BEAST),
 					SingleTask = ComplexTask.Create(
 						new ConditionTask(EntityType.TARGET, SelfCondition.IsHandFull),
@@ -1323,6 +1324,8 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.AFTER_SUMMON)
 				{
+					// #556: like every other quest, only the controller's summons count.
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsDeathrattleMinion,
 					SingleTask = new QuestProgressTask("UNG_940t8")
 				}

@@ -16,6 +16,7 @@ internal static class LocationActivationProof
         CooldownTraceTiming();
         Pinned_ActivationTargetsElusive();
         PinnedRule_ActivationTargetsStealthImmune();
+        ActivationTargetsRespectCloak();
         Unpinned_FullBoardSummonActivation();
         Pinned_LocationSummonPosition();
         Pinned_FinalChargeKhadgarSummonOrder();
@@ -152,6 +153,19 @@ internal static class LocationActivationProof
         friend.IsImmune = true;
         L.Check(p.Options().OfType<ActivateLocationTask>().Single().ActionTarget == friend, "friendly Immune allowed");
         enemy.IsImmune = false;
+    }
+    private static void ActivationTargetsRespectCloak()
+    {
+        var game = L.Game(opponentLoadout: new[] { "LOOTA_832" });
+        var owner = game.Player1;
+        var location = L.Location(owner);
+        var friendly = L.Minion(owner);
+        var cloaked = L.Minion(owner.Opponent);
+        game.AuraUpdate();
+        L.Check(cloaked.HasStealth && !cloaked.Card.Stealth, "Cloak grants the enemy minion Stealth");
+        L.Check(!LocationRules.CanActivate(owner, location, cloaked), "enemy aura Stealth blocks location activation");
+        L.Check(owner.Options().OfType<ActivateLocationTask>().Single().ActionTarget == friendly,
+            "location offers the friendly target and omits the cloaked enemy");
     }
     private static void Unpinned_FullBoardSummonActivation()
     {

@@ -59,14 +59,15 @@ internal static partial class Program
             if (ayaOwner == 2 || ayaOwner == 3) b[0] = SabberStoneCore.Model.Cards.FromId("JAIL_504");
             var game = new SabberStoneCore.Model.Game(new SabberStoneCore.Config.GameConfig {
                 Player1Deck = a, Player2Deck = b, Player1HeroClass = CardClass.ROGUE, Player2HeroClass = CardClass.ROGUE,
-                StartPlayer = StableSeed.ApplyFirstPlayerRules(rolled, a.Select(c => c.Id), b.Select(c => c.Id)), RandomSeed = 4242, Shuffle = true, SkipMulligan = false, History = true
+                StartPlayer = rolled, RandomSeed = 4242, Shuffle = true, SkipMulligan = false, History = true
             });
             game.StartGame();
             int expected = ayaOwner == 0 || ayaOwner == 3 ? rolled : 3 - ayaOwner;
-            Check(game.FirstPlayer.PlayerId == expected && game.FirstPlayer[GameTag.FIRST_PLAYER] == 1
+            Check(game.FirstPlayer.PlayerId == expected && game.CurrentPlayer == game.FirstPlayer && game.FirstPlayer[GameTag.FIRST_PLAYER] == 1
                 && game.FirstPlayer.Opponent[GameTag.FIRST_PLAYER] == 0,
                 "exactly one FIRST_PLAYER tag after roll/card rules: roll=" + rolled + " Aya=" + ayaOwner);
-            Check(game.FirstPlayer.HandZone.Count == 3 && game.FirstPlayer.Opponent.HandZone.Count == 5
+            Check(game.FirstPlayer.HandZone.Count == 3 && game.FirstPlayer.HandZone.All(c => c.Card.Id != "GAME_005")
+                && game.FirstPlayer.Opponent.HandZone.Count == 5 && game.FirstPlayer.Opponent.HandZone.Count(c => c.Card.Id == "GAME_005") == 1
                 && game.FirstPlayer.Opponent.HandZone.Last().Card.Id == "GAME_005", "resolved second player gets fourth card and final Coin");
             var oldDecks = LocalDecks.ExternalDecks;
             try

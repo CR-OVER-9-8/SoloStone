@@ -250,9 +250,12 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("DS1h_292", new CardDef(new Dictionary<PlayReq, int>() { { PlayReq.REQ_STEADY_SHOT, 0 }, { PlayReq.REQ_MINION_OR_ENEMY_HERO, 0 } }, new Power
 			{
-				PowerTask = new DamageTask(2, EntityType.OP_HERO)
+				PowerTask = new CustomTask(SteadyShotDamage)
 			}));
 		}
+
+		private static void SteadyShotDamage(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack) =>
+			new DamageTask(2, target != null ? EntityType.TARGET : EntityType.OP_HERO).Process(game, c, source, target, stack);
 
 		private static void Druid(IDictionary<string, CardDef> cards)
 		{
@@ -594,7 +597,7 @@ namespace SabberStoneCore.CardSets.Standard
 					Actions.Generic.CreateChoice(c, s, ChoiceType.GENERAL, ChoiceAction.HAND,
 						candidates.Select(entity => entity.Id).ToList());
 				})
-			}));
+			}) { Configure = card => card.Tags[GameTag.RARITY] = (int)Rarity.RARE });
 
 			// ----------------------------------------- SPELL - HUNTER
 			// [DS1_185] Arcane Shot - COST:1

@@ -69,16 +69,25 @@ internal static class QuestOpeningProof
         }
     }
 
-    private static void Unpinned_MultiQuestOpening()
+    private static void MultiQuestOpening()
     {
         foreach (int first in new[] { 1, 2 })
-        foreach (var order in new[] { new[] { "TLC_426", "UNG_942" }, new[] { "UNG_942", "TLC_426" } })
+        foreach (int count in new[] { 2, 5 })
         {
-            // The second identity has a temporary modern definition; neither quest is played here.
-            var g = Opening(first, false, order);
+            var deck = new[] { "SW_028", "TLC_426", "SW_031", "UNG_942", "SW_322" }.Take(count);
+            var expected = deck.OrderBy(id => id.StartsWith("SW_")).ToArray();
+            var g = Opening(first, false, deck.Prepend("TLC_EVENT_400").ToArray());
             foreach (var p in new[] { g.Player1, g.Player2 })
-                Core2026Proof.Check(p.HandZone.Count(c => c.Card.IsQuest) == 1 && p.HandZone.Any(c => c.Card.Id == order[0])
-                    && p.DeckZone.Any(c => c.Card.Id == order[1]), "Unpinned_MultiQuestOpening: only first quest reserved");
+            {
+                int slots = p == g.FirstPlayer ? 3 : 4;
+                var opening = expected.Concat(Enumerable.Repeat("CS2_182", slots)).Take(slots);
+                Core2026Proof.Check(p.Choice.Choices.Take(slots).Select(id => g.IdEntityDic[id].Card.Id).SequenceEqual(opening)
+                    && p.HandZone.Take(slots).Select(c => c.Card.Id).SequenceEqual(opening),
+                    "quests precede questlines and ordinary cards in both mulligans");
+                Core2026Proof.Check(p.DeckZone.Any(c => c.Card.Id == "TLC_EVENT_400")
+                    && expected.Skip(slots).All(id => p.DeckZone.Any(c => c.Card.Id == id))
+                    && p.DeckZone.Count == 30 - slots, "sidequest and overflow remain in deck");
+            }
         }
     }
 
@@ -103,11 +112,32 @@ internal static class QuestOpeningProof
         }
     }
 
+    private static void NoDrawBossOpening()
+    {
+        foreach (int first in new[] { 1, 2 })
+        {
+            var ordinary = Cards.FromId("CS2_182");
+            var g = new Game(new GameConfig { RandomSeed = 37, StartPlayer = first, Shuffle = false,
+                SkipMulligan = false, SkipCoin = true, FormatType = FormatType.FT_WILD,
+                Player1HeroClass = CardClass.PALADIN, Player2HeroCard = Cards.FromId("LOOTA_BOSS_22h"),
+                Player1Deck = Enumerable.Repeat(ordinary, 30).ToList(),
+                Player2Deck = Enumerable.Repeat(ordinary, 29).Append(Cards.FromId("TLC_426")).ToList() });
+            g.StartGame();
+
+            Core2026Proof.Check(SabberStoneCore.Actions.BossRules.DrawsNothing(g.Player2) && g.Player2.HandZone.IsEmpty
+                && g.Player2.DeckZone.Count == 30 && g.Player2.DeckZone.Any(c => c.Card.Id == "TLC_426"),
+                "Tad keeps the quest and all ordinary cards in his deck in either opening seat");
+            Core2026Proof.Check(g.Player1.HandZone.Count == (first == 1 ? 3 : 4) && g.Player1.HandZone.All(c => c.Card == ordinary),
+                "Tad's opponent gets the full ordinary opening hand in either seat");
+        }
+    }
+
     internal static void Run()
     {
         foreach (int first in new[] { 1, 2 }) foreach (bool keep in new[] { true, false }) OpeningAndMulligan(first, keep);
-        QuestLifecycleProof.WithSyntheticQuest(Unpinned_MultiQuestOpening);
+        MultiQuestOpening();
+        NoDrawBossOpening();
         LegacyEquivalence();
-        Console.WriteLine("PASS quest opening: both positions, keep/replace, Unpinned_MultiQuestOpening, legacy parity, clone/snapshot");
+        Console.WriteLine("PASS quest opening: both positions, keep/replace, multiple quests and questlines, no-draw boss, legacy parity, clone/snapshot");
     }
 }

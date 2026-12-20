@@ -81,6 +81,17 @@ internal static class B17InfinityProof
                 Core2026Proof.Check(m.AppliedEnchantments?.All(e => e.Card.Id != "TIME_024e2") != false, "pending actor retired: " + departure);
             }
         });
+        Test("Unpinned_WeaponTemporaryBuffUnderInfinity", g => {
+            var p = g.Player1;
+            Play(g, p, "END_012");
+            var weapon = p.Hero.Weapon;
+            IEffect buff = ATK.Effect(EffectOperator.ADD, 2);
+            buff.ApplyTo(weapon, true);
+            Core2026Proof.Check(weapon.AttackDamage == int.MaxValue, "temporary gain saturates under Infinity");
+            End(g);
+            Core2026Proof.Check(weapon.AttackDamage == weapon.Card.ATK,
+                "temporary gain expires with Infinity, got " + weapon.AttackDamage);
+        });
         Test("Unpinned_WeaponFiniteSetter", g => {
             var p = g.Player1;
             Play(g, p, "END_012");

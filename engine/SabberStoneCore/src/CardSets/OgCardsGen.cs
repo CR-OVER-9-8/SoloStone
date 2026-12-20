@@ -734,6 +734,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.SUMMON)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsHealth(1, RelaSign.EQ),
 					SingleTask = ComplexTask.DivineShield(EntityType.TARGET)
 				}

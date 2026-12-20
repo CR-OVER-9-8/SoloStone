@@ -1,4 +1,5 @@
 using System.Reflection;
+using SabberStoneCore.Model.Rewind;
 using SabberStoneCore.Model.Snapshots;
 using SabberStoneCore.CardSets.Client.Sets;
 using SabberStoneCore.Config;
@@ -15,38 +16,38 @@ internal static class MorchieProof
         var quiet = new Game(new GameConfig { RandomSeed = g.Seed, SkipMulligan = true, History = false, Logging = false });
         quiet.StartGame();
         var quietSource = Summon(quiet.Player1, id);
-        Core2026Proof.Check(Morchie.KeepsBoth(quiet.Player1), "controller marker is rules state without history");
+        Core2026Proof.Check(RewindRules.KeepsBoth(quiet.Player1), "controller marker is rules state without history");
         Kill(quiet, quietSource);
-        Core2026Proof.Check(!Morchie.KeepsBoth(quiet.Player1), "controller marker removed without history");
+        Core2026Proof.Check(!RewindRules.KeepsBoth(quiet.Player1), "controller marker removed without history");
         var candidates = OfflineCardPools.Candidates(g, p.HeroClass, RewindSliceProof.Rewind, 121202);
         var source = (Minion)Play(g, p, id);
-        Core2026Proof.Check(Morchie.KeepsBoth(p) && !Morchie.KeepsBoth(p.Opponent) &&
+        Core2026Proof.Check(RewindRules.KeepsBoth(p) && !RewindRules.KeepsBoth(p.Opponent) &&
             p.AppliedEnchantments.Single(e => e.Card.Id == "END_036e").Target == p, "controller carries Morchie enchantment");
         if (candidates.Count == 0) Core2026Proof.Check(p.Choice == null, "empty admitted Rewind pool does not suspend");
         else RewindSliceProof.Answer(g);
         RewindSliceProof.CheckCopies(g, next => {
-            Core2026Proof.Check(Morchie.KeepsBoth(next.Player1), "active aura survives clone/load");
+            Core2026Proof.Check(RewindRules.KeepsBoth(next.Player1), "active aura survives clone/load");
             ((Minion)next.IdEntityDic[source.Id]).Silence(); next.DeathProcessingAndAuraUpdate();
-            Core2026Proof.Check(!Morchie.KeepsBoth(next.Player1), "silence removes controller enchantment");
+            Core2026Proof.Check(!RewindRules.KeepsBoth(next.Player1), "silence removes controller enchantment");
         });
         StandardSetsProof.ClearBoard(g, p); PoolPilotProof.EmptyHand(p);
         var first = Summon(p, id); var second = Summon(p, id);
-        Kill(g, first); Core2026Proof.Check(Morchie.KeepsBoth(p), "second Morchie keeps its own aura");
+        Kill(g, first); Core2026Proof.Check(RewindRules.KeepsBoth(p), "second Morchie keeps its own aura");
         RewindSliceProof.CheckCopies(g, next => {
             Kill(next, (Minion)next.IdEntityDic[second.Id]);
-            Core2026Proof.Check(!Morchie.KeepsBoth(next.Player1), "last Morchie death removes aura");
+            Core2026Proof.Check(!RewindRules.KeepsBoth(next.Player1), "last Morchie death removes aura");
         });
         var bounced = Summon(p, id);
         SabberStoneCore.Actions.Generic.RemoveFromZone(p, bounced);
         SabberStoneCore.Actions.Generic.AddHandPhase(p, bounced); g.DeathProcessingAndAuraUpdate();
-        Core2026Proof.Check(!Morchie.KeepsBoth(p), "leaving board removes aura");
+        Core2026Proof.Check(!RewindRules.KeepsBoth(p), "leaving board removes aura");
         var stolen = Summon(p, id);
         new ControlTask(EntityType.TARGET)
             .Process(g, p.Opponent, p.Opponent.Hero, stolen);
         g.DeathProcessingAndAuraUpdate();
-        Core2026Proof.Check(!Morchie.KeepsBoth(p) && Morchie.KeepsBoth(p.Opponent), "aura follows current controller");
+        Core2026Proof.Check(!RewindRules.KeepsBoth(p) && RewindRules.KeepsBoth(p.Opponent), "aura follows current controller");
         Kill(g, stolen);
-        Core2026Proof.Check(!Morchie.KeepsBoth(p.Opponent), "stolen source death cleans new controller");
+        Core2026Proof.Check(!RewindRules.KeepsBoth(p.Opponent), "stolen source death cleans new controller");
         PoolPilotProof.EmptyHand(p);
         while (p.BoardZone.FreeSpace > 1) Summon(p, "CS2_182");
         RewindSliceProof.WithRewindPool(g, () => source = (Minion)Play(g, p, id));
@@ -63,7 +64,7 @@ internal static class MorchieProof
                 next.HistoryFacts.Query.Discoveries().Count() == discoveries + 1 &&
                 next.HistoryFacts.Query.Discoveries().Last().SelectedEntityIds.SequenceEqual(new[] { chosen }),
                 "pending Morchie original/clone/load grants selected entity exactly once");
-            Core2026Proof.Check(Morchie.KeepsBoth(next.Player1) && !Morchie.KeepsBoth(next.Player2) &&
+            Core2026Proof.Check(RewindRules.KeepsBoth(next.Player1) && !RewindRules.KeepsBoth(next.Player2) &&
                 next.Player1.AppliedEnchantments.Count(e => e.Card.Id == "END_036e") == 1 && rng.Equals(next.Random.CaptureState()),
                 "pending Morchie resume retains single controller aura and RNG");
         });
@@ -73,7 +74,7 @@ internal static class MorchieProof
         rng = g.Random.CaptureState(); chosen = p.Choice.Choices[0];
         PoolPilotProof.Resume(g, next => {
             Core2026Proof.Check(RewindSliceProof.Answer(next, resume: false) == chosen && next.Player1.HandZone.Count == 10 &&
-                next.IdEntityDic[chosen].Zone.Type == Zone.GRAVEYARD && Morchie.KeepsBoth(next.Player1) && rng.Equals(next.Random.CaptureState()),
+                next.IdEntityDic[chosen].Zone.Type == Zone.GRAVEYARD && RewindRules.KeepsBoth(next.Player1) && rng.Equals(next.Random.CaptureState()),
                 "full hand burns chosen card once after original/clone/load resume; aura and RNG unchanged");
         });
     });

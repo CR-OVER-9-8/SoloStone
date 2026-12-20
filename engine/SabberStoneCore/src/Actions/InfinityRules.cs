@@ -125,6 +125,10 @@ namespace SabberStoneCore.Actions
         private static Enchantment WeaponSetter(IEntity target) => target is Weapon
             ? target.AppliedEnchantments?.FirstOrDefault(e => e.Card.Id == "END_012e") : null;
 
+        // Cleanup removes the Infinity enchantment before expiring temporary stat changes.
+        internal static int WeaponAttackAfterExpiry(Weapon weapon) =>
+            WeaponSetter(weapon)?.ScriptTag1 ?? weapon.GetNativeGameTag(GameTag.ATK);
+
         internal static void WeaponModified(IEntity target, EffectOperator operation, int value)
         {
             var actor = WeaponSetter(target);

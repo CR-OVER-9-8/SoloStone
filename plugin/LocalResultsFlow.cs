@@ -15,6 +15,8 @@ internal sealed class LocalResultsReceipt
     public int ArenaWins, ArenaLosses;
     public int Turns, Gold, Dust;
     public int SeasonGamesBefore, SeasonGamesAfter, SeasonWinsBefore, SeasonWinsAfter;
+    // Lifetime ranked games in this match's format (never season-reset), for the results screen's Legend numbering.
+    public int LifetimeGamesBefore, LifetimeGamesAfter;
     public int? ClassXpBefore, ClassXpAfter;
     // Pet family card id and its settled XP ledger move for this match; absent for no pet / unowned pet / old receipts.
     public string Pet;
@@ -73,7 +75,7 @@ internal sealed class LocalResultsReceipt
 
     // A boundary index reached by a win shows as the rank below at 3/3, matching the native medal.
     internal static string DisplayRank(int index, bool arrivedByWin) =>
-        LadderRules.RankName(arrivedByWin && index > 0 && index < LadderRules.LegendIndex && index % 3 == 0 ? index - 1 : index);
+        LadderRules.RankName(LadderRules.ShowsFullPreviousRank(index, arrivedByWin) ? index - 1 : index);
 
     internal LadderPosition Position(bool after)
     {
@@ -132,7 +134,8 @@ internal sealed class LocalResultsReceipt
         rewards.Header, RankText, rewards.Body, ProgressionText, LocalRewardPresentation.TierRewardText(TierRewards)
     }.Where(text => !string.IsNullOrEmpty(text)));
 
-    internal static LocalResultsReceipt FromHistory(IReadOnlyList<LocalMatchRecord> history, LocalMatchRecord match, IEnumerable<LocalCardCount> owned = null, GrindTier masteryPace = null)
+    internal static LocalResultsReceipt FromHistory(IReadOnlyList<LocalMatchRecord> history, LocalMatchRecord match,
+        IEnumerable<LocalCardCount> owned = null, GrindTier masteryPace = null, int seasonReset = 0)
     {
         if (history == null || match == null || string.IsNullOrEmpty(match.Id)) throw new ArgumentException("Settled match required.");
         int index = -1;
@@ -141,10 +144,12 @@ internal sealed class LocalResultsReceipt
         if (index < 0) throw new ArgumentException("Match is not in saved history.");
         match = history[index];
         bool casual = CasualRules.IsCasual(match.Mode), arena = ArenaRules.IsArena(match.Mode);
-        // Season counts are ranked games only: Casual and Arena neither count nor show a season line.
+        // Season counts are ranked games only: Casual and Arena neither count nor show a season line. The matches at
+        // or before the latest cash-in reset belong to earlier seasons and stay off this season's counters.
         string rankedMode = CasualRules.IsClassic(match.Mode) ? CasualRules.ClassicRanked
             : CasualRules.IsWild(match.Mode) ? CasualRules.WildRanked : null;
-        var ranked = history.Take(index).Where(m => m.Mode == rankedMode).ToList();
+        var allRanked = history.Take(index).Where(m => m.Mode == rankedMode).ToList();
+        var ranked = allRanked.Skip(Math.Max(0, seasonReset)).ToList();
         int wins = ranked.Count(m => m.Result == "Won");
         bool arrivedByWin = ranked.Select(m => m.Ladder)
             .LastOrDefault(r => r != null && r.LadderRuleVersion >= LadderRules.RuleVersion && r.StarsGained != 0)?.StarsGained > 0;
@@ -157,6 +162,7 @@ internal sealed class LocalResultsReceipt
             // Rule version 1 = shop-era one-star folds: shown like legacy (no rank scoop).
             Ladder = match.Ladder == null || match.Ladder.LadderRuleVersion < 2 ? null : LocalProfile.Clone(match.Ladder),
             SeasonGamesBefore = ranked.Count, SeasonGamesAfter = ranked.Count + (casual || arena ? 0 : 1), ArrivedByWinBefore = arrivedByWin,
+            LifetimeGamesBefore = allRanked.Count, LifetimeGamesAfter = allRanked.Count + (casual || arena ? 0 : 1),
             SeasonWinsBefore = wins, SeasonWinsAfter = wins + (!casual && !arena && match.Result == "Won" ? 1 : 0),
             HeroClass = match.DeckHero, ClassXpBefore = match.ClassXpBefore, ClassXpAfter = match.ClassXpAfter,
             Pet = match.Pet, PetXpBefore = match.PetXpBefore, PetXpAfter = match.PetXpAfter,

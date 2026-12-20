@@ -11,11 +11,11 @@ using static Core2026Proof;
 
 internal static class ColossalProof
 {
-    private static readonly string[] Heads = Enumerable.Range(1, 4).Select(i => "CATA_432t" + i).ToArray();
+    private static readonly string[] Heads = new[] { "CATA_432t2", "CATA_432t4", "CATA_432t3", "CATA_432t1" };
     private static Game New() => HeraldProof.New(CardClass.PALADIN);
     private static void Layout(Minion body)
     {
-        Core2026Proof.Check(body.Controller.BoardZone.Select(m => m.Card.Id).SequenceEqual(new[] { Heads[2], Heads[0], "CATA_432", Heads[1], Heads[3] }), "Lean_placement +4 order");
+        Core2026Proof.Check(body.Controller.BoardZone.Select(m => m.Card.Id).SequenceEqual(new[] { Heads[3], Heads[1], "CATA_432", Heads[0], Heads[2] }), "Lean_placement +4 order");
         Core2026Proof.Check(body.Controller.BoardZone.Select(m => m.ZonePosition).SequenceEqual(Enumerable.Range(0, 5)), "Lean_placement physical positions");
         var heads = ColossalRules.AppendagesOf(body);
         Core2026Proof.Check(heads.Count() == 4 && heads.All(h => h[GameTag.CREATOR] == body.Id && h[GameTag.DISPLAYED_CREATOR] == body.Id && ColossalRules.BodyOf(h) == body), "body links");
@@ -58,7 +58,7 @@ internal static class ColossalProof
         g.DeathProcessingAndAuraUpdate();
         var boardCopy = p.BoardZone.Single(m => m.Card.Id == "CATA_432" && m.Id != body.Id);
         Core2026Proof.Check(ColossalRules.AppendagesOf(boardCopy).Count() == 4 && !ColossalRules.AppendagesOf(body).Any()
-            && p.BoardZone.Skip(1).Select(m => m.Card.Id).SequenceEqual(new[] { Heads[2], Heads[0], "CATA_432", Heads[1], Heads[3] }),
+            && p.BoardZone.Skip(1).Select(m => m.Card.Id).SequenceEqual(new[] { Heads[3], Heads[1], "CATA_432", Heads[0], Heads[2] }),
             "Lean_board-source copy summons fresh linked heads beside new body");
         for (int occupied = 3; occupied <= 6; occupied++)
         {

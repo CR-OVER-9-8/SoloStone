@@ -46,7 +46,7 @@ namespace SabberStoneCore.Actions
                 (activation.TargetCondition == null || activation.TargetCondition(controller, target)) &&
                 !minion.Untouchable && !minion.IsDormant && !minion.ToBeDestroyed &&
                 (minion.Controller == controller ||
-                 (!minion.IsImmune && !(minion._modifiedStealth ?? minion.Card.Stealth) && !minion.CantBeTargetedByOpponents));
+                 (!minion.IsImmune && !minion.HasStealth && !minion.CantBeTargetedByOpponents));
         }
 
         public static bool Activate(Controller controller, IPlayable actor, IPlayable target = null)

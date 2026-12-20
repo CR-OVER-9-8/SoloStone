@@ -7,7 +7,7 @@ public sealed class RunEncounter
 {
     public RunBoss Boss;
     public int Round, PlayerHealth, BossStartingMana;
-    public string Class, Hero;
+    public string Class, Hero, ChapterId;
     public IReadOnlyList<string> Deck, Passives;
     public IReadOnlyList<string> PlayerBoard = Array.Empty<string>();
 }
@@ -39,19 +39,22 @@ public sealed class RunEngine
     // can preview the actual first opponent and its Health before the player picks a class.
     public string PreviewFirstBoss(long seed, string cls = null)
     {
+        Definition.RequireEnabled();
         if (!Admission.IsReady && !AllowIncomplete) throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
         return PickBoss(new RunState { Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Seed = seed },
             preview: true);
     }
 
-    public RunState Start(string cls, string hero, long seed, IReadOnlyList<string> unlockedTreasures = null)
+    public RunState Start(string cls, string hero, long seed, IReadOnlyList<string> unlockedTreasures = null, string chapterId = null)
     {
+        Definition.RequireEnabled();
         if (!Admission.IsReady && !AllowIncomplete) throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
+        Definition.ScenarioFor(chapterId);
         RunClassStart start = Definition.ClassStart(cls) ?? throw new ArgumentException(Definition.Id + " has no class " + cls);
         string resolvedHero = start.Hero ?? hero;
         if (string.IsNullOrEmpty(resolvedHero)) throw new ArgumentException("A run needs a hero card.");
         var state = new RunState {
-            Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Hero = resolvedHero, Seed = seed,
+            Definition = Definition.Id, DefinitionVersion = Definition.Version, ChapterId = chapterId, Class = cls, Hero = resolvedHero, Seed = seed,
             Status = RunStatus.Active, Deck = start.Deck.ToList(),
             UnlockedTreasures = unlockedTreasures?.ToList() ?? new List<string>(),
         };
@@ -86,7 +89,7 @@ public sealed class RunEngine
         return new RunEncounter {
             Boss = boss, Round = state.Round, PlayerHealth = PlayerHealth(state),
             BossStartingMana = Definition.Round(state.Round).BossStartingMana,
-            Class = state.Class, Hero = state.Hero, Deck = state.Deck.ToList(), Passives = state.Passives.ToList(),
+            Class = state.Class, Hero = state.Hero, ChapterId = state.ChapterId, Deck = state.Deck.ToList(), Passives = state.Passives.ToList(),
             PlayerBoard = Definition.ClassStart(state.Class)?.StartingBoard ?? Array.Empty<string>(),
         };
     }
@@ -183,15 +186,18 @@ public sealed class RunEngine
 
     public void MarkRunEndSeen(RunState state)
     {
+        Definition.RequireEnabled();
         if (state.Status == RunStatus.Active) throw new InvalidOperationException("The run has not ended.");
         state.RunEndSeen = true;
     }
 
     private void RequireBetweenFights(RunState state)
     {
+        Definition.RequireEnabled();
         if (state == null) throw new ArgumentNullException(nameof(state));
         if (state.Definition != Definition.Id || state.DefinitionVersion != Definition.Version)
             throw new InvalidOperationException("Run " + state.Definition + " v" + state.DefinitionVersion + " is not " + Definition.Id + " v" + Definition.Version);
+        Definition.ScenarioFor(state.ChapterId);
         if (state.Status != RunStatus.Active) throw new InvalidOperationException("The run is over (" + state.Status + ").");
     }
 

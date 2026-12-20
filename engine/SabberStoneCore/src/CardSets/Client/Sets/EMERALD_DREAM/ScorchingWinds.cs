@@ -3,6 +3,7 @@ using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -37,8 +38,19 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 var chosen = spells[g.Random.Next(spells.Length)];
                 g.OnRandomHappened(true);
                 Generic.DiscardBlock(c, chosen);
-                if (t is ICharacter character && !character.IsDead && (t is Hero || t.Zone == t.Controller.BoardZone))
+                if (!(t is ICharacter character) || character.IsDead || !(t is Hero || t.Zone == t.Controller.BoardZone))
+                    return;
+
+                // Replay the card's fireball with a separate impact list after the discard.
+                if (g.History) g.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, s.Id, "", -1, t.Id, effectIndex: 0));
+                try
+                {
                     new DamageTask(3, EntityType.TARGET, true).Process(g, c, s, t, stack);
+                }
+                finally
+                {
+                    if (g.History) g.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+                }
             }) };
         }
     }

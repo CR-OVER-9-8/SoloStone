@@ -65,6 +65,7 @@ namespace SabberStoneCore.Actions
                     && entity.Card.AssetId == owner[PowerTargetDefinition] && entity[PowerTargetWitness] == power.Id
                     && (character == character.Controller.Hero || character.Zone == character.Controller.BoardZone)
                     && power.IsValidPlayTarget(character)) target = character;
+                if (owner[PowerTarget] != 0 && target == null) break;
                 game.TaskQueue.StartEvent();
                 BeginHeroPowerEffect(owner);
                 try
@@ -181,8 +182,18 @@ namespace SabberStoneCore.Actions
         internal static ICharacter Target(Spell spell, int id, int chooseOne)
         {
             if (id == 0 || !spell.Game.IdEntityDic.TryGetValue(id, out var entity) || !(entity is ICharacter target) ||
-                entity.Card.AssetId != spell[TargetDefinition] || entity[TargetWitness] != spell.Id ||
-                !(target == target.Controller.Hero || target.Zone == target.Controller.BoardZone)) return null;
+                entity.Card.AssetId != spell[TargetDefinition] || entity[TargetWitness] != spell.Id) return null;
+            // Retail (Tyrande/Efflorescence clips): if the earlier cast killed its target, a granted repeat
+            // (an Origin-tracked charge enchantment) still fires at that same victim from the graveyard. The
+            // witness and definition checks above already pin it to the entity chosen at play time, so a
+            // transform, a vanish or a moved target never qualifies; a target that never existed keeps
+            // returning null, and an ungranted leftover Remaining re-validates the dead target like a live
+            // one (RepeatLostTarget pins: no second draw, no excess copy). The corpse hit itself resolves
+            // damage in TakeDamage under the same pins (active repeat, witnessed victim): no Overkill and
+            // no re-death, so the corpse's Deathrattle fires only from its original passing.
+            bool earlierVictim = spell[Origin] != 0 && target is Minion && target.Zone == target.Controller.GraveyardZone;
+            if (earlierVictim) return target;
+            if (!(target == target.Controller.Hero || target.Zone == target.Controller.BoardZone)) return null;
             if (spell.ChooseOne && spell[ChooseBoth] != 0)
                 return spell.GetChooseBothPlayTargets().Contains(target) ? target : null;
             var branch = spell.ChooseOne && chooseOne > 0 ? spell.ChooseOnePlayables[chooseOne - 1] : spell;

@@ -803,7 +803,7 @@ Definition(true,true,true,"CS1_112",48,true,5); // Holy Nova original mana.
 Definition(true,true,true,"CS2_093",48,true,4); // Consecration original mana.
 Definition(true,true,true,"EX1_005",48,true,5); // Leeroy pinned engine mana.
 Definition(true,true,true,"EX1_362",47,true,2); // Argent Protector pinned engine attack.
-Definition(true,true,true,"EX1_007",45,true,3); // Acolyte of Pain pinned engine health.
+Definition(true,true,true,"EX1_007",45,true,4); // Acolyte of Pain's Wild buff.
 Definition(true,true,true,"EX1_398t",47,true,2); // Generated Battle Axe attack.
 Definition(true,true,true,"EX1_398t",45,true,2); // Generated Battle Axe durability.
 

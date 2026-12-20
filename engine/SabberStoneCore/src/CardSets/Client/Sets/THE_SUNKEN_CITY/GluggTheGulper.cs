@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
-            ColossalRules.DeclareLayout(card, new[] { 1, 1, 1 }, "TSC_639t", "TSC_639t2", "TSC_639t3");
+            ColossalRules.DeclareLayout(card, new[] { 1, 1, 1 }, "TSC_639t3", "TSC_639t2", "TSC_639t");
             card.Power = new Power { Trigger = new Trigger(TriggerType.DEATH) {
                 TriggerSource = TriggerSource.MINIONS_EXCEPT_SELF,
                 SingleTask = new CustomTask((g,c,s,t,k) => {

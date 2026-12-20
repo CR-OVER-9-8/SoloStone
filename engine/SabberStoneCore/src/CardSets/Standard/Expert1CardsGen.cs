@@ -2203,7 +2203,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("EX1_624", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new DamageTask(5, EntityType.TARGET),
+					new DamageTask(5, EntityType.TARGET, spellDmg: true),
 					new HealTask(5, EntityType.HERO))
 			}));
 
@@ -2701,6 +2701,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = new Trigger(TriggerType.PLAY_CARD)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsOverloadCard,
 					SingleTask = new AddEnchantmentTask("EX1_258e", EntityType.SOURCE)
 				}

@@ -97,6 +97,7 @@ public sealed class DraftRules
     // Built on the first offer only: reading the rules (View with no run, validation) never touches the card pool.
     private readonly Lazy<EngineCard[]> pool;
     private readonly Lazy<IReadOnlyDictionary<string, LegendaryGroup>> staticGroups;
+    private IReadOnlyDictionary<string, string[]> previousPackages;
     private readonly Lazy<IReadOnlyDictionary<string, LegendaryGroup>> legendaryGroups;
 
     // Tests only: the same rules over a fixed card list (a tiny pool exercises the offer fallback). synergyNudge: false
@@ -176,6 +177,8 @@ public sealed class DraftRules
         if (Required(root, "version") != 1 || Required(root, "packageSize") != LegendaryPackageSize)
             throw new InvalidOperationException("Invalid Arena legendary groups version or size.");
 
+        previousPackages = EmbeddedJson.Object(root["previousPackages"]).ToDictionary(
+            pair => pair.Key, pair => EmbeddedJson.Array(pair.Value).Cast<string>().ToArray(), StringComparer.Ordinal);
         var groups = new Dictionary<string, LegendaryGroup>(StringComparer.Ordinal);
         var v2Replacements = Version == 2 ? EmbeddedJson.Object(root["v2Replacements"]) : null;
         foreach (var value in EmbeddedJson.Array(root["groups"]))
@@ -190,6 +193,8 @@ public sealed class DraftRules
             string hero = EmbeddedJson.Text(row, "hero");
             string theme = EmbeddedJson.Text(row, "theme");
             var supports = EmbeddedJson.Array(row["cards"]).Cast<string>().ToList();
+            if (Version == 2 && previousPackages.TryGetValue(legendary, out var historical))
+                supports = historical.ToList();
             if (!ArenaRun.ValidOffer(new List<string> { legendary }, 1) || groups.ContainsKey(legendary)
                 || !ArenaRun.ValidOffer(supports, LegendaryPackageSize) || supports.Contains(legendary)
                 || hero != null && !heroes.Contains(hero) || string.IsNullOrWhiteSpace(theme))
@@ -237,7 +242,9 @@ public sealed class DraftRules
     // Validate saved packages against their versioned table even after cards rotate out of the live pool.
     internal bool MatchesStaticPackage(string legendary, string hero, IReadOnlyList<string> cards) =>
         cards != null && staticGroups.Value.TryGetValue(legendary, out var group)
-        && (group.Hero == null || group.Hero == hero) && cards.SequenceEqual(group.Cards, StringComparer.Ordinal);
+        && (group.Hero == null || group.Hero == hero)
+        && (cards.SequenceEqual(group.Cards, StringComparer.Ordinal)
+            || previousPackages.TryGetValue(legendary, out var previous) && cards.SequenceEqual(previous, StringComparer.Ordinal));
 
     private static int Required(JsonNode row, string key) =>
         EmbeddedJson.Integer(row, key) ?? throw new InvalidOperationException("Missing Arena rule: " + key);

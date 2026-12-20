@@ -17,6 +17,9 @@ internal static class B18ONativeIllusionProof
             var chosen=selected==0?source:copy;var other=selected==0?copy:source;
             Core2026Proof.Check(g.Random.CaptureState().Equals(rng.CaptureState()),"pair consumes one seeded draw");
             Core2026Proof.Check(PayloadRules.Entries(chosen,NativeTailRules.IllusionKey).Single()[PayloadRules.Value]==1,"seed picks exact designated member");
+            var marker=PayloadRules.Entries(chosen,NativeTailRules.IllusionKey).Single();
+            Core2026Proof.Check(!PayloadRules.SharedWith(marker,p.PlayerId)
+                && !PayloadRules.SharedWith(marker,p.Opponent.PlayerId),"designation stays private to the engine");
             var snapshot=g.SaveSnapshot();
             foreach(string treatment in new[]{"zero","shield","immune","silence","bounce","transform","copy","repeat","full","expiry"})
             {

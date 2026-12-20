@@ -21,7 +21,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 var chosen = stack.Playables.SingleOrDefault();
                 if (chosen == null) return;
                 int executor = g.IdEntityDic[chosen[GameTag.DARK_GIFT_ENTITY]][GameTag.CREATOR];
-                // D9 / dg10-jumpscare-shuffled-offers: only chosen offer ever receives a gift.
+                // #471 (reverses D9 / dg10-jumpscare-shuffled-offers): retail keeps each displayed Dark Gift on
+                // the unchosen Demons too; the shuffle overrides Sweet Dreams' top-of-deck placement, so the
+                // pending relocation marker stays chosen-only.
                 var others = c.SetasideZone.Where(p => p.Id != chosen.Id && p is Model.Entities.Minion &&
                     p[GameTag.DARK_GIFT_ENTITY] != 0 &&
                     g.IdEntityDic[p[GameTag.DARK_GIFT_ENTITY]][GameTag.CREATOR] == executor).ToArray();
@@ -31,8 +33,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 foreach (var other in others)
                 {
                     if (c.DeckZone.IsFull) break;
+                    var gift = DarkGifts.AttachDisplayed(other);
                     Generic.RemoveFromZone(c, other);
                     Generic.ShuffleIntoDeck(c, s, other);
+                    DarkGifts.PublishGrant(other, gift);
                 }
             })) };
         }

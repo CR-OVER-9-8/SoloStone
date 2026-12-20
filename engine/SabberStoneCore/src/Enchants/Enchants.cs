@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Enchants
 {
@@ -212,6 +213,10 @@ namespace SabberStoneCore.Enchants
 		internal static IEffect TauntEff => Taunt.Effect();
 
 		internal static IEffect StealthEff => Stealth.Effect();
+
+		// An aura's Stealth (Dungeon Run's Cloak of Invisibility): the external keyword counter over a board, not the
+		// enchantment's explicit override, so it follows minions that arrive later and leaves with the ones that go.
+		internal static IEffect StealthAuraEff => new GenericEffect<Stealth, Character>(new Stealth(), EffectOperator.ADD, 1);
 
 		internal static IEffect CantBeTargetedBySpellsAndHeroPowers => CantBeTargetedBySpells.Effect();
 

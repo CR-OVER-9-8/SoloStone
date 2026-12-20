@@ -1,3 +1,5 @@
+using SabberStoneCore.Actions;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -29,11 +31,33 @@ internal static class RexxarZombeastProof
                 && crafted[GameTag.DISPLAYED_CREATOR] == power.Id && crafted.Cost == first.Card.Cost + second.Card.Cost,
                 "Build-A-Beast keeps both parts, hero power credit and full combined cost");
 
-            if (history) game = Game.LoadSnapshot(game.SaveSnapshot());
+            if (history)
+            {
+                var created = game.PowerHistory.Full.OfType<PowerHistoryFullEntity>().Single(e => e.Entity.Id == crafted.Id);
+                CheckStats(created.Entity, first.Card, second.Card);
+                game = Game.LoadSnapshot(game.SaveSnapshot());
+            }
             p = game.Player1;
             var beast = (Minion)game.IdEntityDic[crafted.Id];
             var enemy = Summon(p.Opponent, "CS2_200");
             PlayEntity(game, p, beast);
+            if (history)
+            {
+                var shown = PowerHistoryBuilder.ShowEntity(beast);
+                var reset = PowerHistoryBuilder.FullEntity(beast, reset: true);
+                CheckStats(shown.Entity, first.Card, second.Card);
+                CheckStats(reset.Entity, first.Card, second.Card);
+#if CLIENT_TRANSPORT
+                var match = new NativeMatch((_, _) => { });
+                typeof(NativeMatch).GetProperty("Game").SetValue(match, game);
+                var convert = typeof(NativeMatch).GetMethod("ToNativeHistory", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                PegasusGame.PowerHistoryData Convert(IPowerHistoryEntry entry) => (PegasusGame.PowerHistoryData)convert.Invoke(match, new object[] { entry });
+                foreach (var actor in new[] { Convert(reset).FullEntity, Convert(shown).ShowEntity })
+                    foreach (var stat in new[] { GameTag.COST, GameTag.ATK, GameTag.HEALTH })
+                        Core2026Proof.Check(actor.DefTags.Single(t => t.Name == (int)stat).Value == beast.Card[stat]
+                            && actor.Tags.Single(t => t.Name == (int)stat).Value == beast[stat], "#581 native definition and entity " + stat);
+#endif
+            }
             Core2026Proof.Check(p.HandZone.Single().Card.Id == "TRL_348t", "inherited Springpaw Battlecry adds a Lynx");
             Core2026Proof.Check(beast.HasDivineShield && beast.AttackDamage < enemy.Health, "Zombeast has a shield before combat and needs Poisonous");
             var attacks = p.Options().Where(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK && t.Source.Id == beast.Id).ToArray();
@@ -43,6 +67,17 @@ internal static class RexxarZombeastProof
                 "Poisonous kills the target while Divine Shield absorbs retaliation");
         }
         Console.WriteLine("PASS #478 Rexxar Build-A-Beast: Rush, Battlecry, Divine Shield and Poisonous after snapshot and without history");
+    }
+
+    private static void CheckStats(PowerHistoryEntity snapshot, Card first, Card second)
+    {
+        var expected = (Cost: first.Cost + second.Cost, Attack: first.ATK + second.ATK, Health: first.Health + second.Health);
+        Core2026Proof.Check(snapshot.Tags[GameTag.COST] == expected.Cost && snapshot.Tags[GameTag.ATK] == expected.Attack
+            && snapshot.Tags[GameTag.HEALTH] == expected.Health, "#581 combined effective stats in history");
+        var modified = new Dictionary<GameTag, int>(snapshot.Tags) { [GameTag.COST] = 0, [GameTag.ATK] = 12 };
+        Core2026Proof.Check(GeneratedDefinitionRules.ZombeastStats(modified) == expected, "#581 buffs and discounts never become printed stats");
+        modified.Remove(GameTag.MODULAR_ENTITY_PART_2);
+        Core2026Proof.Check(GeneratedDefinitionRules.ZombeastStats(modified) == null, "#581 no definition for incomplete parts");
     }
 
     private static Game Fixture(bool history)

@@ -19,6 +19,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 // Unpinned raise-fits-board: spend only for available physical slots.
                 int count = CorpseRules.SpendUpTo(c, Math.Min(5, c.BoardZone.FreeSpace));
+                if (count > 0 && g.History)
+                    g.PowerHistory.SubSpell(CorpseRules.ConsumeCorpsePrefab, c.Hero.Id)?.Dispose();
                 var ctx = new EffectContext(g, c.Id, s.Id, stack: stack);
                 for (int i = 0; i < count; i++) ctx.Summon("RLK_008t");
             }) };

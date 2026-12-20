@@ -14,6 +14,7 @@ using System.Collections.ObjectModel;
 using System.Threading;
 using System.Linq;
 using System.Reflection;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -99,6 +100,7 @@ public sealed class FairCard
 #endif
         var minion = card as EngineMinion;
         if (minion != null && card.Zone?.Type == EngineZone.PLAY) {
+            PassiveCantAttack = IsPassiveNonAttacker(minion);
             Doomed = DoomedMinions.Of(minion);
             if (!minion.IsSilenced) Triggers = TriggerMeasures.For(card.Card.Id);
             if (minion.HasDeathrattle && !minion.IsSilenced && card.Power?.DeathrattleTask != null) {
@@ -139,7 +141,15 @@ public sealed class FairCard
     public readonly FairTriggerMeasure[] Triggers;
     public readonly IReadOnlyList<string> Held;
     public readonly bool CantAttack, CantAttackHeroes, Stealth, Immune, Untouchable, RushOnly;
+    internal readonly bool PassiveCantAttack;
     public readonly int AttacksThisTurn, AttackLimit;
+
+    internal static bool IsPassiveNonAttacker(EngineMinion minion) =>
+        minion.CantAttack && (minion.Card.CantAttack || minion[GameTag.CANT_ATTACK] != 0) && !minion.HasTaunt
+        && (minion.IsSilenced || !ActiveText(minion.Power)) && !minion.HasDeathrattle
+        && minion.AppliedEnchantments?.Any(effect => ActiveText(effect.Power)) != true;
+
+    private static bool ActiveText(Power power) => power?.Trigger != null || power?.Aura != null || power?.DeathrattleTask != null;
 }
 
 // Value-only summaries of public card definitions; never execute tasks or inspect creator/payload identities.
@@ -222,6 +232,10 @@ public sealed class FairPlayer
     public readonly CardClass Class;
     public readonly PlayState PlayState;
     public readonly FairCard Hero, HeroPower, Weapon;
+    internal readonly int ResurrectionHealth;
+    internal readonly int ManaSpent;
+    internal readonly bool ComboActive;
+    internal long EffectiveLife => (long)Hero.Health + Hero.Armor + ResurrectionHealth;
     public readonly IReadOnlyList<FairCard> Board, Hand, Locations, Auras, Quests, QuestEffects;
     // own-deck-value: deck cards this search added or improved. Simulated identities only: a masked real card stays out.
     public readonly IReadOnlyList<FairCard> DeckAdded, DeckUpgraded;
@@ -242,6 +256,8 @@ public sealed class FairPlayer
         OpaqueQuestRewards = opaqueRewards == null || opaqueRewards.Count == 0 ? NoRewards : new ReadOnlyDictionary<int, string>(player.HandZone
             .Where(c => opaqueRewards.ContainsKey(c.Id)).ToDictionary(c => c.Id, c => opaqueRewards[c.Id]));
         PlayerId = player.PlayerId; Mana = player.RemainingMana; BaseMana = player.BaseMana;
+        ComboActive = player.IsComboActive;
+        ManaSpent = player.TotalManaSpentThisGame;
         Class = player.BaseClass;
         OverloadOwed = player.OverloadOwed; OverloadLocked = player.OverloadLocked;
         // One pass over the secret zone, lists only on a hit: most players hold neither secrets nor quests.
@@ -282,6 +298,7 @@ public sealed class FairPlayer
         Board = Snapshot(player.BoardZone);
         Hand = Snapshot(player.HandZone);
 #if ENGINE_SOURCE
+        ResurrectionHealth = SabberStoneCore.Actions.CorpseRules.HeroResurrectionHealth(player);
         var locations = player.BoardZone.GetLocations();
         Locations = locations.Length == 0 ? NoCards : Array.AsReadOnly(locations.Select(c => new FairCard(c)).ToArray());
         var auras = player.SecretZone.Auras;
@@ -1650,7 +1667,7 @@ public sealed class FairBotState
         if (bot.PlayState == PlayState.LOST) return -1000000;
         if (bot.PlayState == PlayState.TIED) return -100;
         double hpWeight = style == DeckStyle.Control || style == DeckStyle.Frost ? 1.3 : 1.1;
-        double score = hpWeight * Life(bot.Hero) - Life(enemy.Hero)
+        double score = hpWeight * Life(Facts.Own.EffectiveLife) - Life(Facts.Opponent.EffectiveLife)
             + bot.BoardZone.Sum(m => zeroDoomed && DoomedMinions.Of(m) ? 0 : BoardValue(m)) - enemy.BoardZone.Sum(m => BoardValue(m))
             + bot.HandZone.Sum(c => c is EngineUnknown ? 5.5 : 2 + c.Cost * 1.8)
             + WeaponValue(bot.Hero.Weapon) - WeaponValue(enemy.Hero.Weapon);
@@ -1658,15 +1675,16 @@ public sealed class FairBotState
         score += bot.BoardZone.GetLocations().Sum(location => location.Durability * 3.0)
             - enemy.BoardZone.GetLocations().Sum(location => location.Durability * 3.0);
 #endif
-        long incoming = enemy.BoardZone.Where(m => !m.IsFrozen).Sum(m => (long)m.AttackDamage);
+        long incoming = enemy.BoardZone.Where(m => !m.IsFrozen && !m.CantAttack).Sum(m => (long)m.AttackDamage);
         if (incoming >= (long)bot.Hero.Health + bot.Hero.Armor && !bot.BoardZone.Any(m => m.HasTaunt)) score -= 200;
         return score;
     }
-    private static double Life(EngineHero hero) => (long)hero.Health + hero.Armor - Math.Max(0, 12L - hero.Health - hero.Armor) * 2;
+    private static double Life(long life) => life - Math.Max(0, 12 - life) * 2;
     private static double WeaponValue(EngineWeapon weapon) => weapon == null ? 0 : (long)weapon.AttackDamage * weapon.Durability * 1.8;
-    private static double BoardValue(EngineMinion minion) => 2 + minion.AttackDamage * 2.2 + minion.Health * 1.2
+    private static double BoardValue(EngineMinion minion) => (FairCard.IsPassiveNonAttacker(minion) ? .1 : 1)
+        * (2 + minion.AttackDamage * 2.2 + minion.Health * 1.2
         + minion.Cost * .6 + (minion.HasTaunt ? 2 : 0) + (minion.HasDivineShield ? 4 : 0)
-        - (minion.IsFrozen ? Math.Min(6, minion.AttackDamage) : 0);
+        - (minion.IsFrozen ? Math.Min(6, minion.AttackDamage) : 0));
     public string Describe() => string.Join("|", new[] { game.Player1, game.Player2 }.Select(p =>
         $"{p.PlayerId}:{p.Hero.Health}:{p.Hero.Armor}:{p.RemainingMana}:" +
 #if ENGINE_SOURCE

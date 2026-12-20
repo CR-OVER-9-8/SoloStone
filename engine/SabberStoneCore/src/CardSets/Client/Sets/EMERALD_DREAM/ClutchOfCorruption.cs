@@ -36,7 +36,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 var stored = PayloadRules.Entries(s, 1).FirstOrDefault();
                 if (stored == null || c.BoardZone.IsFull) return;
-                Generic.Copy(c, s, stored, Zone.PLAY, zonePosition: Math.Min(((Minion)s).LastBoardPosition, c.BoardZone.SlotCount), preserveCapturedState: true);
+                // Retail hatches a plain base copy of the Dragon: no buffs, damage or granted Deathrattles from
+                // activation time. The stored entity only names the Dragon; a plain copy also keeps the hatch
+                // independent of everything that happened to the original since.
+                var hatched = (Minion)Entity.FromCard(c, stored.Card, new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id });
+                Generic.SummonBlock(g, hatched, Math.Min(((Minion)s).LastBoardPosition, c.BoardZone.SlotCount), s);
             }) };
         }
     }

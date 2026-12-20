@@ -21,6 +21,19 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 {
 	public class MagneticTask : SimpleTask
 	{
+		internal static bool CanAttach(Minion source) => source.Card.Modular && source.Power?.PowerTask is MagneticTask
+			&& source.Controller.BoardZone.AnyInteractable(IsMech);
+
+		internal static Minion HostAt(Minion source, int slot)
+		{
+			var board = source.Controller.BoardZone;
+			return source.Card.Modular && slot >= 0 && slot < board.SlotCount
+				&& board.GetSlot(slot) is Minion host && IsMech(host) ? host : null;
+		}
+
+		private static bool IsMech(Minion minion) => !minion.Untouchable && !minion.ToBeDestroyed
+			&& minion.IsRace(Race.MECHANICAL);
+
 		public override TaskState Process(in Game game, in Controller controller, in IEntity source,
 			in IPlayable target,
 			in TaskStack stack = null)
@@ -33,16 +46,14 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				return TaskState.STOP;
 			}
 
-			Minion t;
-			int pos = s.ZonePosition;
-			if (pos < s.Controller.BoardZone.SlotCount - 1)
-				t = s.Controller.BoardZone.HasLocations ? s.Controller.BoardZone.GetSlot(pos + 1) as Minion : s.Controller.BoardZone[pos + 1];
-			else
-				return TaskState.STOP;
+			var host = HostAt(s, s.ZonePosition + 1);
+			if (host == null) return TaskState.STOP;
+			Attach(game, s, host);
+			return TaskState.COMPLETE;
+		}
 
-			if (t == null || !t.IsRace(Race.MECHANICAL))
-				return TaskState.STOP;
-
+		internal static void Attach(Game game, Minion s, Minion t)
+		{
 			if (game.History)
 				s[GameTag.TAG_SCRIPT_DATA_NUM_1] = t.Id;
 
@@ -69,9 +80,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			// Tag 1037 ??
 
 			// Moves source to Setaside
-			s.Controller.SetasideZone.Add(s.Zone.Remove(s));
-
-			return TaskState.COMPLETE;
+			if (s.Zone != null) s.Zone.Remove(s);
+			s.Controller.SetasideZone.Add(s);
 		}
 	}
 }

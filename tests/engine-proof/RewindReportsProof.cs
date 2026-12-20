@@ -113,6 +113,50 @@ internal static partial class RewindProof
         Console.WriteLine("PASS Morchie decision sweep: CORE_EDR_004, CORE_EDR_004_2026, TIME_EVENT_999; Rewind-tagged TIME_039 Discover and TIME_770 TARGET; both seats, load/clone, invalid owner, no extra play tails");
     }
 
+    [GroupProof("rogue-imbue-rewind")]
+    internal static void RogueImbueRewind()
+    {
+        foreach (int count in new[] { 1, 3 })
+        {
+            var game = ReportFixture(1);
+            var player = game.CurrentPlayer;
+            int retired = player.Hero.HeroPower.Id;
+            for (int i = 0; i < count; i++) Play(game, player, "EDR_449");
+            int active = player.Hero.HeroPower.Id;
+            int mana = player.UsedMana + player.Hero.HeroPower.Cost;
+            Check(game.Process(HeroPowerTask.Any(player)) && game.Rewind?.SourceId == active
+                && game.Rewind.TargetId == 0 && game.Rewind.IsHeroPowerActivation, "#240 Bronze offers a targetless retry");
+            foreach (var branch in new[] { game, game.CloneExact(true), PinnedPoolFixture.LoadSnapshot(game.SaveSnapshot()) })
+            {
+                var offer = branch.Rewind;
+                Reject(branch, new DecisionAnswer(offer.OfferChoiceId, offer.ControllerId, new[] { retired }));
+                Answer(branch, true);
+                var owner = branch.CurrentPlayer;
+                var power = owner.Hero.HeroPower;
+                Check(power.Id == active && power.Card.Id == "END_000p" && owner.HeroPowers.Single() == power
+                    && branch.IdEntityDic[retired].Zone == owner.SetasideZone && ImbueRules.Count(owner) == count
+                    && power[GameTag.TAG_SCRIPT_DATA_NUM_1] == count, "#240 restored power identity and upgrade");
+                var generated = owner.HandZone.Single();
+                Check(generated[GameTag.CREATOR] == active && generated.Cost == Math.Max(0, generated.Card.Cost - count)
+                    && owner.UsedMana == mana && power.IsExhausted && branch.Rewind == null && owner.Choice == null
+                    && branch.PowerHistory.Last.OfType<SabberStoneCore.Kettle.PowerHistoryResetGame>().Count() == 1,
+                    "#240 single payment, reset and discounted minion after retry");
+                Balanced(branch);
+                Play(branch, owner, "TIME_770");
+                Check(owner.Choice?.ChoiceType == ChoiceType.TARGET, "#240 subsequent target prompt");
+                PlayerDecisionProof.Answer(branch, owner.Choice.Choices.Last());
+                End(branch);
+                End(branch);
+                Check(branch.Process(HeroPowerTask.Any(branch.CurrentPlayer)) && branch.Rewind?.SourceId == active,
+                    "#240 upgraded power is usable again next turn");
+                Answer(branch, false);
+                Check(branch.Rewind == null && branch.CurrentPlayer.Choice == null, "#240 Keep resumes play");
+                Balanced(branch);
+            }
+        }
+        Console.WriteLine("PASS #240 Rogue Imbue Rewind, targets and next turn");
+    }
+
     private static void BronzeAfterDeaths()
     {
         foreach (int seat in new[] { 1, 2 })

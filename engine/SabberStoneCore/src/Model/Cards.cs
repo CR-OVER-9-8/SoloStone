@@ -362,6 +362,15 @@ namespace SabberStoneCore.Model
 		}
 
 		/// <summary>
+		/// Returns the card with the given ID, or null when no such card is loaded. A plain dictionary lookup,
+		/// so it stays correct under parallel first use (no lazily built index).
+		/// </summary>
+		public static bool TryFromId(string cardId, out Card card)
+		{
+			return Data.Cards.TryGetValue(cardId, out card);
+		}
+
+		/// <summary>
 		/// Returns the first collectible card that matches the provided name.
 		/// 
 		/// This string MUST be localized into the loaded language!

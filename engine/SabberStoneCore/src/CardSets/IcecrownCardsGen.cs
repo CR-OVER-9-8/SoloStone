@@ -2047,6 +2047,7 @@ namespace SabberStoneCore.CardSets
 				Trigger = new MultiTrigger(
 					new Trigger(TriggerType.PLAY_CARD)
 					{
+						TriggerSource = TriggerSource.FRIENDLY,
 						SingleTask = SpecificTask.ShadowReflection
 					},
 					new Trigger(TriggerType.TURN_END)

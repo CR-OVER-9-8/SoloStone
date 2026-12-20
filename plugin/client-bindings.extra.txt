@@ -31,7 +31,6 @@ row F SwitchFormatButton m_buttonRenderer UnityEngine.MeshRenderer # Harmony-inj
 row F SwitchFormatButton m_visualsFormatType VisualsFormatType # Harmony-injected into NativeClassicFormatUi.UpdateBadge
 site NativeClassicFormatUi.SetClassicPickerIcon | Method | (unknown type) # loads the installed Classic icon for the popup button
 site NativeClassicFormatUi.LoadMaterial | Enumerate | (unknown type) # selects the synchronous two-argument LoadMaterial overload
-site NativeClassicFormatUi.LoadMaterial | Method | (unknown type) # invokes LoadMaterial with a native AssetReference
 site NativeClassicFormatUi.ClassicHeroIcon | Method | (unknown type) # AssetLoader.LoadMaterial for the native sepia class icon
 site NativeClassicFormatUi.UpdateBadge | Method | (unknown type) # loads the badge through the same Material loader
 site NativeShopTabIcons.LoadMaterial | Enumerate | (unknown type) # selects the synchronous two-argument AssetLoader.LoadMaterial overload for Shop tab format icons
@@ -251,12 +250,16 @@ site NativeCoopMode.RewindTemplate | Method | (unknown type) # AssetLoader.Get, 
 # NativeClientApi only looks up the exact targets declared below.
 site NativeCrafting.Prefix | Method | (unknown type) # Network request blockers are specified by the names above
 site NativeCrafting.Initialize | Patch | (target not known from the IL) # CraftPriceMethod, CanCraftMethod and CraftEventMethod select the exact client signatures below
+site NativeUIProbe.InitializeDeckCopyRules | Patch | (target not known from the IL) # CanAddCardMethod selects the exact client signatures below
+row F CollectionCardVisual m_cardLock CollectionCardLock # Harmony injects the native lock plate for unowned Core tiles
+row M LocalOptions LoadAllLines System.Boolean(System.String[],System.Boolean&) # skip malformed entries before native per-line error logging
 site NativeHiddenEntries.Initialize | Patch | (target not known from the IL) # LuckyDrawRefreshMethods selects the exact refresh hooks below
 either M CollectionManager GetCard CollectibleCard(System.String,TAG_PREMIUM) | M CollectionManager GetCard CollectibleCard(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
 either M CollectionManager GetTrialCardCount System.Int32(System.String,TAG_PREMIUM) | M CollectionManager GetTrialCardCount System.Int32(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
 either M CollectionManager IsCardInCollection System.Boolean(System.String,TAG_PREMIUM) | M CollectionManager IsCardInCollection System.Boolean(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
 either M CollectionManager GetNumCopiesInCollection System.Int32(System.String,TAG_PREMIUM) | M CollectionManager GetNumCopiesInCollection System.Int32(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
 either M CollectionDeck CanCardBeAddedAsOwned System.Boolean(System.String,TAG_PREMIUM) | M CollectionDeck CanCardBeAddedAsOwned System.Boolean(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
+either M CollectionDeck CanAddCard System.Boolean(EntityDef,TAG_PREMIUM,DeckRule+RuleType[]) | M CollectionDeck CanAddCard System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,DeckRule+RuleType[]) # 37.2 adds a premium variant parameter
 either M CollectionDeck AddCard System.Boolean(System.String,TAG_PREMIUM,System.Boolean,EntityDef,DeckRule+RuleType[]) | M CollectionDeck AddCard System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean,EntityDef,DeckRule+RuleType[]) # 37.2 adds a premium variant parameter
 either M CollectionDeck InsertSlotWithCard CollectionDeckSlot(System.String,TAG_PREMIUM,System.Boolean,System.Int32) | M CollectionDeck InsertSlotWithCard CollectionDeckSlot(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32) # 37.2 adds a premium variant parameter
 either M CollectionDeckSlot GetCount System.Int32(TAG_PREMIUM) | M CollectionDeckSlot GetCount System.Int32(TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
@@ -484,6 +487,7 @@ site NativeRewardUI.BeginAnimation | Enumerate | (unknown type) # rows above: th
 site NativeRewardUI.BeginAnimation | Method | (unknown type) # rows above: the loader Single(...); AssetReference op_Implicit and the callback delegate are outside references/game
 
 # NativeRewardUI.BoosterActorAvailable
+site NativeRewardUI.BoosterActorAvailable | Method | (unknown type) # invokes the asset availability check for native pack rewards
 row M AssetLoader IsRuntimeAssetVariantAvailable # GetMethods().Single(name == IsRuntimeAssetVariantAvailable && 2 parameters): decides whether a booster box actor can be shown
 site NativeRewardUI.BoosterActorAvailable | Enumerate | (unknown type) # row above: the loader Single(...) lookup
 
@@ -602,14 +606,14 @@ row M SoundManager Play # GetDeclaredMethods().Single(name == Play && 4 paramete
 site NativeTurnTimerOption.Initialize | Enumerate | SoundManager.(members chosen at run time) # row above: the Single(...) lookup
 site NativeTurnTimerOption.Initialize | Patch | (target not known from the IL) # row above: the Single(...) lookup
 
-# NativeUIProbe+<>c__DisplayClass215_0.<CurrentRecipeGuide>b__0
+# NativeUIProbe+<>c__DisplayClass229_0.<CurrentRecipeGuide>b__0
 row F DeckTemplatePicker m_currentSelectedDeck # recipe guide: which template is selected
-site NativeUIProbe+<>c__DisplayClass215_0.<CurrentRecipeGuide>b__0 | Field | (unknown type) # FindCurrentRecipeGuide reads the picker's selected template; recipe guide only
+site NativeUIProbe+<>c__DisplayClass229_0.<CurrentRecipeGuide>b__0 | Field | (unknown type) # FindCurrentRecipeGuide reads the picker's selected template; recipe guide only
 
-# NativeUIProbe+<MassBoosterOpened>d__429.MoveNext
+# NativeUIProbe+<MassBoosterOpened>d__445.MoveNext
 row F PackOpeningDirector m_massPackOpeningHighlights # mass pack opening: the widgets must have loaded before the receipt is fed
 row F PackOpeningDirector m_massPackOpeningSummary # mass pack opening: the widgets must have loaded before the receipt is fed
-site NativeUIProbe+<MassBoosterOpened>d__429.MoveNext | Field | (unknown type) # director is a local typed PackOpeningDirector; rows above. A miss fails the pack opening closed
+site NativeUIProbe+<MassBoosterOpened>d__445.MoveNext | Field | (unknown type) # director is a local typed PackOpeningDirector; rows above. A miss fails the pack opening closed
 
 # NativeUIProbe.Batch
 row F NetCache+NetCacheBatchRequest m_requests # cache batch requests are made non-reloading while the probe is active
@@ -715,6 +719,11 @@ site NativeBigCardWatchdog.ResolveAdmissionBindings | Field | HistoryManager.m_f
 site NativeBigCardWatchdog.ResolveBindings | Method | HistoryManager.m_finishedCallback (not on this type) # the row table splits on row[0], and the scan reads both arms; the real field and method rows are listed under NativeBigCardWatchdog above
 site NativeBigCardWatchdog.ResolveBindings | Method | HistoryManager.m_pendingBigCardEntry (not on this type) # the row table splits on row[0], and the scan reads both arms; the real field and method rows are listed under NativeBigCardWatchdog above
 site NativeBigCardWatchdog.ResolveBindings | Method | HistoryManager.m_showingBigCard (not on this type) # the row table splits on row[0], and the scan reads both arms; the real field and method rows are listed under NativeBigCardWatchdog above
+
+# NativeWeaponDurabilityGate.FindActorSpellMethod
+row M Actor GetSpell # reflected single-arg SpellType lookup for weapon damage spell preload
+row M Actor ActivateSpellBirthState # reflected single-arg SpellType lookup for weapon damage visual birth
+site NativeWeaponDurabilityGate.FindActorSpellMethod | Enumerate | Actor.(members chosen at run time) # resolves Actor.GetSpell and Actor.ActivateSpellBirthState without referencing Blizzard.T5.Game
 
 # Code that tolerates a missing target. It must not block players; each line goes stale if the code stops reading the client.
 skip NativeShopTilePrices.Mirror # cosmetic: copies price text style, and skips any field a client lacks (field != null)

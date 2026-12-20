@@ -186,38 +186,80 @@ public static class LocalCrafting
         } };
     }
 
+    // The card view quotes the shown printing. A counterpart can pay that quote only at the same dust price.
+    internal static IEnumerable<string> SalePrintings(string cardId, int premium)
+    {
+        if (!TryGetPrice(cardId, premium, out _, out int price)) yield break;
+        yield return cardId;
+        string counterpart = LocalDecks.ClassicCounterpart(cardId);
+        if (TryGetPrice(counterpart, premium, out _, out int other) && other == price) yield return counterpart;
+    }
+
+    internal static List<CraftCardDelta> DebitCopies(IEnumerable<LocalCardCount> rows, IEnumerable<string> printings,
+        int count, Func<LocalCardCount, int> available = null)
+    {
+        var changes = new List<CraftCardDelta>();
+        foreach (string id in printings)
+        {
+            var row = rows.SingleOrDefault(card => card.Id == id);
+            if (row == null) continue;
+            int debit = Math.Min(count, available?.Invoke(row) ?? row.Count);
+            if (debit == 0) continue;
+            changes.Add(new CraftCardDelta { CardId = row.Id, Premium = row.Premium, CountDelta = -debit,
+                CountBefore = row.Count, AcquiredBefore = row.Acquired, AcquiredAfter = row.Acquired });
+            count -= debit;
+            if (count == 0) return changes;
+        }
+        throw new InvalidOperationException("Not enough copies eligible for this crafting transaction.");
+    }
+
     public static CraftPlan CommitUpgrade(LocalProfile profile, string cardId, int count, int expectedNormal, int expectedGolden)
     {
         if (profile == null || profile.OwnedCount(cardId, 1) != expectedGolden) return Refuse("Owned count changed.");
         try
         {
             return profile.CommitChange(next => {
-                var golden = next.PremiumCollection.SingleOrDefault(row => row.Id == cardId && row.Premium == 1);
                 var plan = PlanUpgrade(new CraftLedgerView {
                     Dust = profile.InfiniteDust ? ProfileCatalog.UnlimitedDust : next.DustBalance,
                     PackRevealPending = next.PackRevealPending,
-                    Counts = next.Collection.ToDictionary(row => row.Id, row => row.Count),
+                    Counts = LocalProfile.OwnedCollection(next),
                     Acquired = next.Collection.ToDictionary(row => row.Id, row => row.Acquired)
-                }, cardId, count, Math.Max(golden?.Count ?? 0, profile.OwnedCount(cardId, 1)), golden?.Acquired ?? 0,
-                    expectedNormal, expectedGolden);
+                }, cardId, count, profile.OwnedCount(cardId, 1), 0, expectedNormal, expectedGolden);
                 if (!plan.Ok) throw new InvalidOperationException(plan.Error);
-                next.Collection.Single(row => row.Id == cardId).Count -= count;
-                if (golden == null) { golden = new LocalCardCount { Id = cardId, Premium = 1 }; next.PremiumCollection.Add(golden); }
-                golden.Count = checked(golden.Count + count);
-                golden.Acquired = plan.Cards[1].AcquiredAfter;
+                TryGetUpgradePrice(cardId, out int cost);
+                var printings = LocalDecks.VisibleCollectionPrintings(cardId)
+                    .Where(id => TryGetUpgradePrice(id, out int other) && cost == other);
+                var debits = DebitCopies(next.Collection, printings, count);
+                plan.Cards.Clear();
+                foreach (var debit in debits)
+                {
+                    next.Collection.Single(row => row.Id == debit.CardId).Count += debit.CountDelta;
+                    var upgraded = next.PremiumCollection.SingleOrDefault(row => row.Id == debit.CardId && row.Premium == 1);
+                    if (upgraded == null)
+                    {
+                        upgraded = new LocalCardCount { Id = debit.CardId, Premium = 1 };
+                        next.PremiumCollection.Add(upgraded);
+                    }
+                    var addition = new CraftCardDelta { CardId = debit.CardId, Premium = 1, CountDelta = -debit.CountDelta,
+                        CountBefore = upgraded.Count, AcquiredBefore = upgraded.Acquired };
+                    upgraded.Count = checked(upgraded.Count + addition.CountDelta);
+                    upgraded.Acquired = addition.AcquiredAfter = Math.Min(Playset(debit.CardId), checked(upgraded.Acquired + addition.CountDelta));
+                    plan.Cards.Add(debit);
+                    plan.Cards.Add(addition);
+                    LocalProfile.SeeOnAcquire(next, addition.CardId, 1, addition.CountDelta);
+                }
                 var decks = next.CustomDecks.AsEnumerable();
                 if (next.CustomDeck != null && !next.CustomDecks.Contains(next.CustomDeck)) decks = decks.Append(next.CustomDeck);
                 foreach (var deck in decks)
-                    ReconcileUpgradeDeck(deck, cardId, plan.Cards[0].CountBefore - count,
-                        Math.Max(golden.Count, profile.OwnedCount(cardId, 1)));
-                LocalProfile.SeeOnAcquire(next, cardId, 1, count);
+                    foreach (string id in LocalDecks.VisibleCollectionPrintings(cardId))
+                        ReconcileUpgradeDeck(deck, id, expectedNormal - count, expectedGolden + count);
                 if (!profile.InfiniteDust) next.DustBalance = checked(next.DustBalance + plan.DustDelta);
                 next.CraftSequence = checked(next.CraftSequence + 1);
                 next.LastCraft = new LocalCraftReceipt {
                     Sequence = next.CraftSequence, Op = LocalCraftOp.Upgrade, DustDelta = plan.DustDelta, Undoable = false,
                     Cards = plan.Cards.Select(delta => new LocalCraftCard {
-                        CardId = cardId, Premium = delta.Premium, CountDelta = delta.CountDelta,
-                        AcquiredBefore = Math.Min(Playset(cardId), delta.AcquiredBefore)
+                        CardId = delta.CardId, Premium = delta.Premium, CountDelta = delta.CountDelta,
+                        AcquiredBefore = Math.Min(Playset(delta.CardId), delta.AcquiredBefore)
                     }).ToList()
                 };
                 LocalProfile.ReconcileCollectionAchievement(next);
@@ -324,29 +366,24 @@ public static class LocalCrafting
         try
         {
             return profile.CommitChange(next => {
-                if (direction == CraftDirection.Disenchant && count > LocalProfile.DisenchantablePremiumCount(next, cardId, premium))
-                    throw new InvalidOperationException("Premium cards earned through progression cannot be disenchanted.");
                 var rows = next.PremiumCollection.Where(card => card.Premium == premium).ToArray();
-                var stored = rows.SingleOrDefault(row => row.Id == cardId);
-                int storedCount = stored?.Count ?? 0;
                 var plan = PlanBatch(new CraftLedgerView {
                     Dust = profile.InfiniteDust ? ProfileCatalog.UnlimitedDust : next.DustBalance,
                     PackRevealPending = next.PackRevealPending,
-                    Counts = rows.ToDictionary(card => card.Id, card => card.Count),
-                    Acquired = rows.ToDictionary(card => card.Id, card => card.Acquired)
-                }, cardId, direction, count, storedCount, premium);
+                    Counts = new Dictionary<string, int> { [cardId] = expectedOwnedCount },
+                    Acquired = new Dictionary<string, int>()
+                }, cardId, direction, count, expectedOwnedCount, premium);
                 if (!plan.Ok) throw new InvalidOperationException(plan.Error);
-                var delta = plan.Cards.Single();
-                var card = stored ?? throw new InvalidOperationException("No durable premium copy is available.");
-                card.Count = checked(card.Count + delta.CountDelta);
+                plan.Cards = DebitCopies(rows, SalePrintings(cardId, premium), count,
+                    row => LocalProfile.DisenchantablePremiumCount(next, row.Id, premium));
+                foreach (var debit in plan.Cards) rows.Single(row => row.Id == debit.CardId).Count += debit.CountDelta;
                 if (!profile.InfiniteDust || plan.DustDelta > 0)
                     next.DustBalance = checked(next.DustBalance + plan.DustDelta);
                 next.CraftSequence = checked(next.CraftSequence + 1);
                 next.LastCraft = new LocalCraftReceipt {
                     Sequence = next.CraftSequence, Op = LocalCraftOp.Disenchant, DustDelta = plan.DustDelta,
-                    Cards = new List<LocalCraftCard> { new LocalCraftCard {
-                        CardId = cardId, CountDelta = delta.CountDelta, AcquiredBefore = Math.Min(Playset(cardId), card.Acquired), Premium = premium
-                    } }
+                    Cards = plan.Cards.Select(debit => new LocalCraftCard { CardId = debit.CardId, Premium = premium,
+                        CountDelta = debit.CountDelta, AcquiredBefore = Math.Min(Playset(debit.CardId), debit.AcquiredBefore) }).ToList()
                 };
                 return plan;
             });

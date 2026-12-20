@@ -14,6 +14,7 @@ internal static partial class B16DiscoverExtCardsProof
         StandardSetsProof.Case("JAIL_319", Unpinned_SkeletonKey);
         StandardSetsProof.Case("TIME_861", Unpinned_TokiTrio);
         StandardSetsProof.Case("TLC_464", Unpinned_MountainMap);
+        Unpinned_MountainMapDormant();
         StandardSetsProof.Case("TLC_483", VaultBreaker);
         StandardSetsProof.Case("TLC_515", Unpinned_CultistMap);
     }
@@ -44,6 +45,30 @@ internal static partial class B16DiscoverExtCardsProof
         });
         End(g);
         Core2026Proof.Check(!p.AppliedEnchantments.Any(e => e.Card.Id == "TLC_464e"), "Map expires at owner end turn");
+    }
+
+    // #474: a minion that enters play Dormant still counts as played for the bonus pick.
+    private static void Unpinned_MountainMapDormant()
+    {
+        var g = DiscoverRealProof.New(); var p = g.Player1;
+        var extra = OfflineCardPools.Candidates(g, CardClass.SHAMAN, OfflinePoolFilter.Discover(type: CardType.MINION), 118225)
+            .Where(c => c.Races.Count > 0 && !c.IsRace(Race.DEMON) && !c.IsRace(Race.ALL))
+            .Select(c => c.Id).Distinct().Take(2).ToArray();
+        B15PoolTest.WithMembers(g, new[] { "CORE_BT_156" }.Concat(extra).ToArray(), () => {
+            Play(g, p, "TLC_464");
+            var firstOffers = DiscoverRealProof.Offers(g).Select(c => c.Card.Id).ToArray();
+            var dormant = DiscoverRealProof.Offers(g).Single(c => c.Card.Id == "CORE_BT_156");
+            DiscoverRealProof.Answer(g, dormant.Id);
+            var played = g.IdEntityDic[dormant.Id];
+            PlayEntity(g, p, played);
+            Core2026Proof.Check(played is Minion m && m.IsDormant, "discovered Imprisoned Vilefiend enters play Dormant");
+            var secondOffers = p.Choice == null ? System.Array.Empty<string>() : DiscoverRealProof.Offers(g).Select(c => c.Card.Id).OrderBy(x => x).ToArray();
+            Core2026Proof.Check(p.Choice != null && secondOffers.SequenceEqual(firstOffers.Where(x => x != "CORE_BT_156").OrderBy(x => x)),
+                $"playing a discovered Dormant minion still opens the bonus Discover pick (first=[{string.Join(",", firstOffers)}] choice={p.Choice != null} second=[{string.Join(",", secondOffers)}] hand=[{string.Join(",", p.HandZone.Select(c => c.Card.Id))}])");
+            var bonus = p.Choice.Choices.First();
+            DiscoverRealProof.Answer(g, bonus);
+            Core2026Proof.Check(p.Choice == null && p.HandZone.Count == 1, "bonus pick resolves into hand");
+        });
     }
 
     private static void VaultBreaker(Game g, Controller p, string id)

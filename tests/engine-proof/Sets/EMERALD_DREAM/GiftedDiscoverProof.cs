@@ -75,7 +75,7 @@ internal static class GiftedDiscoverProof
         offer[GameTag.DARK_GIFT_ENTITY] = spell.Id;
     }
 
-    internal static void Choose(Game g, IPlayable[] offers, int index = 0, bool complete = true)
+    internal static void Choose(Game g, IPlayable[] offers, int index = 0, bool complete = true, bool? unchosenKeepGifts = false)
     {
         int chosenId = offers[index].Id;
         var view = g.GetPendingDecisions().Single();
@@ -84,13 +84,15 @@ internal static class GiftedDiscoverProof
         if (complete) RewindTestHelpers.KeepIfOffered(g);
         Core2026Proof.Check(complete ? g.Player1.Choice == null && !g.Resolution.HasSuspendedEffect :
             g.Player1.Choice != null && g.Resolution.HasSuspendedEffect, "choice and continuation advance exactly once");
-        Core2026Proof.Check(offers.Where(o => o.Id != chosenId).All(o => !DarkGifts.Has(g.IdEntityDic[o.Id])), "unchosen have no gift attachments");
+        if (unchosenKeepGifts.HasValue)
+            Core2026Proof.Check(offers.Where(o => o.Id != chosenId).All(o => unchosenKeepGifts == DarkGifts.Has(g.IdEntityDic[o.Id])),
+                unchosenKeepGifts.Value ? "shuffled unchosen keep their displayed gifts (#471)" : "unchosen have no gift attachments");
     }
 
     internal static void Exercise(long seed, string id, CardClass[] classes, OfflinePoolFilter expected,
         bool discount = false, bool copy = false, bool shuffle = false)
     {
-        SmallPools(seed, id, classes[0], expected);
+        SmallPools(seed, id, classes[0], expected, shuffle);
         if (Cards.FromId(id).Type == CardType.MINION)
         {
             ForeignBattlecry(seed, id, classes[0], expected, copy);
@@ -121,7 +123,7 @@ internal static class GiftedDiscoverProof
             // dg9-copy-retention: Stalker copies the selected entity from its resolved zone.
             Resume(g, next => {
                 var owner = next.Player1; var chosen = next.IdEntityDic[chosenId];
-                Choose(next, offers);
+                Choose(next, offers, unchosenKeepGifts: shuffle);
                 Core2026Proof.Check(owner.BoardZone.SlotCount == slots && slots <= 7, "Discover never summons; full board respected");
                 if (mode == "full-hand")
                 {
@@ -148,11 +150,14 @@ internal static class GiftedDiscoverProof
                 int shuffled = shuffle ? offers.Length - 1 : 0;
                 Core2026Proof.Check(owner.DeckZone.Count == deck + shuffled + (sweet && mode != "full-hand" ? 1 : 0), "deck change count");
                 foreach (var unchosen in offers.Skip(1).Select(x => next.IdEntityDic[x.Id]))
+                {
                     Core2026Proof.Check(unchosen.Zone.Type == (shuffle ? Zone.DECK : Zone.SETASIDE), "unchosen offer destination");
+                    if (shuffle) Core2026Proof.Check(DarkGifts.Has(unchosen), "shuffled unchosen keeps its displayed Dark Gift in deck");
+                }
             });
         }
     }
-    internal static void SmallPools(long seed, string id, CardClass hero, OfflinePoolFilter filter)
+    internal static void SmallPools(long seed, string id, CardClass hero, OfflinePoolFilter filter, bool shuffle = false)
     {
         for (int count = 0; count <= 2; count++)
         {
@@ -187,7 +192,7 @@ internal static class GiftedDiscoverProof
                     "small pool exposes every candidate in order");
                 // Synthetic manifests cannot load as installed snapshots; full-pool cases cover load.
                 var clone = g.CloneExact(history: true);
-                Choose(g, offers, count - 1); Choose(clone, offers, count - 1);
+                Choose(g, offers, count - 1, unchosenKeepGifts: shuffle); Choose(clone, offers, count - 1, unchosenKeepGifts: shuffle);
                 Core2026Proof.Check(Canonical.State(g) == Canonical.State(clone) && g.Random.CaptureState().Equals(clone.Random.CaptureState()), "small-pool clone answer");
             }
         }

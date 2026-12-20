@@ -43,6 +43,15 @@ namespace SabberStoneCore.Actions
             actor.Power.Trigger.Activate(actor);
             PublishAttack(target);
         }
+        internal static void CopyControlLease(Enchantment original, Enchantment copy)
+        {
+            if (original[PreviousOwner] == 0) return;
+            copy[PreviousOwner] = original[PreviousOwner];
+            copy[AttackBanTurn] = original[AttackBanTurn];
+            TurnQueueRules.CopyClock(original, copy);
+            copy.Power.Trigger.Activate(copy);
+        }
+
         public static void ControlEnd(Enchantment actor)
         {
             if (actor.Target is not Minion target || target.Zone != target.Controller.BoardZone || target.ToBeDestroyed)

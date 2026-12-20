@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -23,7 +24,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 var ctx = new EffectContext(g, c.Id, s.Id, t.Id, stack);
                 ctx.Damage(t.Id, 3, spellDamage: true);
                 if (minion.Health <= 0 || minion.ToBeDestroyed)
-                    Generic.AddEnchantmentBlock(g, Cards.FromId("END_025e"), (IPlayable)s, c);
+                {
+                    // One timer returns the original. Each additional lethal cast needs its own card.
+                    bool extra = c.AppliedEnchantments?.Any(e => e.Card.Id == "END_025e" && e.Creator == s) == true;
+                    Generic.AddEnchantmentBlock(g, Cards.FromId("END_025e"), (IPlayable)s, c,
+                        capturedCard: extra ? s.Card : null);
+                }
             }) };
         }
 
@@ -34,7 +40,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 SingleTask = new CustomTask((g, c, s, t, stack) => {
                     var timer = (Enchantment)s;
                     var spell = timer.Creator;
-                    if (spell.Zone == c.GraveyardZone && !c.HandZone.IsFull) {
+                    if (timer.CapturedCard != null && !c.HandZone.IsFull)
+                        Generic.AddHandPhase(c, Entity.FromCard(c, timer.CapturedCard, creator: spell));
+                    else if (spell.Zone == c.GraveyardZone && !c.HandZone.IsFull) {
                         c.GraveyardZone.Remove(spell);
                         Generic.AddHandPhase(c, spell);
                     }

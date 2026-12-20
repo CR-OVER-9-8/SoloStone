@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using PegasusShared;
 
 internal sealed class NativeRecipeTemplates
@@ -92,6 +93,24 @@ internal sealed class NativeRecipeTemplates
         };
         LocalCrafting.AssignOwnedPremiums(result, ownedVersion ?? ((id, premium) => premium == 0 ? ownedCount(id) : 0), true);
         return result;
+    }
+}
+
+internal sealed class NativeRecipePickerCommit
+{
+    private readonly ConditionalWeakTable<object, StrongBox<long>> savedDrafts =
+        new ConditionalWeakTable<object, StrongBox<long>>();
+
+    internal bool IsSaved(object picker) => picker != null && savedDrafts.TryGetValue(picker, out _);
+
+    internal void MarkSaved(object picker, long draftId) =>
+        savedDrafts.Add(picker, new StrongBox<long>(draftId));
+
+    internal void OpenDraft(object picker, LocalCustomDeck draft)
+    {
+        if (draft != null && draft.SourceRecipeId == null && draft.Cards.Count == 0 && draft.Sideboards.Count == 0
+            && savedDrafts.TryGetValue(picker, out var saved) && saved.Value != draft.Id)
+            savedDrafts.Remove(picker);
     }
 }
 

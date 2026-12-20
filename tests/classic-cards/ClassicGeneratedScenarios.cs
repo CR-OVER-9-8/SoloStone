@@ -172,7 +172,7 @@ internal static partial class ClassicScenarios
             foreach (var m in new[] { marked, second, enemy, later }) m.ToBeDestroyed = true;
             p.Game.DeathProcessingAndAuraUpdate();
             Check(p.Opponent.BoardZone.Count == 0 && p.BoardZone.Count == 2 && p.BoardZone.All(m =>
-                m.Card.Id == "VAN_EX1_tk9b" &&
+                m.Card.Id == "VAN_EX1_tk9" && !m.HasCharge &&
                 m.AttackDamage == 2 && m.Health == 2), "only enchanted friendlies left 2/2 Treants: " + string.Join(", ", p.BoardZone.Select(m => $"{m.Card.Id} {m.AttackDamage}/{m.Health}")) + "; enemy board " + p.Opponent.BoardZone.Count);
         });
 

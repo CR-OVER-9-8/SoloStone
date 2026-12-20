@@ -15,6 +15,8 @@ using static Core2026Proof;
 
 internal static class QuestLifecycleProof
 {
+    private static void Check(bool value, string message) => Core2026Proof.Check(value, message);
+
     internal static Game Fixture(bool history = true)
     {
         var game = new Game(new GameConfig { RandomSeed = 19, StartPlayer = 1, Shuffle = false,
@@ -60,6 +62,24 @@ internal static class QuestLifecycleProof
                 "automatic quest uses normal installation state");
         }
         Console.WriteLine("PASS automatic quest reveal: cast-it effect; modern/legacy; both seats");
+    }
+
+    // #556: Awaken the Makers (UNG_940) counts only its controller's Deathrattle summons.
+    [GroupProof("awaken-the-makers-quest")]
+    internal static void AwakenTheMakers()
+    {
+        var g = Fixture(); var p = g.Player1;
+        var quest = (Spell)Play(g, p, "UNG_940");
+        Check(quest.QuestProgress == 0, "Awaken the Makers: the quest is installed");
+
+        var enemyToad = Summon(g.Player2, "LOE_046");
+        Check(quest.QuestProgress == 0 && enemyToad.Zone == g.Player2.BoardZone,
+            "Awaken the Makers: an opponent's Deathrattle summon does not advance the quest");
+
+        var toad = Summon(p, "LOE_046");
+        Check(quest.QuestProgress == 1 && toad.Zone == p.BoardZone,
+            "Awaken the Makers: a friendly Deathrattle summon advances the quest");
+        Console.WriteLine("PASS awaken-the-makers-quest: enemy summon ignored, friendly summon counts");
     }
 
     private static void RejectQuest(Game g, Controller p, string id) => RejectPlay(g, p, id);

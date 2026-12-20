@@ -1,11 +1,22 @@
 using System;
 
+internal enum DeckTrackerSide { Auto, Left, Right }
+
 /// <summary>Client-free size and scroll maths for the deck tracker panel (NativeMatchTracker). The panel's default size is what the
 /// tracker computes from the screen and the list; it is also the maximum. The player's size is kept as a share of that default
 /// (50-100% of the width, 75-100% of the height), so it holds across resolutions, UI scales and list lengths.</summary>
 internal static class TrackerSizing
 {
     internal const float MinWidthShare = .5f, MinHeightShare = .75f;
+
+    internal static bool AnchorsLeft(DeckTrackerSide side, bool phone) =>
+        side == DeckTrackerSide.Left || (side == DeckTrackerSide.Auto && phone);
+
+    internal static float PanelX(float screenWidth, float panelWidth, float margin, bool left) =>
+        left ? margin : Math.Max(margin, screenWidth - margin - panelWidth);
+
+    internal static float CornerX(float x, float width, float itemWidth, bool right) =>
+        right ? x + width - itemWidth : x;
 
     /// <summary>A share held to [min, 1]; a missing, NaN or infinite value means the default size.</summary>
     internal static float ClampShare(float share, float min)

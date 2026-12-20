@@ -1,5 +1,6 @@
 # Classic-only bindings in the public plugin. Exact rows keep shared targets in the mandatory startup check.
 # recipes and decoration can fail independently of Classic play. All other rows are mandatory by default.
+mode	C	Assembly-CSharp	SetFilterItem+ItemSelectedCallback	.ctor	System.Void(System.Object,System.IntPtr)
 mode	E	Assembly-CSharp	MulliganManager	WaitForHeroesAndStartAnimations	*
 recipes	F	Assembly-CSharp	CollectionManager+TemplateDeck	m_displayTexture	System.String
 recipes	F	Assembly-CSharp	CollectionManager+TemplateDeck	m_sortOrder	System.Int32
@@ -68,6 +69,7 @@ mode	M	Assembly-CSharp	RankMgr	IsFormatAllowedInLeague	*
 decoration	M	Assembly-CSharp	RankedMedal	Awake	*
 decoration	M	Assembly-CSharp	SetFilterItem	get_FormatType	PegasusShared.FormatType()
 decoration	M	Assembly-CSharp	SetFilterItem	get_IconTexture	UnityEngine.Texture()
+mode	M	Assembly-CSharp	SetFilterItem+ItemSelectedCallback	Invoke	System.Void(System.Collections.Generic.List`1<TAG_CARD_SET>,System.Collections.Generic.List`1<System.Int32>,PegasusShared.FormatType,SetFilterItem,System.Boolean)
 mode	M	Assembly-CSharp	SetFilterTray	AddItem	SetFilterItem(System.String,System.String,System.Nullable`1<UnityEngine.Vector2>,SetFilterItem+ItemSelectedCallback,System.Collections.Generic.List`1<TAG_CARD_SET>,PegasusShared.FormatType,System.Boolean,System.Boolean)
 mode	M	Assembly-CSharp	SoundManager	IsActive	(UnityEngine.AudioSource)
 decoration	M	Assembly-CSharp	SwitchFormatButton	UpdateIcon	*

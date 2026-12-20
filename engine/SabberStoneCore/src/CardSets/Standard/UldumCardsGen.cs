@@ -3434,11 +3434,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			// Text: +2 Health and <b>Taunt</b>.
 			// --------------------------------------------------------
-			cards.Add("ULD_616e", new CardDef(new Power
-			{
-				// TODO [ULD_616e] Hardened && Test: Hardened_ULD_616e
-				//Enchant = Enchants.Enchants.GetAutoEnchantFromText("ULD_616e")
-			}));
+			cards.Add("ULD_616e", new CardDef(Client.Sets.Wild.SharedLackeys.TitanicBuff()));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
 			// [ULD_728e] Subdued (*) - COST:0
@@ -3513,13 +3509,8 @@ namespace SabberStoneCore.CardSets.Standard
 			// RefTag:
 			// - TAUNT = 1
 			// --------------------------------------------------------
-			cards.Add("ULD_616", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_TARGET_IF_AVAILABLE,0},{PlayReq.REQ_FRIENDLY_TARGET,0}}, new Power
-			{
-				// TODO [ULD_616] Titanic Lackey && Test: Titanic Lackey_ULD_616
-				InfoCardId = "ULD_616e",
-				//PowerTask = null,
-				//Trigger = null,
-			}));
+			cards.Add("ULD_616", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_TARGET_IF_AVAILABLE,0},{PlayReq.REQ_FRIENDLY_TARGET,0}},
+				Client.Sets.Wild.SharedLackeys.TitanicBattlecry()));
 
 			// --------------------------------------- MINION - NEUTRAL
 			// [ULD_705t] Highkeeper Ra (*) - COST:10 [ATK:20/HP:20]

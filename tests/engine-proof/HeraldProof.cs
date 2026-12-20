@@ -11,11 +11,11 @@ using static Core2026Proof;
 
 internal static class HeraldProof
 {
-    internal static Game New(CardClass cls, int seed = 1, CardClass opponent = CardClass.MAGE)
+    internal static Game New(CardClass cls, int seed = 1, CardClass opponent = CardClass.MAGE, OfflinePoolManifest pools = null)
     {
         var g = new Game(new GameConfig { RandomSeed = seed, StartPlayer = 1, Shuffle = false,
             SkipMulligan = true, Logging = false, History = true, Player1HeroClass = cls,
-            Player2HeroClass = opponent,
+            Player2HeroClass = opponent, ReplayPools = pools,
             Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList(),
             Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList() });
         g.StartGame();
@@ -157,8 +157,8 @@ internal static class HeraldProof
             .Process(g, p, p.Hero, m, new TaskStack());
         Check(m.Zone.Type == Zone.HAND && m[HeraldRules.RealizedFactor] == 0, "bounce clears realized state");
         PlayEntity(g, p, m);
-        Check(m.AttackDamage == 8 && m.BaseHealth == 4 && m.Cost == 4 && p.Hero.AttackDamage == beforeAttack + 4,
-            "playing returned Soldier scales stats and Cost before summon ability");
+        Check(m.AttackDamage == 2 && m.BaseHealth == 1 && m.Cost == 1 && p.Hero.AttackDamage == beforeAttack + 1,
+            "playing a reset Soldier keeps its printed hand tier and summon magnitude (#553)");
         ResummonKeepsOriginalTier();
     }
 
@@ -627,7 +627,7 @@ internal static class HeraldProof
         PlayEntity(g, p, soldier);
         Kill(g, soldier);
         Check(g.HistoryFacts.Query.Deaths().Where(d => d.EntityId == soldier.Id).Select(d => d.HeraldFactor)
-            .SequenceEqual(new[] { 2, 4 }), "the same Soldier dies again at tier 2 after being replayed");
+            .SequenceEqual(new[] { 2, 1 }), "the same Soldier dies again at its reset hand tier after replay (#553)");
         Play(g, p, "CAP_806");
         var raised = p.BoardZone.Single(m => m.Id != reborn.Id && m.Card.IsSameCardAs(soldier.Card));
         Check(raised.Cost == 2 && raised.AttackDamage == 2 && raised.Health == 2 && raised[HeraldRules.RealizedFactor] == 2,

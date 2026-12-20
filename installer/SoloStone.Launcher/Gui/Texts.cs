@@ -14,6 +14,12 @@ namespace SoloStone
         public const string BeforeBody = "• Hearthstone is installed through Battle.net.\r\n• Battle.net and Hearthstone are closed.\r\n• Choose Windows Firewall or AppContainer (Beta) before installing.";
         public const string LegalLine = "Includes no Hearthstone program files, art or sound. Card names and text belong to Blizzard (see NOTICE).";
         public const string FanNotice = "Unofficial fan project, not affiliated with Blizzard. Offline only; use at your own risk.";
+        public const string ProjectUrl = "https://github.com/KeyStarr/SoloStone";
+        public const string ProjectLinkText = "GitHub";
+        public const string FreeNoticePrefix = "SoloStone is a free, community-driven project (";
+        public const string FreeNoticeSuffix = "). It will never cost money or ask for payment — if someone sold this to you, you were scammed.";
+        public const string FreeNotice = FreeNoticePrefix + ProjectLinkText + FreeNoticeSuffix;
+        internal const string FreeNoticeWithUrl = FreeNoticePrefix + ProjectUrl + FreeNoticeSuffix;
         public const string FolderTitle = "Your Hearthstone folder";
         public const string FolderHint = "Not sure where it is? In Battle.net, open Hearthstone, click the gear next to Play, then Show in Explorer.";
         public const string FolderHelp = "Choose the folder where Hearthstone is installed. SoloStone only reads it.";
@@ -45,7 +51,24 @@ namespace SoloStone
         public const string SkipVersion = "Skip this version";
         public const string InstallUpdate = "Install this update";
         public const string RollBack = "Roll back";
+        public const string BackUpSaves = "Back up saves…";
+        public const string RestoreSaves = "Restore saves…";
+        public const string RestoreSavesTitle = "Restore saves";
         public const string RestoreBackup = "Restore backup";
+        public const string ChooseSaveBackup = "Choose a save backup to restore.";
+        public const string RestoreWarning = "Restoring this backup will replace your current saves and SoloStone settings. SoloStone will keep the replaced saves and settings in a separate folder next to the backups.";
+        public const string NoSaveBackups = "There is no verified backup to restore.";
+        public const string RestoringSaves = "Restoring your saves…";
+        public const string RestoreProfileWarning = "Restoring this profile will replace your current saves. SoloStone will keep your replaced saves in a separate folder next to the backups.";
+        public static string RestoreFileWarning(string path) => string.Equals(Path.GetExtension(path), ".xml", StringComparison.OrdinalIgnoreCase) ? RestoreProfileWarning : RestoreWarning;
+        public static string DefaultBackupFileName() => "SoloStone-saves-" + DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + ".zip";
+        public static string BackupLabel(SaveBackupInfo backup) {
+            DateTime when;
+            string time = DateTime.TryParse(backup.Utc, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind, out when)
+                ? when.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + " UTC" : backup.Id;
+            return time + (string.IsNullOrEmpty(backup.From) ? "" : ", SoloStone " + backup.From);
+        }
         public const string UpgradeClient = "Update client copy…";
         public const string UpgradeClientGo = "Update client copy";
         public const string UpgradeClientNoRollback = "Upgrade without rollback";

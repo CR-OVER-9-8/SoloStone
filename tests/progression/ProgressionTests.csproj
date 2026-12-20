@@ -46,6 +46,9 @@
   <ItemGroup>
     <Compile Include="../../plugin/Runs/*.cs" LinkBase="Runs" />
     <Compile Include="../../plugin/LocalProfileRuns.cs" Link="LocalProfileRuns.cs" />
+    <Compile Include="../../plugin/RunCatalog.cs" Link="RunCatalog.cs" />
+    <EmbeddedResource Include="../../data/runs/*.json" Exclude="../../data/runs/rewards-v1.json" LogicalName="SoloStone.Runs.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../runs/fixtures/chapter-test-v1.json" LogicalName="SoloStone.Runs.chapter-test-v1.json" />
     <Compile Include="../../plugin/Npc/EncounterSpec.cs" Link="EncounterSpec.cs" />
     <Compile Include="../../plugin/Npc/World/NpcWorldJson.cs" Link="NpcWorldJson.cs" />
     <None Include="../runs/fixtures/complete-run.json" Link="runs/complete-run.json" CopyToOutputDirectory="PreserveNewest" />
@@ -57,6 +60,7 @@
     <Compile Include="../../plugin/LocalShop.cs" Link="LocalShop.cs" />
     <Compile Include="../../plugin/LadderRules.cs" Link="LadderRules.cs" />
     <Compile Include="../../plugin/LocalProfileLadder.cs" Link="LocalProfileLadder.cs" />
+    <Compile Include="../../plugin/LocalProfileSeason.cs" Link="LocalProfileSeason.cs" />
     <Compile Include="../../plugin/LocalLadderMilestones.cs" Link="LocalLadderMilestones.cs" />
     <Compile Include="../../plugin/LocalProfileMilestones.cs" Link="LocalProfileMilestones.cs" />
     <Compile Include="../../plugin/FairPackRules.cs" Link="FairPackRules.cs" />
@@ -85,5 +89,9 @@
   <Target Name="ExtractArenaTransport" BeforeTargets="CoreCompile">
     <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/../native-bindings-logic/extract_arena.py&quot; &quot;$(IntermediateOutputPath)Arena.g.cs&quot;" />
     <ItemGroup><Compile Include="$(IntermediateOutputPath)Arena.g.cs" /></ItemGroup>
+  </Target>
+  <Target Name="ExtractRewardUI" BeforeTargets="CoreCompile">
+    <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/extract_reward_ui.py&quot; &quot;$(IntermediateOutputPath)NativeRewardUI.g.cs&quot;" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)NativeRewardUI.g.cs" /></ItemGroup>
   </Target>
 </Project>

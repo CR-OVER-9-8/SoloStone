@@ -96,7 +96,7 @@ internal static class PrepareProof
                 {
                     var marker = history.List[deckAction + 1];
                     Check(marker.HasTagChange && marker.TagChange.Tag == (int)GameTag.PREPARE_REVEALED
-                        && marker.TagChange.Value == 1 && marker.TagChange.Entity == history.List[deckAction].PowerStart.Source,
+                        && marker.TagChange.Value == 3 && marker.TagChange.Entity == history.List[deckAction].PowerStart.Source,
                         "Prepare history marker must be inside DECK_ACTION before its effects");
                 }
                 foreach (var entry in history.List)
@@ -125,8 +125,8 @@ internal static class PrepareProof
                 "private Prepare attachment leaked identity or target");
         Check(replay.Entities[source.Id].CardId == "", "Prepare revealed opponent hand source");
         // HistoryInfo.CanDuplicateEntity(false) otherwise waits forever on the hidden DECK_ACTION source.
-        Check(replay.Entities[source.Id].Get(GameTag.PREPARE_REVEALED) == 1,
-            "hidden Prepare source cannot complete native history without PREPARE_REVEALED");
+        Check(replay.Entities[source.Id].Get(GameTag.PREPARE_REVEALED) == 3,
+            "hidden Prepare source reports three mana spent and can complete native history");
         session.Process(EndTurnTask.Any(bot));
         session.PublishDecision(game.Player1);
         Check(replay.Entities[game.Player1.Id].Get(GameTag.CURRENT_PLAYER) == 1

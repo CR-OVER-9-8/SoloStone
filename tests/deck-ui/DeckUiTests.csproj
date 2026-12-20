@@ -14,6 +14,14 @@
     <Compile Include="../../plugin/NpcDifficultyIds.cs" Link="NpcDifficultyIds.cs" />
     <Compile Include="../../plugin/ProfileMenuGeometry.cs" Link="ProfileMenuGeometry.cs" />
     <Compile Include="../../plugin/NativeSaveDeleteText.cs" Link="NativeSaveDeleteText.cs" />
+    <Compile Include="../../plugin/NativeHelpText.cs" Link="NativeHelpText.cs" />
+    <Compile Include="../../plugin/TestControlProtocol.cs" Link="TestControlProtocol.cs" />
+    <Compile Include="../../plugin/TestControlPacks.cs" Link="TestControlPacks.cs" />
+    <Compile Include="../../plugin/NativeDeckGuideText.cs" Link="NativeDeckGuideText.cs" />
+    <Compile Include="../../plugin/GameLanguage.cs" Link="GameLanguage.cs" />
+    <Compile Include="../../plugin/NativeWelcomeText.cs" Link="NativeWelcomeText.cs" />
+    <Compile Include="../../plugin/NativeReportText.cs" Link="NativeReportText.cs" />
+    <Compile Include="../../plugin/ReportRedaction.cs" Link="ReportRedaction.cs" />
     <Compile Include="$(IntermediateOutputPath)DeckRuntime.Generated.cs" />
   </ItemGroup>
   <Target Name="ExtractDeckRuntime" BeforeTargets="CoreCompile">

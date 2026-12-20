@@ -82,6 +82,8 @@ internal static class MedalProjectionTests
 internal enum FormatType { FT_STANDARD, FT_WILD, FT_CLASSIC }
 internal static class NetCache
 {
+    internal sealed class NetCacheDecks { internal List<DeckHeader> Decks = new(); }
+    internal sealed class DeckHeader { internal long ID; internal string Name; }
     internal sealed class NetCacheMedalInfo { internal readonly Dictionary<FormatType, PegasusUtil.MedalInfoData> MedalData = new(); }
 }
 internal static partial class PegasusUtil

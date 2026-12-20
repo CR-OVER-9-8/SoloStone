@@ -89,11 +89,17 @@ internal static class NativeClassicFormatUi
         if (!NativeUIProbe.IsolatedLaunch || LocalDecks.ClassicCards.Value.Length == 0) return;
         var set = GameDbf.GetIndex().GetCardSet(TAG_CARD_SET.VANILLA);
         if (set == null) return;
-        var callback = (SetFilterItem.ItemSelectedCallback)Delegate.CreateDelegate(typeof(SetFilterItem.ItemSelectedCallback),
+        var select = (SetFilterItem.ItemSelectedCallback)Delegate.CreateDelegate(typeof(SetFilterItem.ItemSelectedCallback),
             __instance, AccessTools.Method(typeof(CollectionManagerDisplay), "SetFilterCallback"));
+        // The browsing tray uses FT_WILD even when showing Standard. Only the Classic editor
+        // restricts class tabs to the original nine. EditModeOnly also removes the row on Done.
+        // PopulateSetFilters can select a row before Arrange applies EditModeOnly.
         ((SetFilterTray)setFilterTray.GetValue(__instance)).AddItem(NativeStrings.Get("GLOBAL_CLASSIC", "Classic"), set.FilterIconTexture,
-            new UnityEngine.Vector2((float)set.FilterIconOffsetX, (float)set.FilterIconOffsetY), callback,
-            new System.Collections.Generic.List<TAG_CARD_SET> { TAG_CARD_SET.VANILLA }, FormatType.FT_CLASSIC, false, false);
+            new UnityEngine.Vector2((float)set.FilterIconOffsetX, (float)set.FilterIconOffsetY),
+            (sets, cards, format, item, transition) => {
+                if (NativeUIProbe.CanFilterClassicDeck(CollectionManager.Get()?.GetEditedDeck()))
+                    select(sets, cards, format, item, transition);
+            }, new List<TAG_CARD_SET> { TAG_CARD_SET.VANILLA }, FormatType.FT_CLASSIC, false, true);
     }
 
     private static void RefreshClassicFilterIcon(SetFilterItem __instance, UnityEngine.Vector2? __0)
@@ -109,7 +115,7 @@ internal static class NativeClassicFormatUi
 
     private static void FilterClassicDeck(CollectionPageManager __instance, CollectionDeck __0)
     {
-        if (NativeUIProbe.IsolatedLaunch && __0?.FormatType == FormatType.FT_CLASSIC)
+        if (NativeUIProbe.IsolatedLaunch && NativeUIProbe.CanFilterClassicDeck(__0))
             __instance.FilterByCardSets(new System.Collections.Generic.List<TAG_CARD_SET> { TAG_CARD_SET.VANILLA }, false);
     }
 

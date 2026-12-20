@@ -144,10 +144,10 @@ namespace SabberStoneCore.Actions
             var play = c.Game.HistoryFacts.Query.LatestPlay(played.Id);
             if (play == null) return;
             CardSets.Client.Sets.TimelooperToki.Played(c, played, play);
-            foreach (var watch in Maps(c).Where(w => w[WatchedEntity] == played.Id && w[Pending] == 1)) {
-                if (watch.Card.Id == "TLC_464e" && c.Game.IdEntityDic[played.Id] is Minion m && m.IsDormant) watch.Remove();
-                else watch[Pending] = 2;
-            }
+            foreach (var watch in Maps(c).Where(w => w[WatchedEntity] == played.Id && w[Pending] == 1))
+                // A minion that enters play Dormant (e.g. Imprisoned Vilefiend) still counts as played: the
+                // bonus pick must trigger even though retail mirrors its own bug here (#474).
+                watch[Pending] = 2;
             DrainMaps(c);
         }
 

@@ -4,6 +4,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -23,6 +24,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 int position = EffectContext.DeathrattlePosition(c, s);
                 int summoned = ctx.Summon("TLC_831t", position);
                 if (summoned == 0) return;
+                if (g.History)
+                {
+                    // The retail hatch has no separate prefab. Its Deathrattle times the health drain
+                    // from the egg after the hatchling enters play.
+                    g.PowerHistory.Add(PowerHistoryBuilder.MetaData(MetaDataType.EFFECT_TIMING, 0, s.Id));
+                    g.PowerHistory.Add(PowerHistoryBuilder.MetaData(MetaDataType.TARGET, 0, s.Id));
+                }
                 var others = c.BoardZone.GetAll().Concat(c.Opponent.BoardZone.GetAll()).Where(m => m.Id != summoned).ToArray();
                 foreach (var minion in others) {
                     // A steal is capped at the victim's current Health: a minion already at 0 (pending death) gives nothing.

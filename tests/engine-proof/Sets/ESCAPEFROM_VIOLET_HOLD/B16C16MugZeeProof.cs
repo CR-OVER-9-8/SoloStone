@@ -64,6 +64,9 @@ internal static class B16C16MugZeeProof
                     Core2026Proof.Check(p.DeckZone.Count==deckBefore-(fifth?2:1),$"seat {seat}: Battlecry doubled exactly on play {i+1}");
                 if (plays[i]=="CATA_497")
                     Core2026Proof.Check(p.BoardZone.Count==board+2,"Ultraxion Herald token is summoned, not played");
+                // #454: the counter refreshes at once, mid-turn, never only at the next turn boundary.
+                Core2026Proof.Check(p.HeroPowers.Single(h=>h.Card.Id=="JAIL_800hp2")[GameTag.TAG_SCRIPT_DATA_NUM_1]==(i+1)%5,
+                    $"seat {seat}: SDN1 refreshes immediately after minion play {i+1}");
                 Core2026Proof.Check(g.HistoryFacts.Query.Plays().Count(f=>f.ControllerId==p.Id && f.CardType==CardType.MINION)==i+1,"Herald token and spell are not minion plays");
             }
         }

@@ -129,12 +129,13 @@ internal static class B15PoolFiltersProof
 
 internal static class B15PoolTest
 {
-    internal static void WithMembers(Game game, string[] ids, Action action)
+    internal static void WithMembers(Game game, string[] ids, Action action, bool keepPast = true)
     {
         var installed = game.OfflinePools;
         var xml = OfflinePoolFixtures.Catalog();
         var rows = xml.Root.Element("Members");
-        rows.Elements("Card").Where(r => !ids.Contains((string)r.Attribute("cardId")) && (string)r.Attribute("scope") != "Past").Remove();
+        rows.Elements("Card").Where(r => !ids.Contains((string)r.Attribute("cardId"))
+            && (!keepPast || (string)r.Attribute("scope") != "Past")).Remove();
         var property = typeof(Game).GetProperty(nameof(Game.OfflinePools));
         try { property.SetValue(game, OfflinePoolFixtures.Manifest(xml)); action(); }
         finally { property.SetValue(game, installed); }

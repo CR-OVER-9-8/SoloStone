@@ -10,7 +10,7 @@ internal static class UnityRuntimeGuard
     private static readonly Regex BannedSource = new(
         @"\b(?:System\s*\.\s*Runtime\s*\.\s*Serialization|System\s*\.\s*Text\s*\.\s*Json|System\s*\.\s*ServiceModel|Newtonsoft|DataContractJsonSerializer|DataContractSerializer|DataContract(?:Attribute)?|DataMember(?:Attribute)?|JsonSerializer)\b");
 
-    internal static void Check(string root, MetadataReader plugin)
+    internal static void Check(string root, string gameReferences, MetadataReader plugin)
     {
         var failures = new List<string>();
         foreach (string path in Directory.EnumerateFiles(Path.Combine(root, "plugin"), "*.cs", SearchOption.AllDirectories)) {
@@ -21,7 +21,7 @@ internal static class UnityRuntimeGuard
             }
         }
         // BCL names come from main addeae84's built plugin; see README.md for provenance.
-        var allowed = Directory.EnumerateFiles(Path.Combine(root, "references/game"), "*.dll")
+        var allowed = Directory.EnumerateFiles(gameReferences, "*.dll")
             .Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.Ordinal);
         allowed.UnionWith(new[] { "mscorlib", "System", "System.Core", "System.Xml" });
         // Explicit deployed plugin dependencies; not part of the client's Managed folder.

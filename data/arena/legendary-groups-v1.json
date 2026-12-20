@@ -219,7 +219,7 @@
       "cards": [
         "CORE_AV_107",
         "TIME_014",
-        "JAIL_806"
+        "TLC_829"
       ],
       "synergy": {
         "races": [],
@@ -271,17 +271,17 @@
       "hero": "HERO_02",
       "theme": "Deck Top Tempo",
       "cards": [
-        "TIME_061",
-        "TLC_464",
-        "TLC_109"
+        "CATA_476",
+        "TIME_014",
+        "EDR_453"
       ],
       "synergy": {
         "races": [
-          "BEAST"
+          "DRAGON"
         ],
         "keywords": [],
-        "cardType": "MINION",
-        "curve": "midrange"
+        "cardType": "ANY",
+        "curve": "control"
       }
     },
     {
@@ -636,20 +636,16 @@
     {
       "legendary": "EDR_259",
       "hero": "HERO_04",
-      "theme": "Enduring Auras",
+      "theme": "Repeat Big Spells",
       "cards": [
-        "CATA_621",
-        "JAIL_327",
-        "TIME_700"
+        "CORE_TSC_076",
+        "EDR_255",
+        "DINO_424"
       ],
       "synergy": {
-        "races": [
-          "BEAST"
-        ],
-        "keywords": [
-          "Battlecry"
-        ],
-        "cardType": "MINION",
+        "races": [],
+        "keywords": [],
+        "cardType": "SPELL",
         "curve": "control"
       }
     },
@@ -925,7 +921,7 @@
       "theme": "Growth Colossus",
       "cards": [
         "TLC_233",
-        "TLC_231",
+        "CORE_EX1_160",
         "CORE_CS2_009"
       ],
       "synergy": {
@@ -1013,7 +1009,7 @@
       "theme": "Worldtree Engine",
       "cards": [
         "CORE_ULD_133",
-        "TLC_255",
+        "CATA_130",
         "CATA_131"
       ],
       "synergy": {
@@ -1120,16 +1116,15 @@
     {
       "legendary": "CORE_EX1_323",
       "hero": "HERO_07",
-      "theme": "Infernal Weapon Control",
+      "theme": "Infernal Control",
       "cards": [
         "JAIL_997",
         "CORE_ICC_055",
-        "CORE_NEW1_022"
+        "JAIL_399"
       ],
       "synergy": {
         "races": [
-          "DEMON",
-          "PIRATE"
+          "DEMON"
         ],
         "keywords": [
           "Taunt",
@@ -1636,7 +1631,7 @@
       "cards": [
         "EDR_892",
         "EDR_890",
-        "DINO_419"
+        "DINO_137"
       ],
       "synergy": {
         "races": [
@@ -1763,7 +1758,7 @@
       "hero": "HERO_11",
       "theme": "Undead Dragon Crafting",
       "cards": [
-        "CATA_464",
+        "EDR_102",
         "FIR_901",
         "EDR_572"
       ],
@@ -2159,18 +2154,16 @@
       "theme": "Dragon Tempo",
       "cards": [
         "EDR_572",
-        "CATA_556",
-        "TIME_056"
+        "CATA_476",
+        "CORE_LOOT_137"
       ],
       "synergy": {
         "races": [
           "DRAGON"
         ],
-        "keywords": [
-          "Battlecry"
-        ],
+        "keywords": [],
         "cardType": "MINION",
-        "curve": "midrange"
+        "curve": "control"
       }
     },
     {
@@ -2298,17 +2291,18 @@
     {
       "legendary": "JAIL_850",
       "hero": null,
-      "theme": "Dormant Squad",
+      "theme": "Dormant Stat Buffs",
       "cards": [
-        "EDR_979",
-        "TLC_253",
-        "TIME_046"
+        "TLC_245",
+        "TLC_246",
+        "TIME_056"
       ],
       "synergy": {
         "races": [],
         "keywords": [
-          "Dormant",
-          "Taunt"
+          "Divine Shield",
+          "Lifesteal",
+          "Windfury"
         ],
         "cardType": "MINION",
         "curve": "midrange"
@@ -2319,7 +2313,7 @@
       "hero": null,
       "theme": "Double Triggers",
       "cards": [
-        "CATA_185",
+        "TIME_100",
         "CORE_DMF_067",
         "CATA_897"
       ],
@@ -2339,7 +2333,7 @@
       "theme": "Kindred Combo",
       "cards": [
         "TLC_251",
-        "TLC_107",
+        "TLC_829",
         "DINO_435"
       ],
       "synergy": {
@@ -2413,6 +2407,20 @@
       }
     }
   ],
+  "previousPackages": {
+    "CATA_570": ["CORE_AV_107", "TIME_014", "JAIL_806"],
+    "EDR_031": ["TIME_061", "TLC_464", "TLC_109"],
+    "EDR_259": ["CATA_621", "JAIL_327", "TIME_700"],
+    "CATA_139": ["TLC_233", "TLC_231", "CORE_CS2_009"],
+    "FIR_907": ["CORE_ULD_133", "TLC_255", "CATA_131"],
+    "CORE_EX1_323": ["JAIL_997", "CORE_ICC_055", "CORE_NEW1_022"],
+    "EDR_421": ["EDR_892", "EDR_890", "DINO_419"],
+    "CATA_470": ["CATA_464", "FIR_901", "EDR_572"],
+    "EDR_844": ["EDR_572", "CATA_556", "TIME_056"],
+    "JAIL_850": ["EDR_979", "TLC_253", "TIME_046"],
+    "TIME_064": ["CATA_185", "CORE_DMF_067", "CATA_897"],
+    "TLC_102": ["TLC_251", "TLC_107", "DINO_435"]
+  },
   "v2Replacements": {
     "TLC_229": {
       "legendary": "CORE_AT_123",

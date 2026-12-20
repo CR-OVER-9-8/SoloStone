@@ -10,10 +10,10 @@ internal static class LocationProofs
     {
         if (!condition) throw new Exception("locations: " + message);
     }
-    internal static Game Game(int seed = 1, bool history = true)
+    internal static Game Game(int seed = 1, bool history = true, string[] opponentLoadout = null)
     {
         var game = new Game(new GameConfig { RandomSeed = seed, StartPlayer = 1, SkipMulligan = true,
-            History = history, Logging = false, FormatType = FormatType.FT_WILD,
+            History = history, Logging = false, FormatType = FormatType.FT_WILD, Player2Loadout = opponentLoadout,
             Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_231"), 30).ToList(),
             Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_231"), 30).ToList() });
         game.StartGame();

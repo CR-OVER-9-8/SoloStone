@@ -19,10 +19,54 @@ internal static partial class EvColossalsProof
         Core2026Proof.Check(task != null && g.Process(task), "fresh minion has legal attack: " + attacker.Card.Id);
     }
 
+    [GroupProof("ev-colossals-hydralodon-deathrattle")]
+    internal static void HydralodonDeathrattleRegression()
+    {
+        foreach (bool second in new[] { false, true })
+        {
+            var g = Fresh(); if (second) End(g); var p = g.CurrentPlayer;
+            var body = (Minion)Play(g, p, "TSC_950");
+            var head = p.BoardZone.First();
+            var otherHead = p.BoardZone.Last();
+            var rockfang = Add(p, "BE_731");
+            p.UsedMana = 0;
+            var option = p.Options().OfType<PlayCardTask>().Single(t => t.Source?.Id == rockfang.Id && t.ZonePosition == 0);
+            Core2026Proof.Check(g.Process(option) && rockfang.ZonePosition == 0 && rockfang.HasDeathrattle,
+                "Rockfang copies the adjacent Head");
+            Kill(g, (Minion)rockfang);
+            Core2026Proof.Check(p.BoardZone.Select(m => m.Card.Id).SequenceEqual(new[] { head.Card.Id, head.Card.Id,
+                head.Card.Id, body.Card.Id, otherHead.Card.Id }), "copied Deathrattle summons the donor's printing at Rockfang's slot");
+
+            g = Fresh(); if (second) End(g); p = g.CurrentPlayer;
+            body = (Minion)Play(g, p, "TSC_950");
+            head = p.BoardZone.First();
+            otherHead = p.BoardZone.Last();
+            Play(g, p, "ICC_052", head);
+            var board = p.BoardZone.ToArray();
+            Core2026Proof.Check(board.Length == 5 && board[0] == head && board[3] == body && board[4] == otherHead
+                && board.Skip(1).Take(2).All(m => m.Card.Id == head.Card.Id),
+                "triggered Deathrattle summons directly right of the living Head");
+
+            g = Fresh(); if (second) End(g); p = g.CurrentPlayer;
+            body = (Minion)Play(g, p, "TSC_950");
+            head = p.BoardZone.First();
+            otherHead = p.BoardZone.Last();
+            head.ToBeDestroyed = otherHead.ToBeDestroyed = true;
+            g.DeathProcessingAndAuraUpdate();
+            board = p.BoardZone.ToArray();
+            Core2026Proof.Check(board.Length == 5 && board[2] == body
+                && board.Take(2).All(m => m.Card.Id == head.Card.Id && m != head)
+                && board.Skip(3).All(m => m.Card.Id == otherHead.Card.Id && m != otherHead),
+                "simultaneous Head deaths preserve both sides of Hydralodon");
+        }
+        Console.WriteLine("PASS Hydralodon copied, triggered and simultaneous Deathrattles, both seats");
+    }
+
     [GroupProof("ev-colossals-rush-fix")]
     internal static void HydralodonRushRegression()
     {
         foreach (int seed in new[] { 1, 2, 3 }) foreach (bool second in new[] { false, true })
+        foreach (string headId in new[] { "TSC_950t", "TSC_950t2" })
         {
             var g = Fresh(seed); if (second) End(g); var p = g.CurrentPlayer;
             var body = (Minion)Play(g, p, "TSC_950");
@@ -35,11 +79,15 @@ internal static partial class EvColossalsProof
                 Resume(g, next => AttackWhenReady(next, head.Id, enemy.Id));
             }
             Core2026Proof.Check(enemy.Damage == 6 && heads.All(h => h.NumAttacksThisTurn == 1), "both fresh Heads actually attack same turn");
-            Kill(g, heads[0]);
+            var dead = heads.Single(head => head.Card.Id == headId);
+            int position = dead.ZonePosition;
+            Kill(g, dead);
             var replacements = p.BoardZone.Where(Hydralodon.IsHead).Where(h => !heads.Contains(h)).ToArray();
-            Core2026Proof.Check(replacements.Length == 2 && replacements.All(h => !h.IsRush)
+            Core2026Proof.Check(replacements.Length == 2
+                && replacements.Select(h => h.ZonePosition).SequenceEqual(new[] { position, position + 1 })
+                && replacements.All(h => h.Card.Id == headId && !h.IsRush)
                 && !p.Options().Any(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK && replacements.Any(h => h.Id == t.Source?.Id)),
-                "replacement Heads have no inherited Rush or immediate attack");
+                "replacement Heads preserve the dead head's side and slot without gaining Rush");
         }
         // Audit every body/limb, both entry paths and seats. No other grant bypasses the Effect path.
         var printedRush = new[] { "TSC_030", "TSC_030t2", "TSC_029t", "TSC_029t2", "TSC_937t", "TSC_937t3", "TID_712", "NX2_037t", "NX2_037t2" };

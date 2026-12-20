@@ -14,9 +14,9 @@ internal static class DungeonRunRounds4To5Proof
     private static PlayerTask Power(Controller player, ICharacter target = null) =>
         player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER && t.Target?.Id == target?.Id);
 
-    private static Game BossTurn(string boss, int seed = 11)
+    private static Game BossTurn(string boss, int seed = 11, string[] loadout = null)
     {
-        Game game = DungeonRunRound1Proof.Fight(boss, seed);
+        Game game = DungeonRunRound1Proof.Fight(boss, seed, loadout: loadout);
         End(game);
         game.Player2.BaseMana = 10; game.Player2.UsedMana = 0;
         return game;
@@ -311,6 +311,27 @@ internal static class DungeonRunRounds4To5Proof
             Check(copy.Card.Id == "CS2_182" && copy.AttackDamage == attack && copy.Health == health, hero + ": a " + attack + "/" + health + " copy");
             Game loaded = Reload(wax);
             Check(HsSim.Canonical.State(loaded) == HsSim.Canonical.State(wax), hero + ": the copy survives a snapshot");
+        }
+
+        // #595: Captured Flag keeps the target alive at 1 Health. Only Sculpt Wax sets the copy's stats.
+        foreach (var (hero, sculpt) in new[] { ("LOOTA_BOSS_04h", true), ("LOOTA_BOSS_27h", false) })
+        {
+            Game wax = BossTurn(hero, loadout: new[] { "LOOTA_828" });
+            var target = Summon(wax.Player1, "CS2_182");
+            target.Damage = 5;
+            wax.DeathProcessingAndAuraUpdate();
+            Check(target.Zone == wax.Player1.BoardZone && target.Health == 1, hero + ": Captured Flag keeps the damaged Yeti alive");
+            Use(wax, target);
+            Check(target.Zone == wax.Player1.BoardZone && target.Health == 1, hero + ": the original survives");
+            if (sculpt)
+            {
+                var copy = wax.Player2.BoardZone.Single();
+                Check(copy.Card.Id == target.Card.Id && copy.AttackDamage == 1 && copy.Health == 1 && !copy.ToBeDestroyed,
+                    "#595 Sculpt Wax: the stat setter saves the copy");
+            }
+            else
+                Check(wax.Player2.BoardZone.IsEmpty && wax.Player2.GraveyardZone.Any(m => m.Card.Id == target.Card.Id && m.ToBeDestroyed),
+                    "#595 Harden Sculpture: the copy dies without Captured Flag");
         }
 
         // Legacy deck cards. Wrath: 3 damage, or 1 damage and a draw.

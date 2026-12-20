@@ -131,8 +131,8 @@ internal static partial class Program
                 && !(row.HasFullEntity && row.FullEntity.Entity == hidden.Id && (row.FullEntity.Name.Length > 0 || row.FullEntity.DefTags.Count > 0
                     || row.FullEntity.Tags.Any(tag => tag.Name == 955)))),
             "an opponent's Soldier in hand gets no identity, text variant or definition");
-        // Return to hand resets the stats to printed: the definition follows by ChangeDef. Replayed from hand at count 5 the Soldier
-        // scales to tier 3 inside the human's PLAY block; its definition follows after that stat change, and R7 still holds.
+        // Return to hand resets the stats and definition. Replaying a Soldier is not a new Herald summon,
+        // so even at count 5 the client should see printed stats throughout PLAY.
         var bounced = soldiers[2];
         int before = capture.HistorySnapshots().Count();
         game.PowerHistory.Last.Clear();
@@ -151,14 +151,14 @@ internal static partial class Program
         FlushHistory(match);
         var replay = capture.HistorySnapshots().Skip(before).ToList();
         var rows = replay.SelectMany(packet => packet.List).ToList();
-        int scaled = rows.FindIndex(row => row.HasTagChange && !row.TagChange.ChangeDef && row.TagChange.Entity == bounced.Id
-            && row.TagChange.Tag == (int)GameTag.ATK && row.TagChange.Value == bounced.Card.ATK * 4);
-        int defined = rows.FindLastIndex(row => row.HasTagChange && row.TagChange.ChangeDef && row.TagChange.Entity == bounced.Id
-            && row.TagChange.Tag == (int)GameTag.ATK || (row.HasShowEntity && row.ShowEntity.Entity == bounced.Id && row.ShowEntity.DefTags.Count > 0));
-        Check(bounced[HeraldRules.RealizedFactor] == 4 && scaled >= 0 && defined > scaled
-            && Defined(rows, bounced.Id, GameTag.ATK, bounced.Card.ATK, bounced.Card.ATK) == bounced.Card.ATK * 4
-            && Defined(rows, bounced.Id, GameTag.HEALTH, bounced.Card.Health, bounced.Card.Health) == bounced.Card.Health * 4,
-            "replayed at count 5: the tier 3 definition arrives after the stat change that scaled it; rows: "
+        bool upgraded = rows.Any(row => row.HasTagChange && row.TagChange.Entity == bounced.Id
+            && (row.TagChange.Tag == (int)GameTag.ATK && row.TagChange.Value > bounced.Card.ATK
+                || row.TagChange.Tag == (int)GameTag.HEALTH && row.TagChange.Value > bounced.Card.Health));
+        Check(bounced[HeraldRules.RealizedFactor] == 1 && !upgraded
+            && bounced.AttackDamage == bounced.Card.ATK && bounced.BaseHealth == bounced.Card.Health
+            && Defined(rows, bounced.Id, GameTag.ATK, bounced.Card.ATK, bounced.Card.ATK) == bounced.Card.ATK
+            && Defined(rows, bounced.Id, GameTag.HEALTH, bounced.Card.Health, bounced.Card.Health) == bounced.Card.Health,
+            "replayed at count 5: a returned Soldier keeps its printed stats and definition; rows: "
             + string.Join(" | ", rows.Select((row, i) => (row, i)).Where(x => x.row.HasTagChange && x.row.TagChange.Entity == bounced.Id
                 || x.row.HasShowEntity && x.row.ShowEntity.Entity == bounced.Id || x.row.HasFullEntity && x.row.FullEntity.Entity == bounced.Id)
                 .Select(x => x.i + ":" + (x.row.HasTagChange ? $"TC {x.row.TagChange.Tag}={x.row.TagChange.Value}{(x.row.TagChange.ChangeDef ? "D" : "")}" : "SHOW/FULL"))));

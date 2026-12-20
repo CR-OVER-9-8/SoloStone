@@ -126,6 +126,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					var minion = (Minion)entities[i];
 
 					var tags = new EntityData((EntityData)minion.NativeTags);
+					// Board entry grants and tracks the copy's own Rush restriction.
+					tags.Remove(GameTag.ATTACKABLE_BY_RUSH);
 					// Clear inherited exhaustion only when board entry leaves the new copy ready.
 					if (minion[GameTag.EXHAUSTED] != 0 &&
 					    (controller != game.CurrentPlayer || minion.HasCharge || minion.IsRush))
@@ -159,7 +161,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 						foreach (Enchantment e in minion.AppliedEnchantments)
 						{
                             if (DormantRules.IsHelper(e) || enrage?.OwnsAttachment(e) == true) continue;
-							Enchantment instance = Enchantment.CopyAttachment(controller, copy, copy, e);
+							Enchantment instance = Enchantment.CopyAttachment(controller, copy, copy, e, copyControlLease: true);
 							if (e[GameTag.TAG_SCRIPT_DATA_NUM_1] > 0)
 							{
 								instance[GameTag.TAG_SCRIPT_DATA_NUM_1] = e[GameTag.TAG_SCRIPT_DATA_NUM_1];

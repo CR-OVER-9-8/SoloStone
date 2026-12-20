@@ -15,6 +15,8 @@ namespace SabberStoneCore.Model
         internal static readonly SelfCondition CthunAttackTen = SelfCondition.IsCthunGameTag(GameTag.ATK, 10, RelaSign.GEQ);
         private static readonly SelfCondition ElementalLastTurn = SelfCondition.ElementalPlayedLastTurn;
 
+        internal static bool NoDuplicates(IPlayable source) => SelfCondition.IsNoDupeInDeck.Eval(source);
+        internal static bool StartedWithoutDuplicates(IPlayable source) => source.Controller.StartedWithoutDuplicates;
         internal static bool HoldingDragon(IPlayable source) => source.Controller.HandZone
             .Any(p => p != source && p is ICharacter character && character.IsRace(Race.DRAGON));
         internal static bool AnotherMech(IPlayable source) => source.Controller.BoardZone

@@ -62,7 +62,7 @@ internal static partial class Program
                     if (action != null) {
                         Check(action.Source.Cost == 6, "historical spell costs six mana");
                         Act(action);
-                        var treants = p.BoardZone.Where(m => m.Card.Id == "VAN_EX1_tk9").ToArray();
+                        var treants = p.BoardZone.Where(m => m.Card.Id == "VAN_EX1_tk9b").ToArray();
                         Check(treants.Length == 3 && treants.All(m => m.AttackDamage == 2 && m.Health == 2), "three Classic 2/2s");
                         int health = p.Opponent.Hero.Health;
                         foreach (var m in treants)

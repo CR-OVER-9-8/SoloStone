@@ -154,6 +154,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 if (owner.DeckZone.Any(entity => entity.Card.Id == "REV_018"))
                     owner.Hero.BaseHealth = 40;
             }
+            GalakrondRules.PrepareDecks(game);
         }
 
         private static bool IsHighlanderReady(IPlayable source) => source.Controller.StartedWithoutDuplicates;

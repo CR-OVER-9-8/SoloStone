@@ -6494,6 +6494,624 @@
      "count": 1
     }
    ]
+  },
+  {
+   "id": "npc-wild-drg-galakrond-rogue",
+   "version": 1,
+   "name": "Galakrond Rogue",
+   "hero": "HERO_03",
+   "class": "ROGUE",
+   "origin": "recipe:wild-drg-galakrond-rogue",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "midrange",
+    "powerTier": 2,
+    "pilotDifficulty": 2,
+    "annoyance": 2,
+    "fun": 5,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "CORE_CS2_072",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_145",
+     "count": 2
+    },
+    {
+     "id": "DRG_030",
+     "count": 2
+    },
+    {
+     "id": "DRG_035",
+     "count": 2
+    },
+    {
+     "id": "DRG_056",
+     "count": 2
+    },
+    {
+     "id": "YOD_016",
+     "count": 2
+    },
+    {
+     "id": "YOD_018",
+     "count": 2
+    },
+    {
+     "id": "DAL_415",
+     "count": 2
+    },
+    {
+     "id": "DRG_247",
+     "count": 2
+    },
+    {
+     "id": "DRG_050",
+     "count": 2
+    },
+    {
+     "id": "DRG_027",
+     "count": 2
+    },
+    {
+     "id": "DRG_242",
+     "count": 2
+    },
+    {
+     "id": "DRG_076",
+     "count": 2
+    },
+    {
+     "id": "YOD_035",
+     "count": 1
+    },
+    {
+     "id": "DRG_037",
+     "count": 1
+    },
+    {
+     "id": "DRG_099",
+     "count": 1
+    },
+    {
+     "id": "DRG_610",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "npc-wild-drg-galakrond-warrior",
+   "version": 1,
+   "name": "Galakrond Warrior",
+   "hero": "HERO_01",
+   "class": "WARRIOR",
+   "origin": "recipe:wild-drg-galakrond-warrior",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "tempo",
+    "powerTier": 2,
+    "pilotDifficulty": 2,
+    "annoyance": 2,
+    "fun": 5,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "DRG_024",
+     "count": 2
+    },
+    {
+     "id": "YOD_022",
+     "count": 2
+    },
+    {
+     "id": "DRG_056",
+     "count": 2
+    },
+    {
+     "id": "YOD_023",
+     "count": 2
+    },
+    {
+     "id": "DRG_021",
+     "count": 2
+    },
+    {
+     "id": "DRG_020",
+     "count": 2
+    },
+    {
+     "id": "DRG_023",
+     "count": 2
+    },
+    {
+     "id": "DRG_249",
+     "count": 2
+    },
+    {
+     "id": "YOD_024",
+     "count": 2
+    },
+    {
+     "id": "DRG_019",
+     "count": 2
+    },
+    {
+     "id": "DRG_050",
+     "count": 2
+    },
+    {
+     "id": "DRG_242",
+     "count": 2
+    },
+    {
+     "id": "DRG_054",
+     "count": 2
+    },
+    {
+     "id": "DRG_025",
+     "count": 1
+    },
+    {
+     "id": "DRG_099",
+     "count": 1
+    },
+    {
+     "id": "DRG_650",
+     "count": 1
+    },
+    {
+     "id": "DRG_026",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "npc-wild-drg-galakrond-warlock",
+   "version": 1,
+   "name": "Galakrond Warlock",
+   "hero": "HERO_07",
+   "class": "WARLOCK",
+   "origin": "recipe:wild-drg-galakrond-warlock",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "aggro",
+    "powerTier": 2,
+    "pilotDifficulty": 2,
+    "annoyance": 2,
+    "fun": 5,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "LOOT_014",
+     "count": 2
+    },
+    {
+     "id": "YOD_026",
+     "count": 2
+    },
+    {
+     "id": "DRG_239",
+     "count": 2
+    },
+    {
+     "id": "DRG_205",
+     "count": 2
+    },
+    {
+     "id": "DRG_202",
+     "count": 2
+    },
+    {
+     "id": "DRG_250",
+     "count": 2
+    },
+    {
+     "id": "DRG_204",
+     "count": 2
+    },
+    {
+     "id": "YOD_027",
+     "count": 2
+    },
+    {
+     "id": "DRG_203",
+     "count": 2
+    },
+    {
+     "id": "DRG_050",
+     "count": 2
+    },
+    {
+     "id": "DRG_242",
+     "count": 2
+    },
+    {
+     "id": "DRG_201",
+     "count": 2
+    },
+    {
+     "id": "DRG_076",
+     "count": 2
+    },
+    {
+     "id": "DRG_054",
+     "count": 2
+    },
+    {
+     "id": "DRG_099",
+     "count": 1
+    },
+    {
+     "id": "DRG_600",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "npc-wild-drg-galakrond-shaman",
+   "version": 1,
+   "name": "Galakrond Shaman",
+   "hero": "HERO_02",
+   "class": "SHAMAN",
+   "origin": "recipe:wild-drg-galakrond-shaman",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "midrange",
+    "powerTier": 2,
+    "pilotDifficulty": 2,
+    "annoyance": 2,
+    "fun": 5,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "DRG_248",
+     "count": 2
+    },
+    {
+     "id": "DRG_216",
+     "count": 2
+    },
+    {
+     "id": "DRG_215",
+     "count": 2
+    },
+    {
+     "id": "YOD_020",
+     "count": 2
+    },
+    {
+     "id": "DRG_219",
+     "count": 2
+    },
+    {
+     "id": "DRG_050",
+     "count": 2
+    },
+    {
+     "id": "DRG_211",
+     "count": 2
+    },
+    {
+     "id": "DRG_217",
+     "count": 2
+    },
+    {
+     "id": "DRG_218",
+     "count": 2
+    },
+    {
+     "id": "DRG_223",
+     "count": 2
+    },
+    {
+     "id": "DRG_242",
+     "count": 2
+    },
+    {
+     "id": "DRG_054",
+     "count": 2
+    },
+    {
+     "id": "DRG_075",
+     "count": 2
+    },
+    {
+     "id": "YOD_042",
+     "count": 1
+    },
+    {
+     "id": "DRG_224",
+     "count": 1
+    },
+    {
+     "id": "DRG_099",
+     "count": 1
+    },
+    {
+     "id": "DRG_620",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "npc-wild-drg-galakrond-priest",
+   "version": 1,
+   "name": "Galakrond Priest",
+   "hero": "HERO_09",
+   "class": "PRIEST",
+   "origin": "recipe:wild-drg-galakrond-priest",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "control",
+    "powerTier": 2,
+    "pilotDifficulty": 3,
+    "annoyance": 2,
+    "fun": 5,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "DRG_303",
+     "count": 2
+    },
+    {
+     "id": "DRG_301",
+     "count": 2
+    },
+    {
+     "id": "YOD_013",
+     "count": 2
+    },
+    {
+     "id": "DRG_307",
+     "count": 2
+    },
+    {
+     "id": "DRG_306",
+     "count": 2
+    },
+    {
+     "id": "DRG_300",
+     "count": 2
+    },
+    {
+     "id": "DRG_050",
+     "count": 2
+    },
+    {
+     "id": "DRG_302",
+     "count": 2
+    },
+    {
+     "id": "DRG_242",
+     "count": 2
+    },
+    {
+     "id": "DRG_304",
+     "count": 2
+    },
+    {
+     "id": "DRG_246",
+     "count": 2
+    },
+    {
+     "id": "YOD_014",
+     "count": 2
+    },
+    {
+     "id": "DRG_054",
+     "count": 2
+    },
+    {
+     "id": "DRG_308",
+     "count": 1
+    },
+    {
+     "id": "DRG_099",
+     "count": 1
+    },
+    {
+     "id": "DRG_660",
+     "count": 1
+    },
+    {
+     "id": "DRG_090",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "npc-wild-drg-dragon-hunter",
+   "version": 1,
+   "name": "Sidequest Dragon Hunter",
+   "hero": "HERO_05",
+   "class": "HUNTER",
+   "origin": "recipe:wild-drg-dragon-hunter",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "tempo",
+    "powerTier": 2,
+    "pilotDifficulty": 2,
+    "annoyance": 2,
+    "fun": 5,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "DRG_253",
+     "count": 2
+    },
+    {
+     "id": "DRG_251",
+     "count": 2
+    },
+    {
+     "id": "DRG_255",
+     "count": 2
+    },
+    {
+     "id": "DRG_252",
+     "count": 2
+    },
+    {
+     "id": "DRG_006",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_610",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_611",
+     "count": 2
+    },
+    {
+     "id": "DRG_007",
+     "count": 2
+    },
+    {
+     "id": "DRG_010",
+     "count": 2
+    },
+    {
+     "id": "DRG_254",
+     "count": 2
+    },
+    {
+     "id": "DRG_081",
+     "count": 2
+    },
+    {
+     "id": "YOD_036",
+     "count": 2
+    },
+    {
+     "id": "DRG_054",
+     "count": 2
+    },
+    {
+     "id": "DRG_079",
+     "count": 2
+    },
+    {
+     "id": "DRG_256",
+     "count": 1
+    },
+    {
+     "id": "DRG_095",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "npc-wild-drg-embiggen-druid",
+   "version": 1,
+   "name": "Embiggen Dragon Druid",
+   "hero": "HERO_06",
+   "class": "DRUID",
+   "origin": "recipe:wild-drg-embiggen-druid",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "midrange",
+    "powerTier": 2,
+    "pilotDifficulty": 1,
+    "annoyance": 2,
+    "fun": 5,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "DRG_315",
+     "count": 2
+    },
+    {
+     "id": "DRG_051",
+     "count": 2
+    },
+    {
+     "id": "DRG_318",
+     "count": 2
+    },
+    {
+     "id": "YOD_001",
+     "count": 2
+    },
+    {
+     "id": "DRG_081",
+     "count": 2
+    },
+    {
+     "id": "DRG_073",
+     "count": 2
+    },
+    {
+     "id": "DRG_058",
+     "count": 2
+    },
+    {
+     "id": "YOD_006",
+     "count": 2
+    },
+    {
+     "id": "DRG_054",
+     "count": 2
+    },
+    {
+     "id": "DRG_079",
+     "count": 2
+    },
+    {
+     "id": "DRG_313",
+     "count": 2
+    },
+    {
+     "id": "YOD_003",
+     "count": 2
+    },
+    {
+     "id": "DRG_310",
+     "count": 2
+    },
+    {
+     "id": "DRG_213",
+     "count": 2
+    },
+    {
+     "id": "DRG_257",
+     "count": 1
+    },
+    {
+     "id": "DRG_320",
+     "count": 1
+    }
+   ]
   }
  ]
 }

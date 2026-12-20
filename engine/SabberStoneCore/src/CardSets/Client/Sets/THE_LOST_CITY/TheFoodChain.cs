@@ -11,6 +11,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TheFoodChain
     {
+        // QuestProgressUI reads a separate flag for each Attack tier, from 1 through 7.
+        private static readonly GameTag[] TierFlags = {
+            GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.TAG_SCRIPT_DATA_NUM_2,
+            GameTag.TAG_SCRIPT_DATA_NUM_3, GameTag.TAG_SCRIPT_DATA_NUM_4
+        };
+
         [StandardCard("TLC_830", 117672)]
         internal static void Configure(Card card)
         {
@@ -26,7 +32,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     int bit = entry[PayloadRules.Value];
                     PayloadRules.Remove(entry);
                     if ((s[PayloadRules.Value] & bit) != 0) return;
-                    s[PayloadRules.Value] |= bit;
+                    int completed = s[PayloadRules.Value] | bit;
+                    s[PayloadRules.Value] = completed;
+                    for (int tier = 0; tier < TierFlags.Length; tier++)
+                        s[TierFlags[tier]] = (completed >> tier) & 1;
                     QuestRules.Advance((Spell)s);
                 })
             } };

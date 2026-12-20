@@ -32,10 +32,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Token(Card card)
         {
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+            card.Tags[DeathContextRules.PositionAnchor] = 1;
+            string headId = card.Id;
             card.Power = new Power { DeathrattleTask = new CustomTask((g,c,s,t,k) => {
                 if (!c.BoardZone.Interactable.Any(m => m.Card.Id == "TSC_950" && !m.IsDead)) return;
+                int position = s.Zone != c.BoardZone && s[DeathContextRules.Anchor] > 0
+                    ? s[DeathContextRules.Anchor] - 1 : EffectContext.DeathrattlePosition(c, s);
+                var context = new EffectContext(g, c.Id, s.Id);
                 for (int i = 0; i < 2 && !c.BoardZone.IsFull; i++)
-                    new EffectContext(g,c.Id,s.Id).Summon("TSC_950t", Math.Min(((Minion)s).LastBoardPosition + i, c.BoardZone.SlotCount));
+                    context.Summon(headId, position + i);
             }) };
         }
         internal static bool IsHead(Minion m) => m.Card.Id == "TSC_950t" || m.Card.Id == "TSC_950t2";

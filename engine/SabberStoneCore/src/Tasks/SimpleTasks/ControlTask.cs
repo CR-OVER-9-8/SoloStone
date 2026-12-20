@@ -11,6 +11,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU Affero General Public License for more details.
 #endregion
+using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -34,7 +35,11 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			in TaskStack stack = null)
 		{
 			//IncludeTask.GetEntities(Type, in controller, source, target, stack?.Playables).ForEach(p =>
-			foreach (IPlayable p in IncludeTask.GetEntities(Type, in controller, source, target, stack?.Playables))
+			var stolen = IncludeTask.GetEntities(Type, in controller, source, target, stack?.Playables);
+			// A trigger such as Sylvanas's Deathrattle publishes the picked minion so the client's effect visits only it.
+			if (game.History && Type == EntityType.STACK && game.PowerHistory.CurrentBlock?.BlockType == BlockType.TRIGGER)
+				game.PowerHistory.TargetRange(stolen.Where(p => p is Minion && p.Zone.Type == Zone.PLAY), EntityType.STACK);
+			foreach (IPlayable p in stolen)
 			{
 				if (p is BoardObject || p.Zone.Type != Zone.PLAY)
 					continue; //return;

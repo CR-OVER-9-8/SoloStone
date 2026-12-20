@@ -59,6 +59,15 @@
     <EmbeddedResource Include="resources\Data\PlayErrors.xml">
       <LogicalName>SabberStoneCore.Resources.PlayErrors.xml</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="resources\Data\SubSpellRecipes.tsv">
+      <LogicalName>SabberStoneCore.Resources.SubSpellRecipes.tsv</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="resources\Data\TriggerEffectSlots.tsv">
+      <LogicalName>SabberStoneCore.Resources.TriggerEffectSlots.tsv</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="resources\Data\SelectSpells.tsv">
+      <LogicalName>SabberStoneCore.Resources.SelectSpells.tsv</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
 

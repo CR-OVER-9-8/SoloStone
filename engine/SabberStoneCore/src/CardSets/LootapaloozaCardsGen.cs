@@ -152,7 +152,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_051", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
-				PowerTask = new DamageTask(2, EntityType.TARGET),
+				PowerTask = new DamageTask(2, EntityType.TARGET, spellDmg: true),
 				Trigger = new Trigger(TriggerType.ARMOR)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
@@ -232,7 +232,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_051t1", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
-				PowerTask = new DamageTask(4, EntityType.TARGET),
+				PowerTask = new DamageTask(4, EntityType.TARGET, spellDmg: true),
 				Trigger = new Trigger(TriggerType.ARMOR)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
@@ -1657,7 +1657,7 @@ namespace SabberStoneCore.CardSets
 						Generic.AddEnchantmentBlock(g, Cards.FromId("LOOT_412e"), (IPlayable)s, minion);
 						Generic.SummonBlock(g, minion, -1, s);
 					}))
-			}));
+			}) { Configure = card => card.Text = "<b>Deathrattle:</b> Summon a minion from your hand. Set its stats to 1/1." });
 
 			// ------------------------------------------ SPELL - ROGUE
 			// [LOOT_204] Cheat Death - COST:2
@@ -1946,7 +1946,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_060", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
-				PowerTask = new DamageTask(8, EntityType.TARGET)
+				PowerTask = new DamageTask(8, EntityType.TARGET, spellDmg: true)
 			}));
 
 			// ----------------------------------------- SPELL - SHAMAN
@@ -2431,7 +2431,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_043t3", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
-				PowerTask = new DamageTask(7, EntityType.TARGET)
+				PowerTask = new DamageTask(7, EntityType.TARGET, spellDmg: true)
 			}));
 
 			// ---------------------------------------- SPELL - WARLOCK
@@ -2735,7 +2735,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new ArmorTask(5),
-					new DamageTask(5, EntityType.TARGET))
+					new DamageTask(5, EntityType.TARGET, spellDmg: true))
 			}));
 
 			// ---------------------------------------- SPELL - WARRIOR
@@ -2902,7 +2902,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("LOOT_130", new CardDef(new Power
 			{
 				Aura = new AdaptiveCostEffect(0, TriggerType.CAST_SPELL, TriggerSource.FRIENDLY,
-					SelfCondition.IsCost(5, RelaSign.GEQ))
+					SelfCondition.IsPaidCost(5, RelaSign.GEQ))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
@@ -3523,7 +3523,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					SpecificTask.SwapDecks,
-					new AddCardTo("LOOT_541t", EntityType.OP_DECK))
+					new AddCardTo("LOOT_541t", EntityType.OP_HAND))
 			}));
 
 		}
@@ -3863,6 +3863,7 @@ namespace SabberStoneCore.CardSets
 				},
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = new SelfCondition(p => p.Card.Id != "LOOT_517" && p.Card[GameTag.BATTLECRY] == 1),
 					SingleTask = RemoveEnchantmentTask.Task
 				}
@@ -3882,6 +3883,7 @@ namespace SabberStoneCore.CardSets
 				},
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = new SelfCondition(p => p.Card.Id != "LOOT_517" && p.Card[GameTag.BATTLECRY] == 1),
 					SingleTask = RemoveEnchantmentTask.Task
 				}

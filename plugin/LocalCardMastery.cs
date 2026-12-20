@@ -107,12 +107,7 @@ internal static class LocalCardMastery
                 profile.MasteryGrants.Add(grant);
                 grants.Add(Clone(grant));
                 if (grant.Copies > 0) LocalProfile.AddPremium(profile, grant.CardId, grant.Premium, grant.Copies);
-                int count = profile.PremiumCollection.SingleOrDefault(row => row.Id == grant.CardId && row.Premium == grant.Premium)?.Count ?? 0;
-                var decks = profile.CustomDecks.AsEnumerable();
-                if (profile.CustomDeck != null && !profile.CustomDecks.Contains(profile.CustomDeck)) decks = decks.Append(profile.CustomDeck);
-                foreach (var deck in decks) {
-                    LocalCrafting.ReconcileUpgradeDeck(deck, grant.CardId, 0, count, grant.Premium);
-                }
+                LocalProfile.ReconcileProgressionDecks(profile, grant.CardId, grant.Premium);
             }
         if (match != null && (grants.Count > 0 || match.MasteryGrants == null)) match.MasteryGrants = grants;
         return grants.Count > 0;

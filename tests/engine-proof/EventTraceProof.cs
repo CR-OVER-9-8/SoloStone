@@ -45,14 +45,17 @@ internal static class EventTraceProof
 
     private static Game Create(long seed)
     {
-        string[] cards = { "EX1_007", "NEW1_019", "NEW1_020", "EX1_044", "CS2_122",
-            "CS2_024", "EX1_277", "EX1_096", "CS2_029", "CS2_182" };
+        // The recorded callback order and history use the pre-buff Acolyte.
+        var acolyte = Cards.FromId("EX1_007").Clone();
+        acolyte.SetPrintedStats(1, 3);
+        var cards = new[] { acolyte }.Concat(new[] { "NEW1_019", "NEW1_020", "EX1_044", "CS2_122",
+            "CS2_024", "EX1_277", "EX1_096", "CS2_029", "CS2_182" }.Select(Cards.FromId)).ToArray();
         return new Game(new GameConfig {
             RandomSeed = seed, StartPlayer = -1, Shuffle = true, SkipMulligan = true,
             Logging = false, History = true, FormatType = FormatType.FT_WILD,
             Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.MAGE,
-            Player1Deck = Enumerable.Range(0, 30).Select(i => Cards.FromId(cards[i % cards.Length])).ToList(),
-            Player2Deck = Enumerable.Range(0, 30).Select(i => Cards.FromId(cards[(i + 3) % cards.Length])).ToList()
+            Player1Deck = Enumerable.Range(0, 30).Select(i => cards[i % cards.Length]).ToList(),
+            Player2Deck = Enumerable.Range(0, 30).Select(i => cards[(i + 3) % cards.Length]).ToList()
         });
     }
 

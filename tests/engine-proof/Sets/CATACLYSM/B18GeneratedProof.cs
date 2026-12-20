@@ -13,7 +13,10 @@ internal static class B18GeneratedProof
     internal static void Run()
     {
         StandardSetsProof.Case("JAIL_504", (g,p,id) => B18AyaProof.Run());
-        StandardSetsProof.Case("CATA_470", (g,p,id) => Unpinned_NefarianCreationDragonCheckTime());
+        StandardSetsProof.Case("CATA_470", (g,p,id) => {
+            Unpinned_NefarianCreationDragonCheckTime();
+            EightCostDragonLeavesLegalUndead();
+        });
     }
 
     internal static void Answer(Game game, int selected)
@@ -29,10 +32,11 @@ internal static class B18GeneratedProof
             var g = ImbueProof.Make(CardClass.DEATHKNIGHT, 17); var p = g.Player1;
             if (held) Add(p,"EX1_043");
             var source = Add(p,"CATA_470"); var oracle = g.CloneExact(history:true);
-            var expected = AssembleRules.Take(oracle,VictorNefarius.Candidates(oracle,oracle.Player1,true).ToList(),3);
+            var expected = AssembleRules.Take(oracle,VictorNefarius.Candidates(oracle,oracle.Player1,true,8).ToList(),3);
             PlayEntity(g,p,source);
             Core2026Proof.Check(p.Choice.Choices.Select(id=>g.IdEntityDic[id].Card.Id).SequenceEqual(expected.Select(c=>c.Id)),
                 "uniform seeded Dragon offers preserve draw order");
+            Core2026Proof.Check(p.Choice.Choices.All(id=>g.IdEntityDic[id].Card.Cost<=8),"no 10-Cost dragon ever appears in the first pick (#550)");
             Core2026Proof.Check(p.Choice.Choices.Distinct().Count()==p.Choice.Choices.Count,"distinct Dragon offers");
             // Change hand and source while paused: the per-invocation boolean must stay frozen.
             foreach(var old in p.HandZone.ToArray()) p.SetasideZone.Add(p.HandZone.Remove(old));
@@ -65,5 +69,28 @@ internal static class B18GeneratedProof
                 }
             }
         }
+    }
+
+    private static void EightCostDragonLeavesLegalUndead()
+    {
+        const string dragon = "CORE_UNG_848", tooExpensive = "NEW1_030", undead = "CORE_EX1_012";
+        var game = ImbueProof.Make(CardClass.DEATHKNIGHT, 17);
+        var owner = game.Player1;
+        B15PoolTest.WithMembers(game, new[] { dragon, tooExpensive, undead }, () => {
+            Core2026Proof.Check(VictorNefarius.Candidates(game, owner, true, 10).Any(card => card.Id == tooExpensive),
+                "fixture includes a Dragon the first-pick cap must exclude");
+            Play(game, owner, "CATA_470");
+            var first = game.IdEntityDic[owner.Choice.Choices.Single()];
+            Core2026Proof.Check(first.Card.Id == dragon && first.Card.Cost == 8,
+                "first pick offers the pinned 8-Cost Dragon and excludes the 10-Cost Dragon");
+            Answer(game, first.Id);
+            Core2026Proof.Check(owner.Choice != null, "an 8-Cost Dragon leaves a legal second pick");
+            var second = game.IdEntityDic[owner.Choice.Choices.Single()];
+            Core2026Proof.Check(second.Card.Id == undead && second.Card.Cost == 2 && second.Card.IsRace(Race.UNDEAD),
+                "second pick offers the pinned 2-Cost Undead");
+            Answer(game, second.Id);
+            Core2026Proof.Check(owner.Choice == null && owner.HandZone.Single(c => c.Card.Id == "CATA_470t1").Cost == 10,
+                "both boundary picks deliver the 10-Cost Creation");
+        }, keepPast: false);
     }
 }

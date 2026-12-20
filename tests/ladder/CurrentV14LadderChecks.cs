@@ -21,6 +21,7 @@ internal static class CurrentV14LadderChecks
             RivalResultsChecks.Run(root);
             CasualModeChecks.Run(root);
             Console.WriteLine("PASS casual mode: no rank change, Ranked rewards and XP, hidden Casual rating, results, preference, tamper, portraits");
+            SeasonCashInChecks.Run(root);
         }
         finally { Directory.Delete(root, true); }
         Console.WriteLine("PASS current V14 ladder checks");

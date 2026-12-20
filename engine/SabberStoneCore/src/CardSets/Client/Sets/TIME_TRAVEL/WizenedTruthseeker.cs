@@ -16,8 +16,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 foreach (var target in c.HandZone.Concat(c.Opponent.HandZone).Cast<Playable>().ToArray())
                 {
+                    int before = target.Cost;
                     CostRules.RestorePrintedCost(target);
-                    Enchantment.GetInstance(c, (IPlayable)s, target, Cards.FromId("TIME_057e"));
+                    if (target.Cost != before)
+                        Enchantment.GetInstance(c, (IPlayable)s, target, Cards.FromId("TIME_057e"));
                 }
             }) };
         }

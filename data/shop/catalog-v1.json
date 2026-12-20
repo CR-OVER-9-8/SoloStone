@@ -6366,6 +6366,160 @@
       "RecipeId": "wild-uldum-mage",
       "Format": "Wild",
       "Description": "Recipe plus missing Wild cards: Wild Uldum Highlander Mage"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-rogue",
+      "Kind": "Recipe",
+      "NativeId": 135,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-rogue",
+      "Format": "Wild",
+      "Description": "Invoke Galakrond, the Nightmare with Praise Galakrond! and Seal Fate for Lackey tempo, then draw four zero-cost cards and close with Kronx Dragonhoof."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-rogue",
+      "Kind": "Deck",
+      "NativeId": 135,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-rogue",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Rogue"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-warrior",
+      "Kind": "Recipe",
+      "NativeId": 136,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-warrior",
+      "Format": "Wild",
+      "Description": "Pressure with Pirates and Ritual Chopper, multiply Scion of Ruin after two Invokes, and buff four minions by +4/+4 with Galakrond, the Unbreakable."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-warrior",
+      "Kind": "Deck",
+      "NativeId": 136,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-warrior",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Warrior"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-warlock",
+      "Kind": "Recipe",
+      "NativeId": 137,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-warlock",
+      "Format": "Wild",
+      "Description": "Flood Imps with Dragonblight Cultist and Fiendish Rites, reload with Veiled Worshipper, and swing late boards with Galakrond, the Wretched."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-warlock",
+      "Kind": "Deck",
+      "NativeId": 137,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-warlock",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Warlock"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-shaman",
+      "Kind": "Recipe",
+      "NativeId": 138,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-shaman",
+      "Format": "Wild",
+      "Description": "Freeze foes with Invocation of Frost, double-Invoke with Corrupt Elementalist, protect boards with Dragon's Pack, and unleash 8/8 Rush Storms from Galakrond, the Tempest."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-shaman",
+      "Kind": "Deck",
+      "NativeId": 138,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-shaman",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Shaman"
+    },
+    {
+      "Id": "recipe-wild-drg-galakrond-priest",
+      "Kind": "Recipe",
+      "NativeId": 139,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-priest",
+      "Format": "Wild",
+      "Description": "Control boards with Breath of the Infinite and Chronobreaker, discount your hand via Fate Weaver, and outvalue foes with Galakrond, the Unspeakable."
+    },
+    {
+      "Id": "deck-wild-drg-galakrond-priest",
+      "Kind": "Deck",
+      "NativeId": 139,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-galakrond-priest",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Galakrond Priest"
+    },
+    {
+      "Id": "recipe-wild-drg-dragon-hunter",
+      "Kind": "Recipe",
+      "NativeId": 140,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-dragon-hunter",
+      "Format": "Wild",
+      "Description": "Pair Dwarven Sharpshooter and Phase Stalker with Clear the Way and Toxic Reinforcements, then swing endlessly with Stormhammer and Dragonbane."
+    },
+    {
+      "Id": "deck-wild-drg-dragon-hunter",
+      "Kind": "Deck",
+      "NativeId": 140,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-dragon-hunter",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Sidequest Dragon Hunter"
+    },
+    {
+      "Id": "recipe-wild-drg-embiggen-druid",
+      "Kind": "Recipe",
+      "NativeId": 141,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-embiggen-druid",
+      "Format": "Wild",
+      "Description": "Supercharge every Dragon in your deck with Embiggen, ramp through Breath of Dreams, recruit giants via Strength in Numbers, and flood Dream Portals with Ysera, Unleashed."
+    },
+    {
+      "Id": "deck-wild-drg-embiggen-druid",
+      "Kind": "Deck",
+      "NativeId": 141,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-drg-embiggen-druid",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Embiggen Dragon Druid"
     }
   ],
   "CosmeticsSource": {

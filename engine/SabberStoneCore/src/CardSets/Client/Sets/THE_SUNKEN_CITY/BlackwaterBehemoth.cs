@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
-            ColossalRules.DeclareLayout(card, new[] { 1 }, "TSC_216t");
+            ColossalRules.DeclareLayout(card, new[] { 0 }, "TSC_216t");
             card.Power = new Power();
         }
 

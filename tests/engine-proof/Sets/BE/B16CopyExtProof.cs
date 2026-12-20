@@ -27,7 +27,7 @@ internal static class B16CopyExtCardsProof
         foreach(var branch in new[]{g.CloneExact(true),Game.LoadSnapshot(g.SaveSnapshot())})
         {
             Kill(branch,(Minion)branch.IdEntityDic[body.Id]);
-            Core2026Proof.Check(branch.Player1.BoardZone.Any(m=>m.Card.Id=="CS2_200" && m.AttackDamage==8),"captured Egg payload independent of donor Silence");
+            Core2026Proof.Check(branch.Player1.BoardZone.Any(m=>m.Card.Id=="CS2_200" && m.AttackDamage==6 && m.Health==7),"Horrible Egg hatches a plain 6/7 base dragon independent of donor Silence (#507)");
         }
         var bounce=g.CloneExact(true);var bounced=(Minion)bounce.IdEntityDic[body.Id];
         Generic.ReturnToHandBlock(bounce.Player1,bounced);

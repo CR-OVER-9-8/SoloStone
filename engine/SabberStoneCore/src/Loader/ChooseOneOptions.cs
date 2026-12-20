@@ -57,8 +57,38 @@ namespace SabberStoneCore.Loader
                 case "EDR_525": return new[] { Cards.FromId("EDR_525A"), Cards.FromId("EDR_525B") };
                 case "EDR_570": return new[] { Cards.FromId("EDR_570A"), Cards.FromId("EDR_570B") };
                 case "EDR_872": return new[] { Cards.FromId("EDR_872A"), Cards.FromId("EDR_872B") };
-                default: return new[] { Cards.FromId(parent.Id + "a"), Cards.FromId(parent.Id + "b") };
+                default:
+                {
+                    Card first = TryCard(parent.Id + "a");
+                    Card second = TryCard(parent.Id + "b");
+                    if (first != null && second != null)
+                        return new[] { first, second };
+                    // A reprint parent (CORE_EX1_164) has no option prints of its own; its Choose One options were
+                    // registered under the base ID. Strip the longest reprint prefix and run the full resolver on
+                    // the base, so mapped bases (EDR_525's uppercase A/B options) resolve exactly as their
+                    // reprints do instead of falling through to the lowercase default and throwing.
+                    foreach (string prefix in ReprintPrefixes)
+                    {
+                        if (!parent.Id.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                        Card baseCard = TryCard(parent.Id[prefix.Length..]);
+                        if (baseCard != null)
+                            return Resolve(baseCard);
+                        break;
+                    }
+                    // No reprint fallback found: keep the historical throw for genuinely unknown parents.
+                    return new[] { Cards.FromId(parent.Id + "a"), Cards.FromId(parent.Id + "b") };
+                }
             }
+        }
+
+        // Longest first, so CORE_VAN_ is stripped before CORE_.
+        private static readonly string[] ReprintPrefixes = { "CORE_VAN_", "CORE_", "VAN_", "LEGACY_", "LEG_", "WON_" };
+
+        // Non-throwing existence check over the loaded catalog; a dictionary lookup, so parallel HsSim workers
+        // never race on a lazily built ID cache.
+        private static Card TryCard(string cardId)
+        {
+            return Cards.TryFromId(cardId, out Card card) ? card : null;
         }
     }
 }

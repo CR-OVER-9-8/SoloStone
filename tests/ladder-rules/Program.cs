@@ -177,7 +177,15 @@ var dropped = Medal(At(33, best: 34), 7, rows, arrivedByWin: false);
 Check(dropped.StarLevel == 12 && dropped.Stars == 0 && dropped.BestStarLevel == 12, "after a loss: rank 0/3");
 Check(Medal(At(22), 7, rows, arrivedByWin: true).Stars == 1 && Medal(At(0), 7, rows, arrivedByWin: true).StarLevel == 1
     && Medal(At(0), 7, rows, arrivedByWin: true).Stars == 0, "only multiples of 3 above 0 change form");
-Check(Medal(At(30), 7, rows, arrivedByWin: true).StarLevel == 10 && Medal(At(30), 7, rows).StarLevel == 11, "Silver 10 floor forms");
+var beforeFloor = Play(At(133), LadderOutcome.Win);
+var atFloor = Play(beforeFloor.After, LadderOutcome.Win);
+var floorMedal = Medal(atFloor.After, 7, rows, arrivedByWin: true);
+Check(beforeFloor.After.StarIndex == 134 && !beforeFloor.FloorsReached.Contains(135)
+    && atFloor.FloorsReached.SequenceEqual(new[] { 135 }) && floorMedal.StarLevel == 46
+    && floorMedal.BestStarLevel == 46 && floorMedal.Stars == 0,
+    "Diamond 5 reward and medal agree on the crossing");
+Check(Medal(At(30), 7, rows, arrivedByWin: true).StarLevel == 11 && Medal(At(30), 7, rows).StarLevel == 11,
+    "Silver 10 displays the reached floor immediately");
 var legendMedal = Medal(legend.After, 7, rows, arrivedByWin: true);
 Check(legendMedal.StarLevel == 51 && legendMedal.Stars == 0 && legendMedal.IsLegend && legendMedal.StarsPerWin == 1 && legendMedal.Streak == 0, "Legend medal");
 Check(Medal(At(140, streak: 4), 7, rows).Streak == 0, "no streak flame from Diamond 5");
@@ -282,6 +290,38 @@ Check(ReferenceEquals(GrindTiers.Retail.Ladder, LadderPace.Standard)
 ClimbSimulation.CheckBands(4000);
 WorldClimbSimulation.Check(200);
 Check(paceErrors.Count == 0, "Tier hours outside +/-25%: " + string.Join("; ", paceErrors));
+
+// Every reward threshold, including both ends of each rank band.
+Check(SeasonCashInReward(0) == null && SeasonCashInReward(1) == null && SeasonCashInReward(2) == null,
+    "Bronze 10 has no chest to cash in");
+var chestExpectations = new (int Index, string Tier, int Packs, int Rares, int Epics)[] {
+    (3, null, 0, 0, 0), (14, null, 0, 0, 0),
+    (15, "Bronze 5", 0, 1, 0), (29, "Bronze 5", 0, 1, 0),
+    (30, "Silver 10", 1, 1, 0), (44, "Silver 10", 1, 1, 0),
+    (45, "Silver 5", 1, 3, 0), (59, "Silver 5", 1, 3, 0),
+    (60, "Gold 10", 2, 3, 0), (74, "Gold 10", 2, 3, 0),
+    (75, "Gold 5", 2, 5, 0), (89, "Gold 5", 2, 5, 0),
+    (90, "Platinum 10", 3, 5, 0), (104, "Platinum 10", 3, 5, 0),
+    (105, "Platinum 5", 3, 7, 0), (119, "Platinum 5", 3, 7, 0),
+    (120, "Diamond 10", 4, 7, 0), (134, "Diamond 10", 4, 7, 0),
+    (135, "Diamond 5", 4, 7, 1), (149, "Diamond 5", 4, 7, 1),
+    (150, "Legend", 5, 7, 1),
+};
+foreach (var (index, tier, packs, rares, epics) in chestExpectations)
+{
+    var chest = SeasonCashInReward(index);
+    Check(chest != null && chest.Tier == tier && chest.Packs == packs && chest.Rares == rares && chest.Epics == epics,
+        "season rewards at star index " + index);
+}
+foreach (int index in new[] { 0, 13 })
+{
+    var chest = SeasonCashInReward(index, legend: true);
+    Check(chest.Tier == "Legend" && chest.Packs == 5 && chest.Rares == 7 && chest.Epics == 1,
+        "a Legend season cashes in as Legend from any stored index");
+}
+Reject(() => SeasonCashInReward(-1), "star index below Bronze 10");
+Reject(() => SeasonCashInReward(LegendIndex + 1), "star index above Legend");
+
 Console.WriteLine("LADDER_RULES_TESTS PASS");
 
 static class GoldenPin

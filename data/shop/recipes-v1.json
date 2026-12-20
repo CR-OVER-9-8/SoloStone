@@ -16090,6 +16090,764 @@
         "deckCode": "curated:npc-wild-uldum-mage",
         "changes": ""
       }
+    },
+    {
+      "id": "wild-drg-galakrond-rogue",
+      "name": "Wild Galakrond Rogue",
+      "format": "Wild",
+      "class": "ROGUE",
+      "hero": "HERO_03",
+      "archetype": "Wild Galakrond Rogue",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Invoke Galakrond, the Nightmare with Praise Galakrond! and Seal Fate for Lackey tempo, then draw four zero-cost cards and close with Kronx Dragonhoof.",
+      "guide": {
+        "strategy": "Build tempo with Bloodsail Flybooter, Praise Galakrond!, and Seal Fate. Refill with Galakrond, the Nightmare and close games using Kronx Dragonhoof and Flik Skyshiv.",
+        "strategyCards": [
+          "DRG_610",
+          "DRG_099",
+          "DRG_037",
+          "DRG_030",
+          "DRG_247"
+        ],
+        "mulligan": "Keep Bloodsail Flybooter, Praise Galakrond!, Seal Fate, and Backstab to invoke early. Return Galakrond, the Nightmare and Kronx Dragonhoof.",
+        "keepCards": [
+          "DRG_035",
+          "DRG_030",
+          "DRG_247",
+          "CORE_CS2_072"
+        ]
+      },
+      "cards": [
+        {
+          "id": "CORE_CS2_072",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_145",
+          "count": 2
+        },
+        {
+          "id": "DRG_030",
+          "count": 2
+        },
+        {
+          "id": "DRG_035",
+          "count": 2
+        },
+        {
+          "id": "DRG_056",
+          "count": 2
+        },
+        {
+          "id": "YOD_016",
+          "count": 2
+        },
+        {
+          "id": "YOD_018",
+          "count": 2
+        },
+        {
+          "id": "DAL_415",
+          "count": 2
+        },
+        {
+          "id": "DRG_247",
+          "count": 2
+        },
+        {
+          "id": "DRG_050",
+          "count": 2
+        },
+        {
+          "id": "DRG_027",
+          "count": 2
+        },
+        {
+          "id": "DRG_242",
+          "count": 2
+        },
+        {
+          "id": "DRG_076",
+          "count": 2
+        },
+        {
+          "id": "YOD_035",
+          "count": 1
+        },
+        {
+          "id": "DRG_037",
+          "count": 1
+        },
+        {
+          "id": "DRG_099",
+          "count": 1
+        },
+        {
+          "id": "DRG_610",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-17",
+        "patch": "37.2.0.258741 (Wild Wave 7: DRG + YOD)",
+        "deckCode": "curated:npc-wild-drg-galakrond-rogue",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-drg-galakrond-warrior",
+      "name": "Wild Galakrond Warrior",
+      "format": "Wild",
+      "class": "WARRIOR",
+      "hero": "HERO_01",
+      "archetype": "Wild Galakrond Warrior",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "tempo",
+      "research": null,
+      "preview": "Pressure with Pirates and Ritual Chopper, multiply Scion of Ruin after two Invokes, and buff four minions by +4/+4 with Galakrond, the Unbreakable.",
+      "guide": {
+        "strategy": "Contest early boards with Ancharrr and Ritual Chopper, then swarm with Scion of Ruin. Finish with Galakrond, the Unbreakable and Deathwing, Mad Aspect.",
+        "strategyCards": [
+          "DRG_650",
+          "DRG_019",
+          "DRG_021",
+          "DRG_025",
+          "DRG_026"
+        ],
+        "mulligan": "Keep Sky Raider, Risky Skipper, Ritual Chopper, and Ancharrr for fast pressure. Return Galakrond, the Unbreakable and Deathwing, Mad Aspect.",
+        "keepCards": [
+          "DRG_024",
+          "YOD_022",
+          "DRG_021",
+          "DRG_025"
+        ]
+      },
+      "cards": [
+        {
+          "id": "DRG_024",
+          "count": 2
+        },
+        {
+          "id": "YOD_022",
+          "count": 2
+        },
+        {
+          "id": "DRG_056",
+          "count": 2
+        },
+        {
+          "id": "YOD_023",
+          "count": 2
+        },
+        {
+          "id": "DRG_021",
+          "count": 2
+        },
+        {
+          "id": "DRG_020",
+          "count": 2
+        },
+        {
+          "id": "DRG_023",
+          "count": 2
+        },
+        {
+          "id": "DRG_249",
+          "count": 2
+        },
+        {
+          "id": "YOD_024",
+          "count": 2
+        },
+        {
+          "id": "DRG_019",
+          "count": 2
+        },
+        {
+          "id": "DRG_050",
+          "count": 2
+        },
+        {
+          "id": "DRG_242",
+          "count": 2
+        },
+        {
+          "id": "DRG_054",
+          "count": 2
+        },
+        {
+          "id": "DRG_025",
+          "count": 1
+        },
+        {
+          "id": "DRG_099",
+          "count": 1
+        },
+        {
+          "id": "DRG_650",
+          "count": 1
+        },
+        {
+          "id": "DRG_026",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-17",
+        "patch": "37.2.0.258741 (Wild Wave 7: DRG + YOD)",
+        "deckCode": "curated:npc-wild-drg-galakrond-warrior",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-drg-galakrond-warlock",
+      "name": "Wild Galakrond Warlock",
+      "format": "Wild",
+      "class": "WARLOCK",
+      "hero": "HERO_07",
+      "archetype": "Wild Galakrond Warlock",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "aggro",
+      "research": null,
+      "preview": "Flood Imps with Dragonblight Cultist and Fiendish Rites, reload with Veiled Worshipper, and swing late boards with Galakrond, the Wretched.",
+      "guide": {
+        "strategy": "Swarm Imps with Dragonblight Cultist and buff them with Fiendish Rites. Refill via Veiled Worshipper, then close with Galakrond, the Wretched and Kronx Dragonhoof.",
+        "strategyCards": [
+          "DRG_600",
+          "DRG_202",
+          "DRG_250",
+          "DRG_203",
+          "DRG_099"
+        ],
+        "mulligan": "Keep Kobold Librarian, Fiendish Servant, Blazing Battlemage, and Dragonblight Cultist for early board control. Return Galakrond, the Wretched and Kronx Dragonhoof.",
+        "keepCards": [
+          "LOOT_014",
+          "YOD_026",
+          "DRG_239",
+          "DRG_202"
+        ]
+      },
+      "cards": [
+        {
+          "id": "LOOT_014",
+          "count": 2
+        },
+        {
+          "id": "YOD_026",
+          "count": 2
+        },
+        {
+          "id": "DRG_239",
+          "count": 2
+        },
+        {
+          "id": "DRG_205",
+          "count": 2
+        },
+        {
+          "id": "DRG_202",
+          "count": 2
+        },
+        {
+          "id": "DRG_250",
+          "count": 2
+        },
+        {
+          "id": "DRG_204",
+          "count": 2
+        },
+        {
+          "id": "YOD_027",
+          "count": 2
+        },
+        {
+          "id": "DRG_203",
+          "count": 2
+        },
+        {
+          "id": "DRG_050",
+          "count": 2
+        },
+        {
+          "id": "DRG_242",
+          "count": 2
+        },
+        {
+          "id": "DRG_201",
+          "count": 2
+        },
+        {
+          "id": "DRG_076",
+          "count": 2
+        },
+        {
+          "id": "DRG_054",
+          "count": 2
+        },
+        {
+          "id": "DRG_099",
+          "count": 1
+        },
+        {
+          "id": "DRG_600",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-17",
+        "patch": "37.2.0.258741 (Wild Wave 7: DRG + YOD)",
+        "deckCode": "curated:npc-wild-drg-galakrond-warlock",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-drg-galakrond-shaman",
+      "name": "Wild Galakrond Shaman",
+      "format": "Wild",
+      "class": "SHAMAN",
+      "hero": "HERO_02",
+      "archetype": "Wild Galakrond Shaman",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Freeze foes with Invocation of Frost, double-Invoke with Corrupt Elementalist, protect boards with Dragon's Pack, and unleash 8/8 Rush Storms from Galakrond, the Tempest.",
+      "guide": {
+        "strategy": "Invoke early with Invocation of Frost and Corrupt Elementalist to power Dragon's Pack. Close boards using Galakrond, the Tempest and The Fist of Ra-den.",
+        "strategyCards": [
+          "DRG_620",
+          "DRG_218",
+          "DRG_217",
+          "DRG_248",
+          "YOD_042"
+        ],
+        "mulligan": "Keep Surging Tempest, Invocation of Frost, Storm's Wrath, and Devoted Maniac for early tempo. Return Galakrond, the Tempest and Nithogg.",
+        "keepCards": [
+          "DRG_216",
+          "DRG_248",
+          "DRG_215",
+          "DRG_050"
+        ]
+      },
+      "cards": [
+        {
+          "id": "DRG_248",
+          "count": 2
+        },
+        {
+          "id": "DRG_216",
+          "count": 2
+        },
+        {
+          "id": "DRG_215",
+          "count": 2
+        },
+        {
+          "id": "YOD_020",
+          "count": 2
+        },
+        {
+          "id": "DRG_219",
+          "count": 2
+        },
+        {
+          "id": "DRG_050",
+          "count": 2
+        },
+        {
+          "id": "DRG_211",
+          "count": 2
+        },
+        {
+          "id": "DRG_217",
+          "count": 2
+        },
+        {
+          "id": "DRG_218",
+          "count": 2
+        },
+        {
+          "id": "DRG_223",
+          "count": 2
+        },
+        {
+          "id": "DRG_242",
+          "count": 2
+        },
+        {
+          "id": "DRG_054",
+          "count": 2
+        },
+        {
+          "id": "DRG_075",
+          "count": 2
+        },
+        {
+          "id": "YOD_042",
+          "count": 1
+        },
+        {
+          "id": "DRG_224",
+          "count": 1
+        },
+        {
+          "id": "DRG_099",
+          "count": 1
+        },
+        {
+          "id": "DRG_620",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-17",
+        "patch": "37.2.0.258741 (Wild Wave 7: DRG + YOD)",
+        "deckCode": "curated:npc-wild-drg-galakrond-shaman",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-drg-galakrond-priest",
+      "name": "Wild Galakrond Priest",
+      "format": "Wild",
+      "class": "PRIEST",
+      "hero": "HERO_09",
+      "archetype": "Wild Galakrond Priest",
+      "role": "fun",
+      "difficulty": "hard",
+      "tag": "fan",
+      "style": "control",
+      "research": null,
+      "preview": "Control boards with Breath of the Infinite and Chronobreaker, discount your hand via Fate Weaver, and outvalue foes with Galakrond, the Unspeakable.",
+      "guide": {
+        "strategy": "Clear early boards with Chronobreaker and Time Rip while discounting your hand via Fate Weaver. Outvalue foes with Galakrond, the Unspeakable and Murozond the Infinite.",
+        "strategyCards": [
+          "DRG_660",
+          "DRG_300",
+          "DRG_304",
+          "DRG_246",
+          "DRG_090"
+        ],
+        "mulligan": "Keep Disciple of Galakrond, Cleric of Scales, Breath of the Infinite, and Whispers of EVIL. Return Galakrond, the Unspeakable and Murozond the Infinite.",
+        "keepCards": [
+          "DRG_303",
+          "YOD_013",
+          "DRG_307",
+          "DRG_301"
+        ]
+      },
+      "cards": [
+        {
+          "id": "DRG_303",
+          "count": 2
+        },
+        {
+          "id": "DRG_301",
+          "count": 2
+        },
+        {
+          "id": "YOD_013",
+          "count": 2
+        },
+        {
+          "id": "DRG_307",
+          "count": 2
+        },
+        {
+          "id": "DRG_306",
+          "count": 2
+        },
+        {
+          "id": "DRG_300",
+          "count": 2
+        },
+        {
+          "id": "DRG_050",
+          "count": 2
+        },
+        {
+          "id": "DRG_302",
+          "count": 2
+        },
+        {
+          "id": "DRG_242",
+          "count": 2
+        },
+        {
+          "id": "DRG_304",
+          "count": 2
+        },
+        {
+          "id": "DRG_246",
+          "count": 2
+        },
+        {
+          "id": "YOD_014",
+          "count": 2
+        },
+        {
+          "id": "DRG_054",
+          "count": 2
+        },
+        {
+          "id": "DRG_308",
+          "count": 1
+        },
+        {
+          "id": "DRG_099",
+          "count": 1
+        },
+        {
+          "id": "DRG_660",
+          "count": 1
+        },
+        {
+          "id": "DRG_090",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-17",
+        "patch": "37.2.0.258741 (Wild Wave 7: DRG + YOD)",
+        "deckCode": "curated:npc-wild-drg-galakrond-priest",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-drg-dragon-hunter",
+      "name": "Wild Sidequest Dragon Hunter",
+      "format": "Wild",
+      "class": "HUNTER",
+      "hero": "HERO_05",
+      "archetype": "Wild Sidequest Dragon Hunter",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "tempo",
+      "research": null,
+      "preview": "Pair Dwarven Sharpshooter and Phase Stalker with Clear the Way and Toxic Reinforcements, then swing endlessly with Stormhammer and Dragonbane.",
+      "guide": {
+        "strategy": "Push early damage with Toxic Reinforcements and infinite Stormhammer swings. Clear blockers via Rotnest Drake and Veranus, then close with Dragonbane.",
+        "strategyCards": [
+          "DRG_007",
+          "DRG_256",
+          "DRG_255",
+          "YOD_036",
+          "DRG_095"
+        ],
+        "mulligan": "Keep Dwarven Sharpshooter, Phase Stalker, Toxic Reinforcements, and Stormhammer for fast early pressure. Return Veranus and Evasive Wyrm.",
+        "keepCards": [
+          "DRG_253",
+          "DRG_252",
+          "DRG_255",
+          "DRG_007"
+        ]
+      },
+      "cards": [
+        {
+          "id": "DRG_253",
+          "count": 2
+        },
+        {
+          "id": "DRG_251",
+          "count": 2
+        },
+        {
+          "id": "DRG_255",
+          "count": 2
+        },
+        {
+          "id": "DRG_252",
+          "count": 2
+        },
+        {
+          "id": "DRG_006",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_610",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_611",
+          "count": 2
+        },
+        {
+          "id": "DRG_007",
+          "count": 2
+        },
+        {
+          "id": "DRG_010",
+          "count": 2
+        },
+        {
+          "id": "DRG_254",
+          "count": 2
+        },
+        {
+          "id": "DRG_081",
+          "count": 2
+        },
+        {
+          "id": "YOD_036",
+          "count": 2
+        },
+        {
+          "id": "DRG_054",
+          "count": 2
+        },
+        {
+          "id": "DRG_079",
+          "count": 2
+        },
+        {
+          "id": "DRG_256",
+          "count": 1
+        },
+        {
+          "id": "DRG_095",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-17",
+        "patch": "37.2.0.258741 (Wild Wave 7: DRG + YOD)",
+        "deckCode": "curated:npc-wild-drg-dragon-hunter",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-drg-embiggen-druid",
+      "name": "Wild Embiggen Dragon Druid",
+      "format": "Wild",
+      "class": "DRUID",
+      "hero": "HERO_06",
+      "archetype": "Wild Embiggen Dragon Druid",
+      "role": "fun",
+      "difficulty": "easy",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Supercharge every Dragon in your deck with Embiggen, ramp through Breath of Dreams, recruit giants via Strength in Numbers, and flood Dream Portals with Ysera, Unleashed.",
+      "guide": {
+        "strategy": "Cast Embiggen early and ramp with Breath of Dreams while completing Strength in Numbers to recruit Winged Guardian. Close long games with Ysera, Unleashed.",
+        "strategyCards": [
+          "DRG_315",
+          "DRG_318",
+          "DRG_051",
+          "YOD_003",
+          "DRG_320"
+        ],
+        "mulligan": "Keep Embiggen, Strength in Numbers, Breath of Dreams, and Rising Winds to ramp early. Return Ysera, Unleashed and Twin Tyrant.",
+        "keepCards": [
+          "DRG_315",
+          "DRG_051",
+          "DRG_318",
+          "YOD_001"
+        ]
+      },
+      "cards": [
+        {
+          "id": "DRG_315",
+          "count": 2
+        },
+        {
+          "id": "DRG_051",
+          "count": 2
+        },
+        {
+          "id": "DRG_318",
+          "count": 2
+        },
+        {
+          "id": "YOD_001",
+          "count": 2
+        },
+        {
+          "id": "DRG_081",
+          "count": 2
+        },
+        {
+          "id": "DRG_073",
+          "count": 2
+        },
+        {
+          "id": "DRG_058",
+          "count": 2
+        },
+        {
+          "id": "YOD_006",
+          "count": 2
+        },
+        {
+          "id": "DRG_054",
+          "count": 2
+        },
+        {
+          "id": "DRG_079",
+          "count": 2
+        },
+        {
+          "id": "DRG_313",
+          "count": 2
+        },
+        {
+          "id": "YOD_003",
+          "count": 2
+        },
+        {
+          "id": "DRG_310",
+          "count": 2
+        },
+        {
+          "id": "DRG_213",
+          "count": 2
+        },
+        {
+          "id": "DRG_257",
+          "count": 1
+        },
+        {
+          "id": "DRG_320",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-17",
+        "patch": "37.2.0.258741 (Wild Wave 7: DRG + YOD)",
+        "deckCode": "curated:npc-wild-drg-embiggen-druid",
+        "changes": ""
+      }
     }
   ]
 }

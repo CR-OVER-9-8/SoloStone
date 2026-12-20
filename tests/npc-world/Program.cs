@@ -37,6 +37,7 @@ internal static class Program
                 CastSuite.Report(args.Length > 1 ? int.Parse(args[1]) : 20, args.Length > 2 ? int.Parse(args[2]) : 200);
                 return 0;
             }
+            if (args.Length == 2 && args[0] == "--reported-play") { ReportedPlaySuite.Run(args[1]); return 0; }
             if (args.Length == 1 && args[0] == "--replacement-lethal") { ReplacementLethalSuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--deck-library") { DeckLibrarySuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--matchmaker") { MatchmakerSuite.Run(); return 0; }
@@ -50,6 +51,9 @@ internal static class Program
             if (args.Length == 1 && args[0] == "--passivity-distribution") { PassivitySuite.Distribution(); return 0; }
             if (args.Length == 1 && args[0] == "--passivity") { PassivitySuite.Run(); return 0; }
             if (args.Length > 0) throw new ArgumentException("unknown arguments: " + string.Join(" ", args));
+            ReportedPlaySuite.Run("mana");
+            ReportedPlaySuite.Run("watcher");
+            ReportedPlaySuite.Run("husk");
             ReplacementLethalSuite.Run();
             CappedPassSuite.Run();
             PlanReuseMistakeSuite.Run();

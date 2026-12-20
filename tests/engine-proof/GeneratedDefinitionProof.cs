@@ -246,14 +246,18 @@ internal static class GeneratedDefinitionProof
                 End(next);Check(Add(owner,"GAME_005").Card.Id=="JAIL_504t2","replacement persists across turns");
             }
         }
+        foreach (int rolled in new[] { 1, 2 })
         foreach(var seats in new[]{(true,false),(false,true),(true,true),(false,false)}) {
             var a=Enumerable.Repeat(Cards.FromId("CS2_182"),30).ToList();var b=a.ToList();
             if(seats.Item1)a[0]=Cards.FromId("JAIL_504");if(seats.Item2)b[0]=Cards.FromId("JAIL_504");
-            var g=new Game(new GameConfig{RandomSeed=17,StartPlayer=-1,Shuffle=false,SkipMulligan=true,
+            var g=new Game(new GameConfig{RandomSeed=17,StartPlayer=rolled,Shuffle=false,SkipMulligan=true,
                 Player1HeroClass=CardClass.ROGUE,Player2HeroClass=CardClass.ROGUE,Player1Deck=a,Player2Deck=b,History=true});g.StartGame();
-            if(seats.Item1!=seats.Item2)Check(g.FirstPlayer==(seats.Item1?g.Player2:g.Player1),"single Aya chooses second before opening");
-            Check(g.FirstPlayer.HandZone.All(c=>c.Card.Id!="GAME_005") && g.FirstPlayer.Opponent.HandZone.Count(c=>c.Card.Id=="GAME_005")==1,
-                "one ordinary second-player Coin only");
+            int expected = seats.Item1 == seats.Item2 ? rolled : seats.Item1 ? 2 : 1;
+            var first = expected == 1 ? g.Player1 : g.Player2;
+            Check(g.FirstPlayer == first && g.CurrentPlayer == first && first[GameTag.FIRST_PLAYER] == 1
+                && first.Opponent[GameTag.FIRST_PLAYER] == 0, $"one FIRST_PLAYER at opening, roll {rolled}, Aya {seats}");
+            Check(first.HandZone.All(c=>c.Card.Id!="GAME_005") && first.Opponent.HandZone.Count(c=>c.Card.Id=="GAME_005")==1,
+                $"one ordinary Coin for second player, roll {rolled}, Aya {seats}");
         }
     }
     private static void SeededPotion()

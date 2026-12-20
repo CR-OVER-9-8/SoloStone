@@ -47,7 +47,7 @@ internal static class NativeShopLedgerTests
         check(NativeShopPurchase.MaxDeckNativeId == LocalShop.MaxDeckNativeId, "native PMT deck range matches catalogue NativeId bound");
         // Test control's product allowlist is NativeShopPurchase.IsLocalPmtId: every offered kind must fall inside it.
         check(products.Select(p => p.Kind).Distinct().Count() == 9 && products.All(p => NativeShopPurchase.IsLocalPmtId(NativeShopPurchase.PmtId(p))), "every offer inside the reserved PMT ranges");
-        foreach (long outside in new[] { 1900000000L, 1901000000L, 1910000000L, 1920000000L, 1930000000L, 1930000135L, 1940000000L, 1940000135L, 1950000000L, 1950001000L, 1960000000L, 1960200000L, 1899999999L })
+        foreach (long outside in new[] { 1900000000L, 1901000000L, 1910000000L, 1920000000L, 1930000000L, 1930000142L, 1940000000L, 1940000142L, 1950000000L, 1950001000L, 1960000000L, 1960200000L, 1899999999L })
             check(!NativeShopPurchase.IsLocalPmtId(outside), "PMT outside reserved ranges " + outside);
         var badHero = products.First(p => p.Kind == "HeroSkin");
         GameUtils.MissingTranslations.Add(badHero.HeroSkin);

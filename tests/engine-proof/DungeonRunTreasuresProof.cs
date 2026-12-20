@@ -76,13 +76,35 @@ internal static class DungeonRunTreasuresProof
             Check(flag.Player1.AppliedEnchantments?.Any(e => e.Card.Id == "LOOTA_828e2") == true, "Captured Flag: the player enchantment");
         }
 
-        // Cloak of Invisibility: the player's minions are stealthed and stay so after attacking.
-        foreach (Game cloak in Both("LOOTA_832"))
+        // Clone and reload a populated Cloak aura before mutating each board independently.
+        Game cloaked = Fight("LOOTA_832");
+        var yetiUnderCloak = Summon(cloaked.Player1, "CS2_182");
+        var transformed = Summon(cloaked.Player1, "CS2_182");
+        var bossMinion = Summon(cloaked.Player2, "CS2_182");
+        foreach (Game cloak in new[] { cloaked, cloaked.CloneExact(history: true), Reload(cloaked) })
         {
-            var yeti = Summon(cloak.Player1, "CS2_182");
-            Check(yeti.HasStealth, "Cloak of Invisibility: Stealth");
+            var yeti = (Minion)cloak.IdEntityDic[yetiUnderCloak.Id];
+            var other = (Minion)cloak.IdEntityDic[transformed.Id];
+            Check(yeti.HasStealth && other.HasStealth && !((Minion)cloak.IdEntityDic[bossMinion.Id]).HasStealth,
+                "Cloak of Invisibility: populated friendly aura survives cloning and reloading");
             Attack(cloak, yeti, cloak.Player2.Hero);
-            Check(yeti.HasStealth && cloak.Player2.Hero.Damage == 4, "Cloak of Invisibility: permanent Stealth");
+            Check(yeti.HasStealth && cloak.Player2.Hero.Damage == 4, "Cloak of Invisibility: attacking keeps aura Stealth");
+            Check(cloak.Player1.AppliedEnchantments?.Any(e => e.Card.Id == "LOOTA_832e2") == true,
+                "Cloak of Invisibility: the player enchantment");
+
+            Check(Generic.ChangeEntityBlock(cloak.Player1, other, Cards.FromId("CS2_200"), true) == other,
+                "Cloak of Invisibility: transform keeps the entity");
+            cloak.AuraUpdate();
+            Check(other.HasStealth, "Cloak of Invisibility: a transformed minion keeps Stealth");
+            Play(cloak, cloak.Player1, "EX1_332", yeti);
+            Check(yeti.IsSilenced && yeti.HasStealth, "Cloak of Invisibility: a silenced minion keeps aura Stealth");
+
+            new SabberStoneCore.Tasks.SimpleTasks.ControlTask(SabberStoneCore.Tasks.SimpleTasks.EntityType.TARGET)
+                .Process(cloak, cloak.Player2, cloak.Player2.Hero, yeti);
+            cloak.DeathProcessingAndAuraUpdate();
+            Check(yeti.Controller == cloak.Player2 && !yeti.HasStealth,
+                "Cloak of Invisibility: a minion stolen to the boss board loses Stealth");
+            Check(other.HasStealth, "Cloak of Invisibility: the rest of the board keeps Stealth");
         }
         var bare = Summon(plain.Player1, "CS2_182");
         Check(!bare.HasStealth, "no treasure, no Stealth");

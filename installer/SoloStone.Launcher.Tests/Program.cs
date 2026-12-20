@@ -53,6 +53,7 @@ static partial class Program
             if (args.Contains("--policy")) { ClientPolicyTests(temp); Console.WriteLine("PASS " + count + " policy checks"); return 0; }
             // Fast loop for window work: dotnet run -- --gui
             if (args.Contains("--gui")) { GuiTests(); HookTests(temp); GuiBoundaryTests(); Console.WriteLine("PASS " + count + " window checks"); return 0; }
+            if (args.Contains("--save-backups")) { SaveBackupRestoreTests(temp); PortableRestoreTests(temp); LinuxCliOutput(temp); GuiTests(); Console.WriteLine("PASS " + count + " save backup and window checks"); return 0; }
             if (args.Contains("--upgrade")) { ClientUpgradeTests(temp); CoupledTests(temp); Console.WriteLine("PASS " + count + " client upgrade checks"); return 0; }
             ClientUpgradeTests(temp);
             EarlyFailures(temp);

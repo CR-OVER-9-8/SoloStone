@@ -419,6 +419,47 @@ internal static partial class Program
         }
     }
 
+    [GroupProof("native-mugzee-progress", ProofKind.Native)]
+    private static void MugZeeNativeProgress()
+    {
+        foreach (bool enemy in new[] { false, true }) MugZeeNativeProgress(enemy);
+        Console.WriteLine("PASS native Mug'Zee progress on all five minion plays for both viewers");
+    }
+
+    private static void MugZeeNativeProgress(bool enemy)
+    {
+        var deck = new[] { "JAIL_800" };
+        var empty = Array.Empty<string>();
+        var (match, capture) = enemy ? SogStart(empty, deck) : SogStart(deck, empty);
+        SogComplete(match, capture);
+        var game = match.Game;
+        var owner = enemy ? game.Player2 : game.Player1;
+        if (game.CurrentPlayer != owner)
+        {
+            Check(game.Process(EndTurnTask.Any(game.CurrentPlayer)), "start the Mug'Zee owner's turn");
+            SogSendHistory(match, game.PowerHistory.Last);
+        }
+        var zee = owner.HeroPowers.Single(power => power.Card.Id == "JAIL_800hp2");
+        var powerIds = owner.HeroPowers.Select(power => power.Id).ToHashSet();
+        Check(powerIds.Count == 2 && owner == game.CurrentPlayer, "dual-power owner starts the progress fixture");
+        for (int played = 1; played <= 5; played++)
+        {
+            game.PowerHistory.Last.Clear();
+            var minion = Generic.DrawCard(owner, Cards.FromId("CS2_231"));
+            SogSendHistory(match, game.PowerHistory.Last);
+            int packetCount = capture.Packets.Count;
+            Check(game.Process(PlayCardTask.Any(owner, minion)), "play minion for Zee progress");
+            SogSendHistory(match, game.PowerHistory.Last);
+            var rows = capture.HistorySnapshots(packetCount).SelectMany(history => history.List).ToArray();
+            var counters = rows.Where(row => row.HasTagChange && row.TagChange.Entity == zee.Id
+                && row.TagChange.Tag == (int)GameTag.TAG_SCRIPT_DATA_NUM_1).Select(row => row.TagChange.Value);
+            Check(counters.SequenceEqual(new[] { played % 5 }), "wire publishes Zee's mid-turn progress once for play " + played);
+            Check(!rows.Any(row => row.HasPowerStart && row.PowerStart.Type == HistoryBlock.Type.TRIGGER
+                && powerIds.Contains(row.PowerStart.Source)), "progress needs no hero-power trigger block");
+        }
+        capture.SerializeAll();
+    }
+
     private static void SogSkipMulligan()
     {
         // NativeMatch.Start requires mulligans; submit an actual skipped engine opening to the same converter.

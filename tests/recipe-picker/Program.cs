@@ -11,6 +11,17 @@ void Reject(Action action, string label)
     { Check(true, label); return; }
     throw new Exception("FAIL accepted " + label);
 }
+var picker = new object();
+var commit = new NativeRecipePickerCommit();
+commit.MarkSaved(picker, 100);
+commit.OpenDraft(picker, null);
+Check(commit.IsSaved(picker), "delayed Back after a committed picker closes is consumed");
+commit.OpenDraft(picker, new LocalCustomDeck { Id = 100 });
+Check(commit.IsSaved(picker), "repeated Choose is consumed even if the same draft is empty again");
+commit.OpenDraft(picker, new LocalCustomDeck { Id = 101, Cards = new() { "JAIL_397" } });
+Check(commit.IsSaved(picker), "an existing deck does not reset a committed picker");
+commit.OpenDraft(picker, new LocalCustomDeck { Id = 102 });
+Check(!commit.IsSaved(picker), "a new empty draft reuses the picker");
 var failures = new List<Exception>();
 var unavailable = NativeRecipeSafety.OrDefault<List<CollectionManager.TemplateDeck>>(
     () => throw new InvalidOperationException("source engine unavailable"),
@@ -260,9 +271,13 @@ try
         Check(profile.GetDraft(id).SourceRecipeId == recipe.Id, "ordinary editor save retains recipe provenance");
         Reject(() => profile.SaveDeckFromRecipe(recipe.Id, pending, id), "choosing again cannot overwrite an edited deck");
         // Deck Guide on the picker: edits and renames keep the guide (provenance, not a card-list match); a deck hand-built from the same cards has none.
-        profile.SaveDraft(id, "Renamed guide deck", saved.Hero, saved.Cards.Skip(1), saved.SortOrder, saved.Sideboards);
+        var beforeRename = profile.GetDraft(id);
+        profile.SaveDraftCosmetics(id, "Renamed guide deck", null);
+        Reject(() => profile.SaveDraftCosmetics(id, "", null), "blank rename refused");
         Check(profile.GetDraft(id).Name == "Renamed guide deck" && NativeRecipeGuideText.ForSavedDeck(library.Recipes, profile.GetDraft(id)) == recipe,
             "renamed and edited recipe deck keeps its guide");
+        Check(profile.GetDraft(id).CardEntries.Select(row => (row.Id, row.Premium))
+            .SequenceEqual(beforeRename.CardEntries.Select(row => (row.Id, row.Premium))), "rename preserves every recipe slot and version");
         var other = profile.CreateDraft("Other", recipe.Hero);
         Check(NativeRecipeGuideText.ForSavedDeck(library.Recipes, profile.GetDraft(other.Id)) == null, "fresh player-built deck has no guide");
         profile.SaveDraft(other.Id, "Hand built copy", recipe.Hero, pending.Cards, other.SortOrder, pending.Sideboards);

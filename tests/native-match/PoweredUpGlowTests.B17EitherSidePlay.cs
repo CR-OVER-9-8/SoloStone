@@ -50,13 +50,13 @@ internal static partial class PoweredUpGlowTests
         B17HiddenCards();
         var f = new Fixture(); var p = f.Player; var card = f.Draw("JAIL_461");
         var options = PowerOptionsBuilder.AllOptions(f.Game, p.Options());
-        var index = options.PowerOptionList.FindIndex(o => o.MainOption?.EntityId == card.Id);
-        var option = options.PowerOptionList[index];
-        Check(option.SubOptions.Count == 2, "side suboptions advertised");
-        Check(option.SubOptions.Select(o => f.Game.IdEntityDic[o.EntityId].Card.Id)
-            .SequenceEqual(new[] { "JAIL_461a", "JAIL_461b" }), "exported side identities ordered friendly/enemy");
+        var index = options.PowerOptionList.FindIndex(o => o.MainOption?.EntityId == card.Id
+            && o.MainOption.PowerKeyword == EitherSideRules.OpposingPowerKeyword);
+        Check(index >= 0 && options.PowerOptionList[index].SubOptions.Count == 0, "opposing board top-level option");
+        Check(card.ChooseOnePlayables.Select(o => o.Card.Id).SequenceEqual(new[] { "JAIL_461a", "JAIL_461b" }),
+            "engine side identities ordered friendly/enemy");
         var resolve = typeof(NativeMatch).GetMethod("ResolveTask", BindingFlags.Instance | BindingFlags.NonPublic);
-        var task = (PlayCardTask)resolve.Invoke(f.Match, new object[] { options,index,0,1,1 });
+        var task = (PlayCardTask)resolve.Invoke(f.Match, new object[] { options,index,0,-1,1 });
         Check(task.ChooseOne == 2 && task.ZonePosition == 0, "native side and one-based position decoded once");
         f.Process(task);
         Check(card.Controller == p.Opponent && card.Zone == p.Opponent.BoardZone, "destination control projected");

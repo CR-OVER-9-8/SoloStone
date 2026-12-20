@@ -6,7 +6,8 @@ namespace SabberStoneCore.Actions
 {
     public static class EitherSideRules
     {
-        public static bool Supports(Card card) => card[(GameTag)4690] == 1;
+        public const int OpposingPowerKeyword = 4690; // DISGUISED
+        public static bool Supports(Card card) => card[(GameTag)OpposingPowerKeyword] == 1;
         public static Controller Destination(Controller player, int branch) => branch == 2 ? player.Opponent : player;
         public static bool Valid(Controller player, IPlayable source, IPlayable target, int position, int branch)
         {

@@ -43,6 +43,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			int a = Amount;
 			foreach (IPlayable p in IncludeTask.GetEntities(Type, in controller, source, target, stack?.Playables))
 			{
+                if (t == GameTag.FROZEN && a > 0 && p is Character victim && victim.CannotBeFrozen) continue;
                 int oldValue=p[t];
                 using var statGain = Actions.StatGainRules.Begin(p, source);
 				if (t == GameTag.EXHAUSTED)

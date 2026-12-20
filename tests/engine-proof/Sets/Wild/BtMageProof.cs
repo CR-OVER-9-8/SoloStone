@@ -55,10 +55,10 @@ internal static class BtMageProof
             Play(game, staged);
             Check(p.Choice != null && p.Choice.Choices.Count == 3 &&
                 p.Choice.Choices.All(id => game.IdEntityDic[id].Card.Type == CardType.MINION &&
-                    game.IdEntityDic[id].Card.Class == CardClass.MAGE),
+                    SabberStoneCore.Actions.CardClassRules.IsClassCard(game.IdEntityDic[id].Card, CardClass.MAGE)),
                 "Font of Power offers three Mage minions");
             Check(game.Process(ChooseTask.Pick(p, p.Choice.Choices[0])), "the Font of Power choice resolves");
-            Check(p.HandZone.Any(c => c.Card.Type == CardType.MINION && c.Card.Class == CardClass.MAGE),
+            Check(p.HandZone.Any(c => c.Card.Type == CardType.MINION && SabberStoneCore.Actions.CardClassRules.IsClassCard(c.Card, CardClass.MAGE)),
                 "the chosen Mage minion joins the hand");
         });
 
@@ -134,7 +134,7 @@ internal static class BtMageProof
         var q = empty.Player1;
         Play(empty, AddToHand(q, "BT_021"));
         Check(q.Choice == null, "Font of Power with no minions in the deck skips the choice");
-        Check(q.HandZone.Count(c => c.Card.Type == CardType.MINION && c.Card.Class == CardClass.MAGE) == 3,
+        Check(q.HandZone.Count(c => c.Card.Type == CardType.MINION && SabberStoneCore.Actions.CardClassRules.IsClassCard(c.Card, CardClass.MAGE)) == 3,
             "Font of Power with no minions in the deck keeps all three Mage minions");
     }
 

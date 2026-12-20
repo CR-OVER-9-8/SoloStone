@@ -2,13 +2,13 @@ using System.Collections;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Xml.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 
-// The card file must load to exactly what the private XMLs load to: every field of every Card, in order. The base rows listed in
-// `clientRows` of the drift file (facts/drift/<meta>.json) are the exception: they load to what the client export gives (see ClientRowsFromExport).
+// Compare every field of every card against the private XMLs and the reviewed fields from the client export.
 internal static class CardFactsProof
 {
     private const string DataPath = "engine/SabberStoneCore/resources/Data/";
@@ -40,7 +40,8 @@ internal static class CardFactsProof
         }
         TextHashes();
         ReaderRefusesBadInput();
-        Console.WriteLine("PASS card file without a client: embedded file, no XML resource, text hashes, reader refusals");
+        PromotedWildPrintings();
+        Console.WriteLine("PASS card file without a client: embedded file, no XML resource, text hashes, reader refusals, promoted Wild printings");
     }
 
     /// <summary>The comparison with the client's XML files (client tier): the card file must load to exactly what they load to.</summary>
@@ -50,12 +51,16 @@ internal static class CardFactsProof
         var xmlOverlay = ClientOverlay.Read(File.OpenRead(DataPath + "ClientOverlay.xml"));
         var facts = CardFacts.Read(File.OpenRead(FilePath), CardFacts.Meta);
 
-        var baseCards = CardLoader.LoadDefinitions(xmlBase);
+        using var drift = JsonDocument.Parse(File.ReadAllBytes(DriftPath));
+        var export = ClientExport.RequireCards();
+        var xmlRows = xmlBase.Descendants("Entity").Select(CardLoader.ParseEntity).ToArray();
+        ApplyReviewedFieldsFromExport(xmlRows, drift.RootElement, export);
+        var baseCards = xmlRows.Select(row => CardLoader.Build(row, false)).ToArray();
         AddSpellSchools(baseCards);
-        int fromExport = ClientRowsFromExport(baseCards, facts);
+        int fromExport = ClientRowsFromExport(baseCards, facts, drift.RootElement, export);
         var expected = ClientOverlay.AddTo(baseCards, xmlOverlay);
         var actual = ClientOverlay.AddTo(facts.Cards.Select(e => CardLoader.Build(e, false)).ToArray(), facts.Overlay);
-        Check(expected.Length == 8333 + 8173 && actual.Length == expected.Length, "card count " + actual.Length);
+        Check(expected.Length == 8333 + 9118 && actual.Length == expected.Length, "card count " + actual.Length);
         var differences = new List<string>();
         for (int i = 0; i < expected.Length; i++) Compare(expected[i], actual[i], differences);
         CheckEmpty(differences, "base and overlay cards");
@@ -63,11 +68,31 @@ internal static class CardFactsProof
         CompareOverlay(xmlOverlay, facts.Overlay, differences);
         CheckEmpty(differences, "overlay rows");
         ComparatorSeesEveryDifference(xmlOverlay);
+        PromotedWildPrintings();
         Console.WriteLine($"PASS card file: {actual.Length} cards and {facts.Overlay.Cards.Length} overlay rows equal the XML path ({fromExport} base rows the export path), {CardFields.Length} fields each");
     }
 
+    private static void PromotedWildPrintings()
+    {
+        var anubarak = Cards.FromId("AT_036");
+        Check(anubarak.Cost == 8 && anubarak.GetRawRace() == Race.UNDEAD, "AT_036 costs 8 and is Undead");
+        Check(anubarak.Text == "<b>Deathrattle:</b> Summon a 4/4 Nerubian with \"<b>Deathrattle:</b> \nSummon Anub'arak.\"",
+            "AT_036 text describes summoning the Nerubian");
+        var nerubian = Cards.FromId("AT_036t");
+        Check(nerubian.GetRawRace() == Race.UNDEAD && nerubian.Deathrattle, "AT_036t is Undead and has Deathrattle");
+        Check(nerubian.Text == "<b>Deathrattle:</b> Summon Anub'arak.", "AT_036t text describes summoning Anub'arak");
+        Check(Cards.FromId("EX1_085").Cost == 5, "EX1_085 costs 5");
+        var argus = Cards.FromId("EX1_093");
+        Check(argus.ATK == 3 && argus.GetRawRace() == Race.DRAENEI, "EX1_093 has 3 Attack and is Draenei");
+        Check(Cards.FromId("EX1_284").Health == 5, "EX1_284 has 5 Health");
+        Check(Cards.FromId("DS1_184").Rarity == Rarity.RARE, "DS1_184 is Rare");
+        Check(Cards.FromId("GVG_056").Deathrattle, "GVG_056 has Deathrattle");
+        Check(Cards.FromId("UNG_028")[GameTag.QUEST_PROGRESS_TOTAL] == 8, "UNG_028 requires 8 spells");
+        Check(Cards.FromId("UNG_942")[GameTag.QUEST_PROGRESS_TOTAL] == 8, "UNG_942 requires 8 Murlocs");
+    }
+
     /// <summary>The generator's one input besides the XMLs (private/tools/gen_card_facts.py): the base rows come from a card build that
-    /// predates spell schools, so a base row without tag 1635 takes the client export's school. Nothing else is taken from the export.</summary>
+    /// predates spell schools, so a base row without tag 1635 takes the client export's school.</summary>
     private static void AddSpellSchools(Card[] baseCards)
     {
         var export = ClientExport.RequireCards();
@@ -84,19 +109,58 @@ internal static class CardFactsProof
         Check(added == 579, "the export adds a spell school to 579 base rows: " + added);
     }
 
+    // On partial promotions, the allowlist names the fields still held. Compare
+    // the reviewed text and printed stats to retail and all other fields to XML.
+    private static void ApplyReviewedFieldsFromExport(CardFacts.Entity[] rows, JsonElement drift,
+        IReadOnlyDictionary<string, JsonElement> export)
+    {
+        var held = drift.GetProperty("allowlist").EnumerateArray().ToDictionary(
+            row => row.GetProperty("id").GetString(),
+            row => row.GetProperty("fields").EnumerateArray().Select(field => field.GetString()).ToHashSet());
+        var stats = new[] { GameTag.COST, GameTag.ATK, GameTag.HEALTH };
+        foreach (var row in rows)
+        {
+            if (!held.TryGetValue(row.Id, out var fields) || !export.TryGetValue(row.Id, out var current)) continue;
+            var tags = row.Tags.ToList();
+            var currentTags = current.GetProperty("tags");
+            void Set(GameTag tag, TagValue value)
+            {
+                tags.RemoveAll(entry => entry.GameTag == tag);
+                tags.Add(new Tag(tag, value));
+            }
+            foreach (GameTag tag in stats)
+            {
+                string key = ((int)tag).ToString();
+                if (fields.Contains("tag:" + key)) continue;
+                int value = currentTags.TryGetProperty(key, out var property) ? property.GetInt32() : 0;
+                if (tag == GameTag.HEALTH && current.GetProperty("cardType").GetString() == "WEAPON"
+                    && !currentTags.TryGetProperty(((int)GameTag.DURABILITY).ToString(), out _)) value = 0;
+                var existing = tags.FirstOrDefault(entry => entry.GameTag == tag);
+                int currentValue = existing.GameTag == tag ? (int)existing.TagValue : 0;
+                if (currentValue == value) continue;
+                if (value == 0) tags.RemoveAll(entry => entry.GameTag == tag);
+                else Set(tag, value);
+            }
+            string text = current.GetProperty("text").GetString();
+            var existingText = tags.FirstOrDefault(entry => entry.GameTag == GameTag.CARDTEXT);
+            string currentText = existingText.GameTag == GameTag.CARDTEXT ? (string)existingText.TagValue : null;
+            if (!fields.Contains("text") && !string.IsNullOrEmpty(text) && currentText != text)
+                Set(GameTag.CARDTEXT, text);
+            if (!tags.SequenceEqual(row.Tags)) row.Tags = tags.OrderBy(entry => (int)entry.GameTag).ToArray();
+        }
+    }
+
     /// <summary>The base rows named in the drift file's clientRows are built from the client export, not from the XML (the generator's
     /// rule, private/tools/card_drift.py build_client_row): the export's integer tags without zeros and without CARD_SET, a weapon's
     /// tag 45 as DURABILITY when the export has no 187, plus the XML row's own CARD_SET, sorted by tag number; name and text when non-empty;
     /// referenced tags without zeros, sorted. The expected card for each such id is rebuilt here from the export, independently of the
     /// generator, and the XML card is replaced by it. Returns how many.</summary>
-    private static int ClientRowsFromExport(Card[] baseCards, CardFacts.Document facts)
+    private static int ClientRowsFromExport(Card[] baseCards, CardFacts.Document facts, JsonElement root,
+        IReadOnlyDictionary<string, JsonElement> export)
     {
-        using var drift = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(DriftPath));
-        var root = drift.RootElement;
         Check(root.GetProperty("meta").GetString() == CardFacts.Meta && root.GetProperty("exportSha256").GetString() == facts.Overlay.ExportSha256,
             "the drift file belongs to this card file");
         var ids = root.GetProperty("clientRows").EnumerateArray().Select(e => e.GetString()).ToList();
-        var export = ClientExport.RequireCards();
         var overlayIds = new HashSet<string>(facts.Overlay.Cards.Select(d => d.CardId));
         foreach (string id in ids)
         {
@@ -199,7 +263,7 @@ internal static class CardFactsProof
             Check(hash.GetString() == actual, "text hash: " + row.GetProperty("id").GetString());
             hashed++;
         }
-        Check(hashed == 6914 + 8181, "text hash count " + hashed);
+        Check(hashed == 6915 + 9126, "text hash count " + hashed);
     }
 
     // Guard against a comparison that cannot fail: each mutation must be seen.

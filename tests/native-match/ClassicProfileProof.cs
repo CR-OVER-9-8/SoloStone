@@ -11,8 +11,179 @@ internal static partial class Program
     private static void ClassicProfileProof()
     {
         var temp = Directory.CreateTempSubdirectory("classic-profile-");
-        try { VerifyClassicProfile(Path.Combine(temp.FullName, "save.xml")); }
+        try {
+            VerifyClassicProfile(Path.Combine(temp.FullName, "save.xml"));
+            ClassicMirroredOwnership(Path.Combine(temp.FullName, "mirrored.xml"));
+        }
         finally { temp.Delete(true); }
+    }
+
+    private static void Dec20ClassicProfile()
+    {
+        using var temp = new TemporaryClassicDirectory();
+        var pool = new[] { "CS2_118", "CS2_119", "CS2_120", "CS2_121", "CS2_125", "CS2_131", "CS2_168",
+            "CS2_171", "CS2_172", "CS2_179", "CS2_182", "CS2_200", "CS2_201", "CS2_231", "CS2_222" };
+        var collectible = pool.Select(id => (Id: id, Rarity: Rarity.FREE))
+            .Concat(new[] { "EX1_561", "EX1_012", "EX1_298", "EX1_016", "NEW1_030", "EX1_110" }
+                .Select(id => (Id: id, Rarity: Rarity.LEGENDARY)))
+            .Concat(new[] { "EX1_005", "EX1_564", "NEW1_021", "EX1_002" }.Select(id => (Id: id, Rarity: Rarity.EPIC)))
+            .Concat(new[] { "NEW1_019", "EX1_284", "NEW1_020", "EX1_055" }.Select(id => (Id: id, Rarity: Rarity.RARE)))
+            .Concat(new[] { "EX1_029", "EX1_008", "EX1_096", "EX1_011" }.Select(id => (Id: id, Rarity: Rarity.COMMON)))
+            .ToArray();
+        var fixture = new SabberStoneCore.Loader.InstalledClassicDefinitions();
+        for (int i = 0; i < 503; i++)
+        {
+            string id = i < collectible.Length ? "VAN_" + collectible[i].Id : i == 502 ? "VAN_EX1_tk9" : "VAN_fixture_" + i;
+            int dbf = i + 990000;
+            fixture.AddCard(dbf, id, id, "");
+            fixture.AddTag(dbf, (int)GameTag.COLLECTIBLE, i < 382 ? 1 : 0, false);
+            fixture.AddTag(dbf, (int)GameTag.CARDTYPE, (int)CardType.MINION, false);
+            fixture.AddTag(dbf, (int)GameTag.CLASS, (int)CardClass.NEUTRAL, false);
+            fixture.AddTag(dbf, (int)GameTag.RARITY, (int)(i < collectible.Length ? collectible[i].Rarity : Rarity.COMMON), false);
+            fixture.AddTag(dbf, (int)GameTag.HEALTH, 3, false);
+            fixture.AddTag(dbf, (int)GameTag.COST, 2, false);
+        }
+        fixture.Install();
+        var failures = new System.Collections.Generic.List<Exception>();
+        foreach (Action proof in new Action[] {
+            () => ClassicMirroredOwnership(Path.Combine(temp.Path, "mirror.xml")),
+            () => ClassicLegendCardBack(Path.Combine(temp.Path, "legend.xml"))
+        })
+            try { proof(); } catch (Exception error) { failures.Add(error); }
+        if (failures.Count > 0) throw new AggregateException(failures);
+        Console.WriteLine("PASS Classic mirrored ownership and Classic Legend card-back repair");
+    }
+
+    private sealed class TemporaryClassicDirectory : IDisposable
+    {
+        private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("classic-regression-");
+        public string Path => directory.FullName;
+        public void Dispose() => directory.Delete(true);
+    }
+
+    private static void ClassicLegendCardBack(string path)
+    {
+        int back = LocalShop.LadderExclusiveCardBacks["Legend"];
+        var deck = LocalDecks.ClassicStarters[0];
+        bool granted;
+        using (var profile = new LocalProfile(path))
+        {
+            profile.SetGrindTier(GrindTiers.Relaxed6xId);
+            LocalMatchRecord result = null;
+            while (!profile.ClassicLadder.LegendReached)
+            {
+                var match = profile.Begin(deck.Id, deck.Id, profile.ClassicRankedHistory.Count, null, null, null, CasualRules.ClassicRanked);
+                result = profile.Settle(match.Id, "Won", 12, false);
+                profile.AcknowledgeRewardPresentation(match.Id);
+            }
+            granted = profile.OwnsCardBack(back) && result.TierRewards.Single(r => r.MilestoneId == "classic-legend")
+                .Grants.Any(g => g.Kind == LocalTierGrantKind.CardBack && g.Ref == back.ToString());
+        }
+        var save = XDocument.Load(path);
+        save.Root.Element("OwnedCardBacks").Elements().Where(e => e.Value == back.ToString()).Remove();
+        save.Descendants("LocalTierGrant").Where(e => e.Element("Ref")?.Value == back.ToString()
+            && e.Element("Kind")?.Value == "CardBack").Remove();
+        save.Save(path);
+        using var reopened = new LocalProfile(path);
+        Check(granted && reopened.OwnsCardBack(back)
+            && XDocument.Load(path).Root.Element("OwnedCardBacks").Elements().Count(e => e.Value == back.ToString()) == 1,
+            "Classic Legend grants the card back on promotion and restores it once on old-save load");
+    }
+
+    private static void ClassicMirroredOwnership(string path)
+    {
+        const string classic = "VAN_EX1_561", legacy = "EX1_561";
+        using var profile = new LocalProfile(path, new ProfileOptions { InfiniteDust = true });
+        var ledger = new LocalCraftingLedger(profile);
+        Check(ledger.CommitBatch(classic, CraftDirection.Craft, 1, 0).Ok, "craft Classic Alexstrasza on its VAN ID");
+        Check(profile.OwnedCount(legacy) == 1, "Classic Alexstrasza owns the Legacy printing");
+        Check(!ledger.CommitBatch(legacy, CraftDirection.Craft, 1, 1).Ok, "mirrored Legendary already fills the craft limit");
+        Check(ledger.CommitBatch(legacy, CraftDirection.Disenchant, 1, 1).Ok
+            && profile.OwnedCount(classic) == 0 && profile.OwnedCount(legacy) == 0,
+            "disenchant from Legacy removes the same Classic copy");
+        Check(!ledger.CommitBatch(classic, CraftDirection.Disenchant, 1, 0).Ok, "shared copy cannot be sold twice");
+        Check(ledger.CommitBatch(legacy, CraftDirection.Craft, 1, 0).Ok && profile.OwnedCount(classic) == 1,
+            "Legacy Alexstrasza owns the Classic printing");
+        Check(!ledger.PlanMassDisenchant().Ok && profile.StoredOwnedCount(classic, 0) == 0,
+            "mirrored ownership creates no durable duplicate and no mass disenchant dust");
+        Check(LocalCrafting.CommitUpgrade(profile, classic, 1, 1, 0).Ok
+            && profile.OwnedCount(legacy, 1) == 1 && profile.OwnedCount(classic, 1) == 1
+            && profile.OwnedCount(legacy) == 0 && profile.OwnedCount(classic) == 0,
+            "upgrading from Classic consumes one shared Normal copy and mirrors the Golden copy");
+        Check(LocalCrafting.CommitPremiumBatch(profile, classic, 1, CraftDirection.Disenchant, 1, 1).Ok
+            && profile.OwnedCount(legacy, 1) == 0 && profile.OwnedCount(classic, 1) == 0,
+            "Golden sale removes both views of the same copy");
+    }
+
+    private static void ClassicEditorSession(string path)
+    {
+        Check(!NativeUIProbe.CanFilterClassicDeck(null), "no Classic set in the mixed collection tray");
+        foreach (var hero in LocalDecks.PlayerHeroes)
+        {
+            var candidate = new CollectionDeck { HeroCardID = hero, FormatType = PegasusShared.FormatType.FT_CLASSIC };
+            Check(NativeUIProbe.CanFilterClassicDeck(candidate) == (hero != "HERO_10" && hero != "HERO_11"),
+                "Classic filter follows the original classes " + hero);
+            candidate.FormatType = PegasusShared.FormatType.FT_WILD;
+            Check(!NativeUIProbe.CanFilterClassicDeck(candidate), "Wild never shows the Classic row " + hero);
+        }
+
+        var mage = LocalDecks.ClassicStarters.Single(d => d.Hero == "HERO_08");
+        long id;
+        using (var profile = new LocalProfile(path))
+        {
+            var draft = profile.CreateDraft("Custom Mage", mage.Hero, LocalProfile.ClassicFormat);
+            id = draft.Id;
+            var header = NativeUIProbe.ExpectedHeader(id,
+                LocalProfile.LedgerDeck(draft.Name, draft.Hero, draft.Cards, draft.Sideboards, false, draft.Format), draft.Name, 0);
+            var working = DeckCosmeticsSaveTests.FromHeader(header);
+            var prior = DeckCosmeticsSaveTests.FromHeader(header);
+            foreach (var group in mage.CardIds.GroupBy(card => card))
+            {
+                var slot = new CollectionDeckSlot { CardID = group.Key, Owned = true };
+                slot.SetSlotCount(group.Count(), TAG_PREMIUM.NORMAL);
+                working.GetSlots().Add(slot);
+            }
+            Check(NativeUIProbe.LocalDeckFormat == PegasusShared.FormatType.FT_STANDARD,
+                "Play still points at Standard while editing the Classic deck");
+            foreach (string name in new[] { "Freeze Mage", "冰法" })
+            {
+                working.Name = name;
+                typeof(CollectionDeck).GetField("m_isSavingNameChanges",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(working, true);
+                Check(working.IsSavingChanges(), "pending native name validation blocks exit");
+                NativeUIProbe.Profile = profile;
+                NativeUIProbe.active = true;
+                try
+                {
+                    Check(!NativeUIProbe.LocalDeckRename(working) && !working.IsSavingChanges()
+                        && prior.Name == profile.GetDraft(id).Name, "name stays on the working copy until Done");
+                }
+                finally { NativeUIProbe.active = false; NativeUIProbe.Profile = null; }
+                // #639: a rename-only Done goes through the name-only path and never touches the saved cards.
+                LocalCustomDeck saved;
+                if (NativeUIProbe.IsNameOnlyDraftSave(working, prior))
+                {
+                    Check(name == "冰法", "only the second save is a rename-only Done");
+                    NativeUIProbe.CommitLocalDraftName(profile, profile.GetDraft(id), name);
+                    saved = profile.GetDraft(id);
+                    Check(saved.Name == name && NativeUIProbe.SameDeckIds(saved.Cards, mage.CardIds),
+                        "the name-only save keeps the Classic cards");
+                }
+                else
+                {
+                    Check(name == "Freeze Mage", "the first save adds the Classic cards");
+                    saved = NativeUIProbe.CommitLocalDraft(profile, working, prior);
+                }
+                NativeUIProbe.ProjectSavedDraft(saved, working, prior, header, 0);
+                Check(saved.Format == LocalProfile.ClassicFormat && saved.Name == name && prior.Name == name
+                    && header.Name == name && header.FormatType == PegasusShared.FormatType.FT_CLASSIC
+                    && prior.FormatType == header.FormatType && NativeUIProbe.SameDeckIds(saved.Cards, mage.CardIds),
+                    "Done projects Classic cards and name for both card edits and rename-only saves");
+            }
+        }
+        using var reloaded = new LocalProfile(path);
+        Check(reloaded.GetDraft(id).Name == "冰法" && reloaded.GetDraft(id).Format == LocalProfile.ClassicFormat
+            && reloaded.IsDeckComplete(id), "custom Classic deck survives exit and reload in Standard");
     }
 
     private static void ClassicRulesAcrossLocales()
@@ -162,6 +333,7 @@ internal static partial class Program
         Check(NativeUIProjection.DisplayableSetIds(Array.Empty<int>(), Array.Empty<LocalCardCount>()).Contains(1646),
             "Classic collection set remains available with no owned cards");
         var starter = starters.First(d => d.Hero == "HERO_08");
+        ClassicEditorSession(Path.Combine(Path.GetDirectoryName(path), "classic-editor.xml"));
         var combined = NativeUIProjection.PlayerLoanerKeys.Concat(starters.Select(d => d.Id)).ToList();
         var ordered = NativeUIProjection.ExpectedNativeSortOrders(Array.Empty<System.Collections.Generic.KeyValuePair<long,long>>(), combined);
         Check(ordered.Values.Distinct().Count() == combined.Count && !NativeUIProjection.IsDisabledFormatMode("CLASSIC")
@@ -289,6 +461,10 @@ internal static partial class Program
             var tiers = p.ClassicRankedHistory.SelectMany(m => m.TierRewards).ToList();
             Check(tiers.Count > 1 && tiers.Count == tiers.Select(t => t.MilestoneId).Distinct().Count() &&
                 tiers.All(t => t.Grants.Any(g => g.Ref == FairPackRules.Classic)), "Classic tier grants");
+            int legendBack = LocalShop.LadderExclusiveCardBacks["Legend"];
+            Check(p.OwnsCardBack(legendBack) && tiers.Single(t => t.MilestoneId == "classic-legend").Grants
+                .Any(g => g.Kind == LocalTierGrantKind.CardBack && g.Ref == legendBack.ToString()),
+                "Classic Legend grants and presents the Legend card back");
             classicStars = p.ClassicLadder.StarIndex;
             var standardAgain = p.Begin("mage", "priest", i);
             p.Settle(standardAgain.Id, "Lost", 12, false);

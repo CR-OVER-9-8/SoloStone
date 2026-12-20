@@ -359,6 +359,9 @@ public static class CasualProfiles
         }
         int budget = emotes == null ? 3 : emotes.Budget + 1;
         double gap = emotes == null ? 6 : emotes.MinGapMilliseconds / 1000;
-        return new EmoteProfile(budget, gap, rules.ToArray());
+        // Carry the archetype's reply cap and pacing through (#575); the convenience constructor would reset them to defaults.
+        int replyCap = emotes?.ReplyCap ?? (rules.Any(r => r.Trigger == NpcReaction.ReplyToHumanEmote) ? 4 : 0);
+        double replyGap = emotes == null ? 2.5 : emotes.ReplyGapMilliseconds / 1000.0;
+        return new EmoteProfile(budget, gap, replyCap, replyGap, rules.ToArray());
     }
 }

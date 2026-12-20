@@ -8,7 +8,9 @@ using EngineCard = SabberStoneCore.Model.Card;
 
 public static class LocalCardCatalog
 {
-    public const int CurrentPoolVersion = 2;
+    private const int V2PoolVersion = 2;
+    public const int CurrentPoolVersion = V2PoolVersion;
+    internal const int BonusPoolVersion = V2PoolVersion;
     public const string LegacyCatalogHash = "8ab20c076391d6604f4c10216035f2b1fd2670f4cfdd0024f2cb766648dfac82";
     public const string CurrentCatalogHash = "580afabfbfd1a29424af55c8b4f0974785710a9b184f634aac81a887a673e870";
     public const string LegacyPoolHash = "86153fd3ef37378239324d7523851af458457bbb01f42b2f31301dcce5192111";
@@ -32,7 +34,7 @@ public static class LocalCardCatalog
     private const string LegacyV4StarterManifest =
         "CS1_112:2 CS1_130:2 CS2_004:2 CS2_022:2 CS2_023:2 CS2_024:2 CS2_026:2 CS2_027:2 CS2_029:2 CS2_032:2 CS2_033:2 CS2_087:2 CS2_088:2 CS2_089:2 CS2_091:2 CS2_092:2 CS2_093:2 CS2_094:2 CS2_097:2 CS2_106:2 CS2_108:2 CS2_112:2 CS2_114:2 CS2_179:2 CS2_181:2 CS2_182:2 CS2_200:2 CS2_222:2 CS2_234:2 CS2_235:2 CS2_236:2 DS1_055:2 EX1_007:2 EX1_015:2 EX1_019:2 EX1_066:2 EX1_091:2 EX1_284:2 EX1_335:2 EX1_360:2 EX1_371:2 EX1_400:2 EX1_402:2 EX1_556:2 EX1_603:2 EX1_606:2 EX1_608:2 EX1_622:2 NEW1_011:2 NEW1_012:2";
 
-    private const string CurrentPoolIdManifest =
+    private const string V2PoolIdManifest =
         "CS1_069 CS1_129 CS2_028 CS2_031 CS2_104 CS2_117 CS2_146 CS2_151 CS2_161 CS2_169 CS2_181 CS2_188 CS2_203 CS2_221 CS2_227 CS2_231 EX1_001 EX1_002 EX1_004 EX1_005 EX1_006 EX1_007 EX1_008 EX1_009 EX1_010 EX1_012 EX1_014 EX1_016 EX1_017 EX1_020 EX1_021 EX1_023 EX1_028 EX1_029 EX1_032 EX1_033 EX1_043 EX1_044 EX1_045 EX1_046 EX1_048 EX1_049 EX1_055 EX1_057 EX1_058 EX1_059 EX1_067 EX1_076 EX1_080 EX1_082 EX1_083 EX1_085 EX1_089 EX1_091 EX1_093 EX1_095 EX1_096 EX1_097 EX1_100 EX1_102 EX1_103 EX1_105 EX1_110 EX1_116 EX1_130 EX1_132 EX1_136 EX1_162 EX1_170 EX1_179 EX1_184 EX1_186 EX1_187 EX1_190 EX1_249 EX1_274 EX1_275 EX1_279 EX1_283 EX1_284 EX1_287 EX1_289 EX1_294 EX1_298 EX1_332 EX1_334 EX1_335 EX1_339 EX1_341 EX1_345 EX1_350 EX1_354 EX1_355 EX1_362 EX1_363 EX1_365 EX1_366 EX1_379 EX1_382 EX1_383 EX1_384 EX1_390 EX1_391 EX1_392 EX1_393 EX1_396 EX1_398 EX1_402 EX1_405 EX1_407 EX1_408 EX1_409 EX1_410 EX1_411 EX1_412 EX1_414 EX1_507 EX1_509 EX1_556 EX1_557 EX1_558 EX1_559 EX1_560 EX1_561 EX1_562 EX1_563 EX1_564 EX1_572 EX1_583 EX1_584 EX1_586 EX1_590 EX1_591 EX1_594 EX1_595 EX1_597 EX1_603 EX1_604 EX1_607 EX1_608 EX1_612 EX1_616 EX1_619 EX1_621 EX1_623 EX1_624 EX1_625 EX1_626 NEW1_012 NEW1_017 NEW1_018 NEW1_019 NEW1_020 NEW1_021 NEW1_022 NEW1_023 NEW1_024 NEW1_025 NEW1_026 NEW1_027 NEW1_029 NEW1_030 NEW1_036 NEW1_037 NEW1_038 NEW1_040 NEW1_041 tt_004 tt_010";
 
     private const string SupplementalIdManifest =
@@ -144,12 +146,12 @@ public static class LocalCardCatalog
         .Where(card => card.Rarity != Rarity.FREE && LegacyV4.All(old => old.Id != card.Id))
         .Select(card => card.Id).ToArray());
     private static readonly IReadOnlyList<EngineCard> LegacyPool = Resolve(LegacyPoolIdManifest);
-    private static readonly IReadOnlyList<EngineCard> CurrentPool = Resolve(CurrentPoolIdManifest);
+    private static readonly IReadOnlyList<EngineCard> V2Pool = Resolve(V2PoolIdManifest);
 
     static LocalCardCatalog()
     {
         if (LegacyV4.Count != 79 || LegacyV4Starter.Count != 50 || Current.Count != 252 || NewBasicIds.Count != 43 || NewClassicIds.Count != 130
-            || LegacyPool.Count != 39 || CurrentPool.Count != 169 || SupplementalGeneratedIds.Count != 75
+            || LegacyPool.Count != 39 || V2Pool.Count != 169 || SupplementalGeneratedIds.Count != 75
             || LegacyGeneratedPublicIds.Count != 5)
             throw new InvalidOperationException("Local card manifest count mismatch.");
         if (Current.Select(card => card.Id).Distinct(StringComparer.Ordinal).Count() != Current.Count
@@ -162,7 +164,7 @@ public static class LocalCardCatalog
         if (NewBasicIds.Any(id => {
             EngineCard card = Current.Single(candidate => candidate.Id == id);
             return card.Set != CardSet.CORE || card.Rarity != Rarity.FREE;
-        }) || CurrentPool.Any(card => card.Rarity == Rarity.FREE) || QuarantinedIds.Any(id => Current.Any(card => card.Id == id)))
+        }) || V2Pool.Any(card => card.Rarity == Rarity.FREE) || QuarantinedIds.Any(id => Current.Any(card => card.Id == id)))
             throw new InvalidOperationException("Local card policy manifest mismatch.");
         if (LegacyGeneratedPublicIds.Any(id => {
             EngineCard card = Cards.FromId(id);
@@ -179,10 +181,15 @@ public static class LocalCardCatalog
         .All(group => group.Count() <= group.Min(id => LocalCoreProgression.ById.TryGetValue(id, out var core)
             ? core.Copies : (Cards.FromId(id).Rarity == Rarity.LEGENDARY ? 1 : 2)));
 
+    private static readonly HashSet<string> historicalBonusCardIds =
+        new HashSet<string>(Ids(V2PoolIdManifest), StringComparer.Ordinal);
+
+    internal static bool IsHistoricalBonusCard(string id) => historicalBonusCardIds.Contains(id);
+
     public static IReadOnlyList<EngineCard> PackPool(int version)
     {
         if (version == 1) return LegacyPool;
-        if (version == CurrentPoolVersion) return CurrentPool;
+        if (version == V2PoolVersion) return V2Pool;
         throw new ArgumentOutOfRangeException(nameof(version), "Unknown local pack pool version.");
     }
 

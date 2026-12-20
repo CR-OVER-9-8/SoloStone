@@ -633,7 +633,18 @@ internal static partial class Program
                 FlushFieldHistory(match);
                 var generated = owner.DeckZone.Where(c => !before.Contains(c.Id)).ToArray();
                 Check(generated.Length == recipe.Count, recipe.Source + " real battlecry shuffles");
-                AssertFreshHiddenFlights(History(capture, cursor), generated, 1, recipe.Source + "/bot=" + bot);
+                var entries = History(capture, cursor);
+                if (recipe.Source == "UNG_920t1")
+                {
+                    var generatedIds = generated.Select(card => card.Id).ToHashSet();
+                    var fulls = entries.Where(row => row.HasFullEntity && generatedIds.Contains(row.FullEntity.Entity)).ToArray();
+                    Check(fulls.Length == recipe.Count && fulls.All(row => string.IsNullOrEmpty(row.FullEntity.Name)
+                        && TagValue(row.FullEntity.Tags, GameTag.ZONE) == (int)EngineZone.DECK)
+                        && !entries.Any(row => row.HasSubSpellStart && row.SubSpellStart.SpellPrefabGuid == GeneratedShufflePrefab),
+                        "Carnassa creates anonymous Raptors in DECK without the extra shuffle cue");
+                    CheckPlayAdmission(capture, "Queen Carnassa");
+                }
+                else AssertFreshHiddenFlights(entries, generated, 1, recipe.Source + "/bot=" + bot);
                 AssertGeneratedShuffleAdmission(capture); capture.SerializeAll();
             }
             var (sog, sogCapture) = SogStart(bot ? Array.Empty<string>() : new[] { "JAIL_384", "EX1_012" },

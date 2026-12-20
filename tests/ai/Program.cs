@@ -39,7 +39,8 @@ static List<PlayerTask> CardOrEnd(Game game, IPlayable card) => game.Player1.Opt
     task.PlayerTaskType == PlayerTaskType.END_TURN || task.Source?.Id == card.Id).ToList();
 static PlayerTask ChooseCard(Game game, IPlayable card) => LocalBot.Choose(CardOrEnd(game, card));
 
-// The fallback pilot used to alternate Bloodpetal and Seedling until the turn budget expired.
+// Stormbrewer's lethal pre-hit spends its attack (#434), preventing any Bloodpetal/Seedling loop;
+// on a subsequent attack, the fallback pilot still avoids restoring an untaunted Bloodpetal.
 static (Game Game, Minion Brewer, Minion Seedling) StormbrewerFixture()
 {
     var loop = DriverTests.Fixture();
@@ -50,7 +51,10 @@ static (Game Game, Minion Brewer, Minion Seedling) StormbrewerFixture()
     var attack = owner.Options().Single(t => t.Source == brewer && t.Target == flower);
     Check(loop.Process(attack), "Stormbrewer attacks Bloodpetal");
     var seedling = loop.Player2.BoardZone.GetAll().Single(m => m.Card.Id == "TLC_234t");
-    Check(brewer.NumAttacksThisTurn == 0, "pre-hit on Bloodpetal leaves Stormbrewer's attack available");
+    Check(brewer.NumAttacksThisTurn == 1 && !owner.Options().Any(t => t.Source == brewer),
+        "lethal pre-hit on Bloodpetal spends Stormbrewer's attack (#434)");
+    brewer.NumAttacksThisTurn = 0;
+    brewer.IsExhausted = false;
     return (loop, brewer, seedling);
 }
 {
@@ -60,16 +64,17 @@ static (Game Game, Minion Brewer, Minion Seedling) StormbrewerFixture()
 
     var (loop, brewer, seedling) = StormbrewerFixture();
     Check(ChooseAttack(loop, brewer, seedling).PlayerTaskType == PlayerTaskType.END_TURN,
-        "avoid restoring Bloodpetal with a free pre-hit");
+        "avoid restoring Bloodpetal on a wasted pre-hit");
 
+    brewer.HasWindfury = true;
     seedling.HasTaunt = true;
     loop.Player2.Hero.Damage = loop.Player2.Hero.BaseHealth - brewer.AttackDamage;
     var clearTaunt = LocalBot.Choose(loop.Player1.Options());
     Check(clearTaunt.Source == brewer && clearTaunt.Target == seedling && loop.Process(clearTaunt),
         "Stormbrewer clears the Taunted Seedling");
     var flower = loop.Player2.BoardZone.GetAll().Single();
-    Check(flower.Card.Id == "TLC_234" && !flower.HasTaunt && brewer.NumAttacksThisTurn == 0,
-        "the free pre-hit restores untaunted Bloodpetal and preserves the attack");
+    Check(flower.Card.Id == "TLC_234" && !flower.HasTaunt && brewer.NumAttacksThisTurn == 1,
+        "lethal pre-hit restores untaunted Bloodpetal and spends one Windfury attack");
     var lethal = LocalBot.Choose(loop.Player1.Options());
     Check(lethal.Source == brewer && lethal.Target == loop.Player2.Hero && loop.Process(lethal)
         && loop.Player1.PlayState == PlayState.WON, "Stormbrewer attacks face for lethal after clearing Taunt");

@@ -558,7 +558,7 @@ internal static class WildY0bM1CProof
             End(g);
             Core2026Proof.Check(theirs.Damage == 2 && garg.Damage == 0, "and not at mine; mine heals at mine");
         });
-        WildSetsProof.Held("FP1_028", "37.0 Undead type and localized text pending", (g, p, id) => {
+        WildSetsProof.Held("FP1_028", "37.0 Undead type held pending Wild pool review", (g, p, id) => {
             var opp = p.Opponent; var card = Cards.FromId(id);
             Core2026Proof.Check(card.Cost == 1 && card.ATK == 1 && card.Health == 2, "Undertaker is a 1-mana 1/2");
             var under = Summon(p, id);

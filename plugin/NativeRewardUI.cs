@@ -165,6 +165,16 @@ internal static class NativeRewardUI
     {
         if (!__runOriginal) return false;
         if (NativeAchievementToast.Active || NativeResultsUI.BlocksEscape) { __result = true; return false; }
+        // In the picker Escape normally opens the game menu. Give an open season reveal
+        // the same priority as match rewards, and let its own Done/Next handle the click.
+        if (NativeCashInRank.ShowingSeasonBoxes)
+        {
+            var boxes = RewardBoxesDisplay.Get();
+            if ((bool)AccessTools.Field(typeof(RewardBoxesDisplay), "m_doneButtonFinishedShown").GetValue(boxes)
+                && boxes.m_DoneButton.m_button.activeSelf) boxes.m_DoneButton.TriggerRelease();
+            __result = true;
+            return false;
+        }
         // Deck Guide pages: with no dialog up between two pages Escape must not open the Game Menu over the picker.
         if (NativeDeckPickerGuide.Open) { __result = true; return false; }
         // #57 Escape over the welcome reward scroll dismisses it (its own Hide); while it loads Escape does nothing.
@@ -614,6 +624,10 @@ internal static class NativeRewardUI
         foreach (LocalRewardItem item in summary.Items)
             result.Add(item.Kind == LocalRewardKind.Gold ? (RewardData)new GoldRewardData(item.Amount)
                 : item.Kind == LocalRewardKind.Dust ? new ArcaneDustRewardData(item.Amount)
+                // #602 bonus drop: a card or hero skin shows as the client's card reward, a card back as its own reward.
+                : item.Kind == LocalRewardKind.Card || item.Kind == LocalRewardKind.HeroSkin
+                    ? (RewardData)NativeClientApi.CardReward(item.CardId, TAG_PREMIUM.NORMAL, item.Amount)
+                : item.Kind == LocalRewardKind.CardBack ? (RewardData)new CardBackRewardData(item.CardBackId.Value)
                 : new BoosterPackRewardData(LocalRewardSafety.BoosterId(rewardVersion, item.PackType,
                     FairPackRules.NativeBoosterId, BoosterActorAvailable), item.Amount));
         return result;
@@ -1199,6 +1213,13 @@ internal static class NativeRewardUI
 
     private static bool BeforeRewardNavigateBack(RewardBoxesDisplay __instance, ref bool __result)
     {
+        // Escape invokes navigation directly, bypassing Done's fade and completion callback.
+        // On the last page use the same idempotent fade for both dismissal paths.
+        if (RewardBoxesDisplay.Get() == __instance && NativeCashInRank.ShowingSeasonBoxes)
+        {
+            Required(typeof(RewardBoxesDisplay), "FadeFullscreenEffectsOut").Invoke(__instance, null);
+            return true;
+        }
         if (__instance != display) return true;
         if (phase == LocalRewardPhase.Closing) { __result = true; return false; }
         int complete = (1 << rewards.Count) - 1;
@@ -1226,7 +1247,8 @@ internal static class NativeRewardUI
 
     private static bool SuppressOwnedArenaNarrative(ref bool __result)
     {
-        if (!LocalRewardPresentation.SuppressArenaNarrative(display != null, RewardBoxesDisplay.Get() == display, phase)) return true;
+        if (!NativeCashInRank.ShowingSeasonBoxes
+            && !LocalRewardPresentation.SuppressArenaNarrative(display != null, RewardBoxesDisplay.Get() == display, phase)) return true;
         narrativeSuppressions++;
         __result = false;
         return false;
@@ -1251,7 +1273,6 @@ internal static class NativeRewardUI
 
     private static void CompleteAfterFade(string expectedMatchId, int expectedGeneration, RewardBoxesDisplay expectedDisplay)
     {
-        int complete = (1 << rewards.Count) - 1;
         if (!LocalRewardPresentation.CanAcknowledge(expectedMatchId, expectedGeneration, matchId, generation,
             phase, expectedDisplay == display, openedMask, rewards.Count)) return;
         display = null;
@@ -1270,12 +1291,12 @@ internal static class NativeRewardUI
 
         void Acknowledge()
         {
-            bool acknowledged = NativeUIProjection.AcknowledgeAndRefreshCore(NativeUIProbe.RewardProfile,
+            bool acknowledged = NativeUIProjection.AcknowledgeAndRefreshRewards(NativeUIProbe.RewardProfile,
                 expectedMatchId, NativeUIProbe.RefreshCoreProgression, out Exception refreshError);
             ackState = acknowledged ? "committed" : "already-committed";
             if (refreshError != null)
             {
-                fallbackReason = "Core ownership refresh failed: " + refreshError.Message;
+                fallbackReason = "Reward ownership refresh failed: " + refreshError.Message;
                 log.LogError("NATIVE_CORE_REFRESH " + refreshError);
             }
         }
@@ -1305,7 +1326,9 @@ internal static class NativeRewardUI
 
     private static void Fallback(string reason, bool destroy = true)
     {
-        if (phase == LocalRewardPhase.Idle || phase == LocalRewardPhase.RouteChoice || phase == LocalRewardPhase.Acknowledging) return;
+        if (phase == LocalRewardPhase.Idle || phase == LocalRewardPhase.RouteChoice
+            || phase == LocalRewardPhase.Acknowledging || phase == LocalRewardPhase.NativeFallback) return;
+        phase = LocalRewardPhase.NativeFallback;
         generation++;
         fallbackReason = reason;
         detailsPopup = false;
@@ -1314,7 +1337,6 @@ internal static class NativeRewardUI
         RewardBoxesDisplay old = display;
         display = null;
         ReleaseInputCamera(); placedCamera = null;
-        phase = LocalRewardPhase.NativeFallback;
         prefabState = "fallback:" + reason;
         if (old != null) ForgetNavigation(old);
         if (destroy && old != null) UnityEngine.Object.Destroy(old.gameObject);
@@ -1392,7 +1414,10 @@ internal static class NativeRewardUI
         expected is GoldRewardData eg && actual is GoldRewardData ag && eg.Amount == ag.Amount
         || expected is ArcaneDustRewardData ed && actual is ArcaneDustRewardData ad && ed.Amount == ad.Amount
         || expected is BoosterPackRewardData eb && actual is BoosterPackRewardData ab
-            && LocalRewardSafety.SameBooster(eb.Id, eb.Count, ab.Id, ab.Count);
+            && LocalRewardSafety.SameBooster(eb.Id, eb.Count, ab.Id, ab.Count)
+        || expected is CardRewardData ec && actual is CardRewardData ac
+            && ec.CardID == ac.CardID && ec.Premium == ac.Premium && ec.Count == ac.Count
+        || expected is CardBackRewardData ecb && actual is CardBackRewardData acb && ecb.CardBackID == acb.CardBackID;
     private static string Describe(RewardData reward) => reward is GoldRewardData gold ? "GOLD:" + gold.Amount
         : reward is ArcaneDustRewardData dust ? "DUST:" + dust.Amount
         : reward is BoosterPackRewardData pack ? "BOOSTER:" + pack.Id + ":" + pack.Count : reward.RewardType.ToString();

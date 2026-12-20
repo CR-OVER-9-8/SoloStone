@@ -58,6 +58,12 @@ internal static class GameplayRankBindingTests
             "friendly Player.GetRank receives displayable durable Legend #9 translator");
         Check(ReferenceEquals(LadderRules.LastPace, GrindTiers.Find("grinder").Ladder) && !ReferenceEquals(LadderRules.LastPace, profile.GrindTier.Ladder),
             "in-match medal uses the pending match's stamped pace, not a later change");
+        profile.LegendNumber = 7;
+        profile.Pending.Id = LocalLadder.MatchId = ClientBridge.DiagnosticMatchId = "next-match";
+        Check(Rank(new Player(Player.Side.FRIENDLY), native).GetCurrentMedal(FormatType.FT_STANDARD).legendIndex == 7,
+            "next match projects the last settled Legend rank instead of the native cache");
+        profile.Pending.Id = LocalLadder.MatchId = ClientBridge.DiagnosticMatchId = "match";
+        profile.LegendNumber = null;
         profile.Pending.Mode = CasualRules.ClassicRanked;
         var classicFriendly = Rank(new Player(Player.Side.FRIENDLY), native);
         Check(classicFriendly.Packet.Rating == 1130 && classicFriendly.Packet.Games == 0,
@@ -184,6 +190,8 @@ internal sealed class LocalProfile
 {
     internal const string ClassicFormat = "Classic", WildFormat = "Wild", StandardFormat = "Standard";
     internal LocalMatchRecord Pending;
+    internal int? LegendNumber;
+    internal int? CurrentLegendNumber(string format) => format == StandardFormat ? LegendNumber : null;
     internal LadderPosition Ladder;
     internal List<MatchRow> History = new();
     internal List<MatchRow> RankedHistory => History;
@@ -194,6 +202,8 @@ internal sealed class LocalProfile
     internal List<MatchRow> ClassicRankedHistory = new();
     internal LadderPosition WildLadder = new() { Rating = 1140, StarIndex = 56 };
     internal List<MatchRow> WildRankedHistory = new();
+    internal List<MatchRow> SeasonRankedHistory(string format) =>
+        format == ClassicFormat ? ClassicRankedHistory : format == WildFormat ? WildRankedHistory : RankedHistory;
     internal GrindTier GrindTier = new();
 }
 internal sealed class GrindTier { internal LadderPace Ladder = new(); }
@@ -260,9 +270,9 @@ internal static class NativeUIProbe
             new() { StarLevel = 1, Stars = 3 }, new() { StarLevel = 51, Stars = 0 }
         } };
     }
-    internal static MedalPacket ProjectMedal(LadderMedal medal, double? rating, int games, int wins, double? playerLegendRating = null, bool classic = false, FormatType? format = null) => new() {
-        HasLegendRank = !medal.IsLegend || WorldAvailable,
-        LegendRank = medal.IsLegend && WorldAvailable ? rating == 1825 ? 13 : 9 : 0,
+    internal static MedalPacket ProjectMedal(LadderMedal medal, double? rating, int games, int wins, double? playerLegendRating = null, bool classic = false, FormatType? format = null, int? lifetimeGames = null, int? playerRank = null) => new() {
+        HasLegendRank = !medal.IsLegend || WorldAvailable || playerRank.HasValue,
+        LegendRank = medal.IsLegend ? playerRank ?? (WorldAvailable ? rating == 1825 ? 13 : 9 : 0) : 0,
         LeagueId = medal.LeagueId, StarLevel = medal.StarLevel, Rating = rating ?? 0, Games = games, Wins = wins,
         PlayerLegendRating = playerLegendRating
     };

@@ -3,6 +3,7 @@ using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
@@ -16,12 +17,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
             42676, 42747, 42754, 42760, 42763, 43193, 43502, 47409, 47821, 51440, 51537,
             51538, 52255, 52639, 53174, 54193, 55248, 56168, 56171, 76273, 111365
         };
+        /// <summary>Is the playable a Frost spell? The one Frost-spell question every card asks (hand buffs, hand copies, deck draws).</summary>
+        internal static bool FrostSpell(IPlayable p) => p.Card.Type == CardType.SPELL &&
+            (p.Card[GameTag.SPELL_SCHOOL] == 3 || LegacyFrostSpells.Contains(p.Card.AssetId));
+        internal static readonly SelfCondition IsFrostSpell = new SelfCondition(p => FrostSpell(p));
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
-            card.Power = new Power { DeathrattleTask = ComplexTask.DrawFromDeck(1, SelfCondition.IsSpell,
-                new SelfCondition(p => p.Card[GameTag.SPELL_SCHOOL] == 3 || LegacyFrostSpells.Contains(p.Card.AssetId))) };
+            card.Power = new Power { DeathrattleTask = ComplexTask.DrawFromDeck(1, IsFrostSpell) };
         }
     }
 }

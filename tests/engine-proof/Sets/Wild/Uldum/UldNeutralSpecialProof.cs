@@ -80,7 +80,10 @@ internal static class UldNeutralSpecialProof
             }
             Play(g, p, "ULD_188");
             CoreCostProof.Answer(g, p.Choice.Choices.First());
-            Expect(p.HandZone.Single().Cost == 3, "discount after Discover");
+            var picked = p.HandZone.Single();
+            var baseline = Add(p, picked.Card.Id);
+            Expect(picked.AppliedEnchantments?.Any(e => e.Card.Id == "ULD_309e") == true
+                && picked.Cost == Math.Max(0, baseline.Cost - 1), "discount after Discover");
         });
         UldumProof.Case("ULD_309", (g, p, id) =>
         {

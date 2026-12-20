@@ -71,8 +71,8 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         if (own.PlayState == PlayState.TIED) return -100;
         var w = W; long life = (long)own.Hero.Health + own.Hero.Armor, otherLife = (long)enemy.Hero.Health + enemy.Hero.Armor;
         double ownDraws = DrawCapacity(own), enemyDraws = DrawCapacity(enemy);
-        double value = (w.OwnLife * k.OwnLife) * LifeUtility(life, turn, true)
-            - (w.EnemyLife * k.EnemyLife) * LifeUtility(otherLife, turn, false)
+        double value = (w.OwnLife * k.OwnLife) * LifeUtility(own.EffectiveLife, turn, true)
+            - (w.EnemyLife * k.EnemyLife) * LifeUtility(enemy.EffectiveLife, turn, false)
             + BoardTotal(own, enemy, ref ownDraws, ref enemyDraws, true) * k.OwnBoard
             - BoardTotal(enemy, own, ref enemyDraws, ref ownDraws, false) * k.EnemyBoard + Hand(hand)
             + Math.Min(8, hand.Where(c => !c.Unknown && c.Cost <= Math.Min(10, own.BaseMana + 1))
@@ -216,10 +216,11 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         return generic;
     }
     private static int AuraTicks(FairCard c) => Math.Max(0, Tag(c, GameTag.QUEST_PROGRESS_TOTAL) - Tag(c, GameTag.QUEST_PROGRESS));
-    private double Board(FairCard c) => 2 * k.MinionBase + c.Attack * (W.BoardAttack * k.BoardAttack)
+    private double Board(FairCard c) => (c.PassiveCantAttack ? .1 : 1)
+        * (2 * k.MinionBase + c.Attack * (W.BoardAttack * k.BoardAttack)
         + (HitPays(c) ? (double)c.Health + c.Damage : (DeathChip ? ChipShare(c) : 1) * c.Health) * (W.BoardHealth * k.BoardHealth)
         + c.Cost * (.6 * k.BoardCost) + (c.Taunt ? 2 * k.Taunt : 0) + (c.DivineShield ? W.DivineShield * k.DivineShield : 0)
-        - (c.Frozen ? Math.Min(6, c.Attack) * k.Frozen : 0);
+        - (c.Frozen ? Math.Min(6, c.Attack) * k.Frozen : 0));
     private double OwnBoard(FairCard c) => Priced(c);
     internal static bool Deathrattle(FairCard c) => c.DeathValue.Any;
     private double BoardTotal(FairPlayer owner, FairPlayer enemy, ref double ownDraws, ref double enemyDraws, bool ownerIsBot)
@@ -553,6 +554,7 @@ public static class GoldenPublicKey
                 .Append(':').Append(p.OverloadOwed).Append(':').Append(p.OverloadLocked)
                 .Append(':').Append(string.Join(",", p.SecretEntityIds));
             if (p.PendingQuestRewards.Count > 0) b.Append(":quest-rewards:").Append(string.Join(",", p.PendingQuestRewards));
+            if (p.ResurrectionHealth > 0) b.Append(":resurrection:").Append(p.ResurrectionHealth);
             foreach (var reward in p.OpaqueQuestRewards.OrderBy(r => r.Key)) b.Append(":opaque-quest-reward:").Append(reward.Key).Append('=').Append(reward.Value);
             foreach (var zone in new[] { new[] { p.Hero, p.HeroPower, p.Weapon }, p.Board, p.Hand, p.Locations, p.Auras, p.Secrets }
                 .Concat(p.Quests.Count == 0 && p.QuestEffects.Count == 0 ? new IReadOnlyList<FairCard>[0]

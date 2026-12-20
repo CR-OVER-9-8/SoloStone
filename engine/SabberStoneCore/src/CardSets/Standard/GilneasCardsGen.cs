@@ -23,6 +23,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model.Zones;
+using SabberStoneCore.Presentation;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Triggers;
@@ -338,10 +339,17 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_128", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.HAND),
-					new FilterStackTask(SelfCondition.IsMinion),
-					new AddEnchantmentTask("GIL_128e", EntityType.STACK))
+				PowerTask = new CustomTask((game, controller, source, target, stack) =>
+                {
+                    var minions = controller.HandZone.OfType<Minion>().ToArray();
+                    if (minions.Length == 0) return;
+                    using var batch = game.History ? SubSpellBatch.Open(game.PowerHistory,
+                        "ReuseFX_Generic_HandBuff_ScaleUp_OpponentAE_Gold_Super:2fb243a4d1ef3324fa09d018ce3f4418",
+                        controller.Hero.Id, minions.Select(minion => minion.Id).ToList()) : null;
+                    var enchantment = Cards.FromId("GIL_128e");
+                    foreach (var minion in minions)
+                        Generic.AddEnchantment(game, enchantment, (IPlayable)source, minion, showHandBuff: batch == null, num1: 0, num2: 0);
+                })
 			}));
 
 			// ---------------------------------------- MINION - HUNTER
@@ -385,10 +393,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_607", new CardDef(new Power
 			{
-				Trigger = new Trigger(TriggerType.PLAY_CARD)
+				Trigger = new Trigger(TriggerType.PLAY_MINION)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
-					Condition = SelfCondition.IsBaseTagValue(GameTag.COST, 1),
+					Condition = SelfCondition.IsPaidCost(1),
 					SingleTask = new AddEnchantmentTask("GIL_607e", EntityType.TARGET)
 				}
 			}));
@@ -2291,7 +2299,7 @@ namespace SabberStoneCore.CardSets.Standard
 						return ordered.TakeWhile(p => p.Cost == lowest).ToList();
 					}),
 					new RandomTask(1, EntityType.STACK),
-					new DrawTask())
+					new DrawStackTask())
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

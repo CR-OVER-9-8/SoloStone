@@ -7,8 +7,7 @@ internal static class MonsterHuntFeatChecks
 
     internal static void Run(string root)
     {
-        const string relative = "data/runs/gil-v1.json";
-        var definition = RunDefinition.Parse(File.ReadAllText(Path.Combine(RepoRoot.Find(relative), relative)));
+        var definition = ShippedRuns.Enabled("gil");
         var engine = new RunEngine(RunAdmission.Evaluate(definition, _ => true, _ => true));
         Check(definition.Classes.Select(hunter => hunter.Class).ToHashSet().SetEquals(
             MonsterHuntAchievements.Hunters.Select(hunter => hunter.Class)), "Monster Hunt feats cover the shipped hunters");
@@ -73,6 +72,8 @@ internal static class MonsterHuntFeatChecks
                     .Sum(feat => feat.Points) == points, "The Modes section and unacknowledged toasts survive reload");
         }
 
+        PausedChecks(root, path);
+
         string old = Path.Combine(root, "monster-hunt-feats-legacy.xml");
         using (var prior = new LocalProfile(old))
             prior.StartRun(engine, "HUNTER", definition.Classes.Single(hunter => hunter.Class == "HUNTER").Hero, 171);
@@ -83,5 +84,57 @@ internal static class MonsterHuntFeatChecks
                 "A save without the Monster Hunt ledger opens without a rewrite");
 
         Console.WriteLine("PASS Monster Hunt feats: eight awards, debug exclusions, optional ledger and persisted toasts");
+    }
+
+    // A paused Monster Hunt is hidden and inert while Dungeon Run's feats stay; its rows and tallies wait in the save.
+    private static void PausedChecks(string root, string path)
+    {
+        static HashSet<string> Earned(LocalProfile profile) =>
+            profile.FeatsSnapshot().MonsterHuntFeatUnlocks.Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
+        static LocalAchievementFeats Feats(LocalProfile profile) => LocalAchievementFeats.Create(profile.Achievements, profile.FeatsSnapshot());
+        string tie = MonsterHuntAchievements.AfterTie;
+        byte[] saved = File.ReadAllBytes(path);
+        DungeonRunFeatChecks.WhilePaused(MonsterHuntAchievements.Mode, () =>
+        {
+            using var profile = new LocalProfile(path);
+            var feats = Feats(profile);
+            Check(Earned(profile).Count == 8 && File.ReadAllBytes(path).SequenceEqual(saved)
+                && feats.Categories.Count == 4 && feats.Categories.All(category => category.Id != "modes")
+                && feats.All.All(feat => !MonsterHuntAchievements.IsFeat(feat.Id))
+                && feats.Categories.SelectMany(category => category.Subcategories).Any(sub => sub.Id == "dungeon-run")
+                && feats.Stats.Unclaimed == 0 && profile.UnclaimedFeatCount == 0 && profile.PendingNonMatchAchievementNoticeId == null
+                && !profile.ClaimFeat(tie) && File.ReadAllBytes(path).SequenceEqual(saved),
+                "A paused Monster Hunt keeps its feats in the save but shows, counts, notices and claims none of them");
+        });
+        using (var profile = new LocalProfile(path))
+            Check(Earned(profile).Count == 8 && Feats(profile).Categories.Count == 5 && Feats(profile).Stats.Unclaimed == 7
+                && profile.UnclaimedFeatCount == 7 && profile.PendingNonMatchAchievementNoticeId == tie,
+                "On again, the kept Monster Hunt feats and their notice return");
+
+        // Tallies with no feat rows yet: the pause holds the backfill back, and turning it on runs it once.
+        string bare = Path.Combine(root, "monster-hunt-feats-paused.xml");
+        using (var profile = new LocalProfile(path))
+        {
+            var data = profile.FeatsSnapshot();
+            data.MonsterHuntFeatUnlocks.Clear();
+            using var file = File.Create(bare);
+            new System.Xml.Serialization.XmlSerializer(typeof(LocalProfileData)).Serialize(file, data);
+        }
+        byte[] before = File.ReadAllBytes(bare);
+        DungeonRunFeatChecks.WhilePaused(MonsterHuntAchievements.Mode, () =>
+        {
+            using var profile = new LocalProfile(bare);
+            Check(Earned(profile).Count == 0 && File.ReadAllBytes(bare).SequenceEqual(before),
+                "A paused Monster Hunt backfills no feats and leaves the save untouched");
+        });
+        // The retained run is the last clean clear, without the tie, so the tie feat cannot be proven again.
+        var expected = MonsterHuntAchievements.Feats().Select(feat => feat.Id).Where(id => id != tie);
+        using (var profile = new LocalProfile(bare))
+            Check(Earned(profile).SetEquals(expected) && profile.UnclaimedFeatCount == 7 && Feats(profile).Stats.Unclaimed == 7,
+                "On again, Monster Hunt backfills its feats from the kept tallies");
+        byte[] filled = File.ReadAllBytes(bare);
+        using (var profile = new LocalProfile(bare))
+            Check(Earned(profile).Count == 7 && File.ReadAllBytes(bare).SequenceEqual(filled), "The held-back backfill happens once");
+        Console.WriteLine("PASS Monster Hunt feats: a paused adventure backfills, shows and claims none, and keeps its rows for later");
     }
 }

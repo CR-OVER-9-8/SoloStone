@@ -18,8 +18,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (c.BoardZone.IsFull) return;
                 var deaths = g.HistoryFacts.Query.Deaths().Where(f => f.ControllerId == c.Id).ToArray();
                 if (deaths.Length == 0) return;
-                int cost = deaths.Max(f => f.CostAtDeath);
-                var tied = deaths.Where(f => f.CostAtDeath == cost).ToArray();
+                // Retail (Prepared Soothsayer, Reska, Evolve): dead minions rank by the printed Cost of the
+                // form that died, not by the discounted live Cost it carried; CostAtDeath stays live for the
+                // other readers (Ulfar, cost memory). Ranking reads the frozen definition's Cost directly
+                // and materializes only the winning death.
+                int cost = deaths.Max(f => f.Definition.ReadDefinition().Cost);
+                var tied = deaths.Where(f => f.Definition.ReadDefinition().Cost == cost).ToArray();
                 var death = tied[g.Random.Next(tied.Length)];
                 var definition = death.Definition.Materialize();
                 var minion = (Minion)Entity.FromCard(c, definition);

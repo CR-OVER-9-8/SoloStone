@@ -183,6 +183,8 @@ SUITES += [
           'tests/recipe-picker/RecipePickerTests.csproj'),
     Suite('progression', 'dotnet', 'profile, rewards, quests, achievements, ranks and settings logic behind the native screens',
           'tests/progression/ProgressionTests.csproj'),
+    Suite('arena', 'dotnet', 'Arena draft pools, legendary groups, runs, rewards and native draft service',
+          'tests/progression/ProgressionTests.csproj', args=['--arena']),
     Suite('progression-extended', 'dotnet', 'the older progression fixtures: migrations, full premium fixtures, Reward V3, Death Knight, hero drafts, test loaners, NPC records',
           'tests/progression/ProgressionTests.csproj', args=['--extended']),
     Suite('progression-standard-batches', 'dotnet', 'the Standard test loaners and batch manifests against the client card export (classes, DBF ids, set admission)',

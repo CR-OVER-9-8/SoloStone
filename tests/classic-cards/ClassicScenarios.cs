@@ -245,7 +245,7 @@ internal static partial class ClassicScenarios
         });
         Case("force", () => {
             var g=Match(); var p=g.Player1; Play(p,"EX1_571");
-            Check(p.UsedMana==6 && p.BoardZone.Count==3 && p.BoardZone.All(m=>m.Card.Id=="VAN_EX1_tk9" && m.HasCharge),"temporary treants");
+            Check(p.UsedMana==6 && p.BoardZone.Count==3 && p.BoardZone.All(m=>m.Card.Id=="VAN_EX1_tk9b" && m.HasCharge),"temporary treants");
             End(g); Check(p.BoardZone.Count==0,"treants expired");
         });
         Case("ysera", () => {

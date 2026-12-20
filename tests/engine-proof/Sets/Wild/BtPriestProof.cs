@@ -140,7 +140,7 @@ internal static class BtPriestProof
         Play(game, AddToHand(p, "CS2_236"), minion);   // Divine Spirit on a minion
         Check(p.HandZone.Count == 1 &&
             p.HandZone.Single().Card.Type == CardType.SPELL &&
-            p.HandZone.Single().Card.Class == CardClass.PRIEST,
+            SabberStoneCore.Actions.CardClassRules.IsClassCard(p.HandZone.Single().Card, CardClass.PRIEST),
             "a minion-targeted spell adds a Priest spell to the hand");
 
         var before = p.HandZone.Count;

@@ -301,6 +301,11 @@ namespace SabberStoneCore.Enchants
 					entity[Tag] = entity.NativeTags[Tag] + Value;
 					break;
 				case EffectOperator.SET:
+					if (Tag == GameTag.CANNOT_ATTACK_HEROES && entity.AppliedEnchantments != null
+						&& entity.AppliedEnchantments.Exists(e => e.Power?.Enchant?.Effects != null
+							&& Array.Exists(e.Power.Enchant.Effects, eff => eff.Tag == GameTag.CANNOT_ATTACK_HEROES
+								&& eff.Operator == EffectOperator.SET && eff.Value > 0)))
+						break;
 					entity[Tag] = 0;
 					entity.NativeTags.Remove(Tag);		// unstable
 					if (entity.Game.History && !(Tag == GameTag.ATK && entity is Weapon { ArmorSetsAttack: true }))

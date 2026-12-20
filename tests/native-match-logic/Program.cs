@@ -44,6 +44,7 @@ internal static partial class Program
             ["--uldum-fx"] = UldumFxHistoryProof.Run,
             ["--hero-replacement-only"] = HeroReplaceHistoryProof.Run,
             ["--wild-fx-history-only"] = WildFxHistoryProof.Run,
+            ["--dragons-fx-history-only"] = DragonsFxHistoryProof.Run,
             ["--weapon-equip-history-only"] = WeaponEquipHistoryProof.Run,
             ["--dungeon-run-presentation-only"] = DungeonRunPresentationProof.Run,
         };

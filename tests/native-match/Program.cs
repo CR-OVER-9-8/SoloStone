@@ -82,6 +82,14 @@ internal static partial class Program
         foreach (string moved in new[] { "--rematch-only", "--canonical-privacy-assertions-only" })
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
+        if (args.Contains("--batch5-presentation-only"))
+        {
+            NativeMatch.ClockFreeBot = true;
+            Batch5CardPresentation();
+            FoodChainNative();
+            FreshDeckShuffleHistory();
+            return;
+        }
         if (args.Contains("--dungeon-run-presentation-only"))
         {
             NativeMatch.ClockFreeBot = true;
@@ -110,9 +118,12 @@ internal static partial class Program
         }
         if (args.Length == 3 && args[0] == "--classic-fallback") { ClassicFallback(args[1], args[2]); return; }
         if (args.Length == 2 && args[0] == "--classic-mastery-fallback") { ClassicMasteryFallback(args[1]); return; }
+        if (args.Contains("--finley-overlay-only")) { FinleyChoiceOverlay(); return; }
+        if (args.Contains("--dec20-classic-only")) { Dec20ClassicProfile(); return; }
         if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
         if (args.Contains("--wild-profile-only")) { WildProfileProof(); return; }
         if (args.Contains("--uldum-fx")) { NativeMatch.ClockFreeBot = true; UldumFxHistory(); return; }
+        if (args.Contains("--dragons-fx-only")) { NativeMatch.ClockFreeBot = true; DragonsFxHistory(); return; }
         if (args.Length >= 2 && args[0] == "--wild-candidate-sweep")
         {
             // The sweep writes its reports first; any failed candidate then fails the process (skipped ones never do).
@@ -158,6 +169,8 @@ internal static partial class Program
         if (args.Contains("--rewind-settlement-only")) { NativeMatch.ClockFreeBot = true; RewindSettlementNoOp(args.ElementAtOrDefault(1)); return; }
         if (args.Contains("--play-effect-once-only")) { NativeMatch.ClockFreeBot = true; PlayEffectOnceHistory(); return; }
         if (args.Contains("--effect-summon-slot-only")) { NativeMatch.ClockFreeBot = true; EffectSummonSlotHistory(); return; }
+        if (args.Contains("--enchantment-creator-dbid-only")) { NativeMatch.ClockFreeBot = true; EnchantmentCreatorDbidHistory(); return; }
+        if (args.Contains("--hand-zone-position-only")) { NativeMatch.ClockFreeBot = true; HandZonePositionHistory(); return; }
         if (args.Contains("--leave-board-only")) { NativeMatch.ClockFreeBot = true; LeaveBoardHistory(); return; }
         if (args.Contains("--escape-artist-only")) { NativeMatch.ClockFreeBot = true; EscapeArtistLeavesHistory(); return; }
         if (args.Contains("--king-llane-only")) { NativeMatch.ClockFreeBot = true; KingLlanePlayHistory(); return; }
@@ -214,6 +227,7 @@ internal static partial class Program
         if (args.Contains("--pet-reactions-only")) { PetReactions(); return; }
         if (args.Contains("--npc-pets-only")) { NpcPets_(); return; }
         if (args.Contains("--pet-likes-only")) { PetLikesAndTreats(); return; }
+        if (GroupProofs.TryRun(args, allowUnmatched: true)) return;
         PlayerTurnTimerTests();
         LossRewardParticipationNative();
         RewindPresentationTags();
@@ -242,7 +256,6 @@ internal static partial class Program
         if (args.Contains("--choice-retire-only")) { ChoiceActorRetirement(); DeckDiscoverHandActor(); return; }
         if (args.Contains("--opposing-choice-only")) { OpposingChoiceBacks(); return; }
         if (args.Contains("--choose-one-only")) { ChooseOneSubOptionHistory(); return; }
-        if (GroupProofs.TryRun(args, allowUnmatched: true)) return;
         if (args.Contains("--holy-bola-live-replay")) { HolyBolaLiveReplay(); return; }
         if (args.Contains("--holy-bola-only")) { HolyBolaHistory(); return; }
         if (args.Contains("--forced-attack-only")) { ForcedAttackReadinessIsPublished(); return; }
@@ -336,6 +349,8 @@ internal static partial class Program
         KingLlanePlayHistory();
         PlayEffectOnceHistory();
         EffectSummonSlotHistory();
+        EnchantmentCreatorDbidHistory();
+        HandZonePositionHistory();
         DormantEntryHistory();
         AnnouncerRewindHistory();
         RewindAfterOpposingBurn();
@@ -386,8 +401,10 @@ internal static partial class Program
         DeathKnightNativeChecks();
         AchievementToastQueue();
         QuestNativeProof.Run();
+        DragonsFxHistory();
         FairViewHiddenOfferProof.Run();
         DeckDiscoverHandActor();
+        FinleyChoiceOverlay();
         ChoiceActorRetirement();
         OpposingChoiceBacks();
         LocationOptions();
@@ -1779,12 +1796,17 @@ internal static partial class Program
                 typeof(NativeMatch).GetMethod("SendHumanOptions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(match, null);
                 var options = capture.Last<AllOptions>(14);
                 Check(legal.Length > 0, "Standard card has no legal engine task: " + id + "; mana=" + owner.BaseMana);
+                var chosen = legal[0];
+                bool eitherSide = SabberStoneCore.Actions.EitherSideRules.Supports(source.Card);
+                int keyword = eitherSide && chosen.ChooseOne == 2 ? SabberStoneCore.Actions.EitherSideRules.OpposingPowerKeyword : 0;
                 var option = options.Options.FirstOrDefault(entry => entry.Type_ == NativeOption.Type.POWER && entry.MainOption?.Id == source.Id
-                    && entry.MainOption.PowerKeyword == 0);
+                    && entry.MainOption.PowerKeyword == keyword);
                 Check(option != null, "Standard card missing native option: " + id);
                 Check(option.MainOption.Targets.Select(target => target.Id).ToHashSet()
-                    .SetEquals(legal.Where(task => task.ChooseOne <= 0 && task.ActionTarget != null).Select(task => task.ActionTarget.Id)), "Standard card legal native targets: " + id);
-                if (source.ChooseOne && !owner.ChooseBoth)
+                    .SetEquals(legal.Where(task => (eitherSide ? task.ChooseOne == chosen.ChooseOne : task.ChooseOne <= 0)
+                        && task.ActionTarget != null).Select(task => task.ActionTarget.Id)), "Standard card legal native targets: " + id);
+                if (eitherSide) Check(option.SubOptions.Count == 0, "Standard either-side native option: " + id);
+                else if (source.ChooseOne && !owner.ChooseBoth)
                 {
                     var branches = legal.Select(task => task.ChooseOne).Where(branch => branch > 0).Distinct().OrderBy(branch => branch).ToArray();
                     Check(option.SubOptions.Count == branches.Length, "Standard Choose One native branches: " + id);
@@ -1798,9 +1820,9 @@ internal static partial class Program
                 bool hasText = LocalNativeText.TryGetOverride(true, id, text => text, out string raw);
                 Check(string.IsNullOrEmpty(expectedText) ? !hasText : hasText && raw == expectedText, "test loaner native text: " + id);
                 int index = options.Options.IndexOf(option);
-                var chosen = legal[0];
                 int position = chosen is PlayCardTask play && (source is Minion || source is BoardObject) ? play.ZonePosition + 1 : 0;
-                int subIndex = chosen.ChooseOne > 0 ? option.SubOptions.FindIndex(entry => entry.Id == source.ChooseOnePlayables[chosen.ChooseOne - 1].Id) : -1;
+                int subIndex = !eitherSide && chosen.ChooseOne > 0
+                    ? option.SubOptions.FindIndex(entry => entry.Id == source.ChooseOnePlayables[chosen.ChooseOne - 1].Id) : -1;
                 try { match.SendOption(options.Id, index, chosen.ActionTarget?.Id ?? 0, subIndex, position); }
                 catch (Exception error) { throw new InvalidOperationException("Standard native play failed: " + id, error); }
                 for (int decisions = 0; owner.Choice != null && decisions < 10; decisions++)
@@ -4289,7 +4311,8 @@ internal static partial class Program
         }
         if (selected < 0)
         {
-            selected = options.Options.FindIndex(o => o.Type_ == NativeOption.Type.POWER && o.MainOption.PowerKeyword == 0);
+            selected = options.Options.FindIndex(o => o.Type_ == NativeOption.Type.POWER
+                && (o.MainOption.PowerKeyword == 0 || o.MainOption.PowerKeyword == SabberStoneCore.Actions.EitherSideRules.OpposingPowerKeyword));
             if (selected >= 0)
                 target = options.Options[selected].MainOption.Targets.FirstOrDefault()?.Id ?? 0;
         }
