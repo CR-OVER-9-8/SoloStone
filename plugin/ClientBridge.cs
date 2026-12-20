@@ -120,8 +120,7 @@ internal static partial class ClientBridge
         NativeVersusIntro.Initialize(logger);
         NativeSpellWatchdog.Initialize(harmony);
         NativeSpellStartupGuard.Initialize(harmony, logger);
-        NativeWeaponDurabilityGate.Initialize(harmony);
-        NativeHandZonePositionFix.Initialize(harmony);
+        NativeWeaponDurabilityGate.Initialize(harmony, logger);
         Patch(harmony, typeof(InputManager), "ActivatePlaySpell", nameof(BeforeLocalPlaySpell), new[] { typeof(Card) });
         var powerAnimation = AccessTools.DeclaredMethod(typeof(PowerProcessor), "DoTaskListWithSpellController",
             new[] { typeof(GameState), typeof(PowerTaskList), typeof(Entity) });
@@ -560,7 +559,7 @@ internal static partial class ClientBridge
         if (!gameplay || !localConnected || match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE)
             NativeNpcPresence.RestoreSorryEmote();
         NativeSpellWatchdog.Update(OwnsLiveMatch, matchId, log);
-        NativeWeaponDurabilityGate.Update();
+        NativeWeaponDurabilityGate.Update(OwnsLiveMatch, matchId);
 #if ENGINE_SOURCE
         if (OwnsLiveMatch) match?.TickChoiceWatchdog();
 #endif
@@ -1475,6 +1474,7 @@ internal static partial class ClientBridge
     {
         if (!staged) return true;
         localConnected = false;
+        NativeWeaponDurabilityGate.ResetMatch();
         match?.StopNpc();
         match?.CancelHandover();
         // The client disconnects as it opens the result screen. Keep its owner until Continue or scene exit.

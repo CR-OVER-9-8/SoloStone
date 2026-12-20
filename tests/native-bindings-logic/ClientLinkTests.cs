@@ -15,6 +15,7 @@ internal static partial class ClientLinkTests
         public void CancelHandover() => Cancellations++;
     }
     private static class NativeCoopMode { public static void Leave(NativeMatch active) => active.CancelHandover(); }
+    private static class NativeWeaponDurabilityGate { public static int Resets; public static void ResetMatch() => Resets++; }
     internal static NativeMatch match;
     private static bool requested;
     private static string matchId;

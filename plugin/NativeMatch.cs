@@ -6190,8 +6190,10 @@ public sealed class NativeMatch
         // actors, deck-offer snapshots) while the engine position is unchanged and therefore never re-sent.
         var zone = change.Tag == (int)GameTag.ZONE ? (EngineZone)change.Value
             : historicalZones.TryGetValue(id, out var held) ? held : EngineZone.INVALID;
-        if (zone != EngineZone.PLAY || !Game.IdEntityDic.TryGetValue(id, out var moved)
-            || !(LookupCard(IdentityAt(index, id, true, true, definitionOnly: true)?.Name)?.Type is CardType.MINION or CardType.LOCATION)
+        bool boardMove = zone == EngineZone.PLAY
+            && LookupCard(IdentityAt(index, id, true, true, definitionOnly: true)?.Name)?.Type is CardType.MINION or CardType.LOCATION;
+        bool handMove = zone == EngineZone.HAND;
+        if ((!boardMove && !handMove) || !Game.IdEntityDic.TryGetValue(id, out var moved)
             || !historicalPositions.TryGetValue(id, out int position) || position <= 0) return;
         // The engine's own later position counts only within this block: a nested block is a separate client task
         // list, so its position (a Colossal appendage or a death shifting the card) arrives after this move is drawn.

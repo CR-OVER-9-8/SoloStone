@@ -1,33 +1,52 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using BepInEx.Logging;
 using HarmonyLib;
 
-// Gates weapon durability loss and destruction visuals during a hero's regular attack until the
-// AttackSpellController finishes moving the hero back, then flushes MetaData(DAMAGE), TAG_CHANGE(DAMAGE),
-// component refresh, and ZONE=GRAVEYARD atomically in the same frame.
+// Gates weapon durability loss visuals and graveyard destruction transitions during a hero's regular
+// attack until the AttackSpellController finishes moving the hero back, without suppressing PowerTask.DoTask.
 internal static class NativeWeaponDurabilityGate
 {
     private const float LockTimeoutSeconds = 3.5f;
 
+    private sealed class DeferredZoneTransition
+    {
+        public Card Card;
+        public Zone TargetZone;
+        public ZoneChange Change;
+    }
+
+    private sealed class BoundAttack
+    {
+        public AttackSpellController Controller;
+        public int WeaponId;
+        public Card WeaponCard;
+        public PowerTaskList Origin;
+        public int InitialDamage;
+        public bool WaitingMoveBack;
+        public bool Finished;
+        public bool SawDamageMeta;
+        public float ElapsedSeconds;
+        public DeferredZoneTransition DeferredGraveyard;
+    }
+
     [ThreadStatic]
     private static bool _inDeferredFlush;
 
-    private sealed class DeferredWeaponTaskEntry
-    {
-        public PowerTask Task;
-        public PowerTaskList Origin;
-    }
+    private static ManualLogSource _log;
+    private static string _activeMatchId;
+    private static bool _applicationPaused;
+    private static bool _applicationFocused = true;
+    private static float _lastTickTime = -1f;
 
-    private static readonly HashSet<int> _blockingWeapons = new HashSet<int>();
-    private static readonly Dictionary<int, float> _blockDeadline = new Dictionary<int, float>();
-    private static readonly Dictionary<int, List<DeferredWeaponTaskEntry>> _deferredTasks = new Dictionary<int, List<DeferredWeaponTaskEntry>>();
-    private static readonly Dictionary<int, List<AttackSpellController>> _controllersByWeapon = new Dictionary<int, List<AttackSpellController>>();
-    private static readonly HashSet<AttackSpellController> _waitingMoveBack = new HashSet<AttackSpellController>();
-    private static readonly HashSet<AttackSpellController> _finishedControllers = new HashSet<AttackSpellController>();
-    private static readonly HashSet<AttackSpellController> _regularControllers = new HashSet<AttackSpellController>();
-    private static readonly HashSet<PowerTaskList> _completedAttackOrigins = new HashSet<PowerTaskList>();
-    private static readonly FieldInfo _attackTypeField = AccessTools.Field(typeof(AttackSpellController), "m_attackType");
+    private static readonly Dictionary<AttackSpellController, BoundAttack> _attacksByController =
+        new Dictionary<AttackSpellController, BoundAttack>();
+    private static readonly Dictionary<int, List<BoundAttack>> _attacksByWeapon =
+        new Dictionary<int, List<BoundAttack>>();
+
+    private static readonly FieldInfo _attackTypeField =
+        AccessTools.Field(typeof(AttackSpellController), "m_attackType");
     private static readonly MethodInfo _actorGetSpellMethod = FindActorSpellMethod("GetSpell");
     private static readonly MethodInfo _actorActivateBirthMethod = FindActorSpellMethod("ActivateSpellBirthState");
     private static readonly object _damageSpellType = ResolveDamageSpellType(_actorGetSpellMethod ?? _actorActivateBirthMethod);
@@ -51,61 +70,155 @@ internal static class NativeWeaponDurabilityGate
         catch { return null; }
     }
 
-    internal static void Initialize(Harmony harmony)
+    internal static void Initialize(Harmony harmony, ManualLogSource log = null)
     {
+        _log = log;
         Patch(harmony, AccessTools.Method(typeof(AttackSpellController), "OnProcessTaskList", Type.EmptyTypes),
-            prefix: nameof(BeforeProcessTaskList));
+            "AttackSpellController.OnProcessTaskList", prefix: nameof(BeforeProcessTaskList));
         Patch(harmony, AccessTools.Method(typeof(AttackSpellController), "MoveSourceHeroBack", new[] { typeof(Card) }),
-            prefix: nameof(BeforeMoveSourceHeroBack));
+            "AttackSpellController.MoveSourceHeroBack", prefix: nameof(BeforeMoveSourceHeroBack));
         Patch(harmony, AccessTools.Method(typeof(AttackSpellController), "OnHeroMoveBackFinished", Type.EmptyTypes),
-            postfix: nameof(AfterHeroMoveBackFinished));
+            "AttackSpellController.OnHeroMoveBackFinished", postfix: nameof(AfterHeroMoveBackFinished));
         Patch(harmony, AccessTools.Method(typeof(AttackSpellController), "FinishEverything", Type.EmptyTypes),
-            postfix: nameof(AfterFinishEverything));
+            "AttackSpellController.FinishEverything", postfix: nameof(AfterFinishEverything));
         Patch(harmony, AccessTools.Method(typeof(SpellController), "OnFinished", Type.EmptyTypes),
-            postfix: nameof(AfterSpellControllerFinished));
-        Patch(harmony, AccessTools.Method(typeof(PowerTask), "DoTask", Type.EmptyTypes),
-            prefix: nameof(BeforePowerTaskDoTask));
+            "SpellController.OnFinished", postfix: nameof(AfterSpellControllerFinished));
+        Patch(harmony, AccessTools.Method(typeof(Card), "OnMetaData", new[] { typeof(Network.HistMetaData) }),
+            "Card.OnMetaData", prefix: nameof(BeforeCardOnMetaData));
+        Patch(harmony, AccessTools.Method(typeof(Card), "TransitionToZone", new[] { typeof(Zone), typeof(ZoneChange) }),
+            "Card.TransitionToZone", prefix: nameof(BeforeCardTransitionToZone));
     }
 
-    private static void Patch(Harmony harmony, MethodInfo target, string prefix = null, string postfix = null)
+    private static void Patch(Harmony harmony, MethodInfo target, string label, string prefix = null, string postfix = null)
     {
-        if (target == null) return;
+        if (target == null)
+        {
+            _log?.LogWarning("WEAPON_DURABILITY_GATE_MISSING_TARGET " + label);
+            return;
+        }
         harmony.Patch(target,
             prefix: prefix != null ? new HarmonyMethod(typeof(NativeWeaponDurabilityGate), prefix) : null,
             postfix: postfix != null ? new HarmonyMethod(typeof(NativeWeaponDurabilityGate), postfix) : null);
     }
 
-    private static void AddDeferredTask(int weaponId, PowerTask task, PowerTaskList origin)
+    internal static void ApplicationPause(bool paused)
     {
-        if (weaponId <= 0 || task == null) return;
-        if (!_deferredTasks.TryGetValue(weaponId, out List<DeferredWeaponTaskEntry> list))
-        {
-            list = new List<DeferredWeaponTaskEntry>();
-            _deferredTasks[weaponId] = list;
-        }
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (ReferenceEquals(list[i].Task, task))
-            {
-                if (list[i].Origin == null && origin != null) list[i].Origin = origin;
-                return;
-            }
-        }
-        list.Add(new DeferredWeaponTaskEntry { Task = task, Origin = origin });
+        _applicationPaused = paused;
+        _lastTickTime = -1f;
     }
 
-    private static PowerTaskList FindOwningTaskListOrigin(PowerProcessor pp, PowerTask task)
+    internal static void ApplicationFocus(bool focused)
     {
-        if (pp == null || task == null) return null;
-        PowerTaskList foundOrigin = null;
-        pp.ForEachTaskList((idx, tl) =>
+        _applicationFocused = focused;
+        _lastTickTime = -1f;
+    }
+
+    internal static void ResetMatch()
+    {
+        try
         {
-            if (foundOrigin != null || tl == null) return;
-            List<PowerTask> tlTasks = tl.GetTaskList();
-            if (tlTasks != null && tlTasks.Contains(task))
-                foundOrigin = tl.GetOrigin();
-        });
-        return foundOrigin;
+            foreach (var kv in _attacksByWeapon)
+            {
+                List<BoundAttack> list = kv.Value;
+                if (list == null) continue;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    Actor actor = SafeGetActor(list[i]?.WeaponCard);
+                    if (actor != null)
+                    {
+                        try { actor.SetBlockTextComponentUpdate(false); }
+                        catch (Exception error)
+                        {
+                            _log?.LogWarning($"WEAPON_DURABILITY_GATE_RESET_UNBLOCK_FAILED weapon={kv.Key} error={error.Message}");
+                        }
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _attacksByController.Clear();
+            _attacksByWeapon.Clear();
+            _lastTickTime = -1f;
+            _activeMatchId = null;
+        }
+    }
+
+    internal static void Update(bool ownsMatch = true, string matchId = null)
+    {
+        if (!ownsMatch || (!string.IsNullOrEmpty(matchId) && _activeMatchId != null && _activeMatchId != matchId))
+        {
+            ResetMatch();
+            if (ownsMatch) _activeMatchId = matchId;
+            return;
+        }
+        if (matchId != null) _activeMatchId = matchId;
+
+        if (_attacksByController.Count == 0)
+        {
+            _lastTickTime = -1f;
+            return;
+        }
+
+        if (_applicationPaused || !_applicationFocused)
+        {
+            _lastTickTime = -1f;
+            return;
+        }
+
+        try
+        {
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            float dt = 0f;
+            if (_lastTickTime >= 0f && now >= _lastTickTime)
+                dt = now - _lastTickTime;
+            _lastTickTime = now;
+
+            GameState gs = GameState.Get();
+            List<BoundAttack> toRelease = null;
+
+            foreach (var kv in _attacksByController)
+            {
+                BoundAttack attack = kv.Value;
+                attack.ElapsedSeconds += dt;
+                bool expired = attack.ElapsedSeconds > LockTimeoutSeconds;
+                Entity wEnt = gs != null ? gs.GetEntity(attack.WeaponId) : null;
+                bool invalid = wEnt == null || (attack.DeferredGraveyard == null && wEnt.GetZone() != TAG_ZONE.PLAY);
+                bool goneOrDone = attack.Controller == null || !attack.Controller || (attack.Finished && !attack.WaitingMoveBack);
+
+                if (expired || invalid || goneOrDone)
+                {
+                    if (toRelease == null) toRelease = new List<BoundAttack>();
+                    toRelease.Add(attack);
+                }
+            }
+
+            if (toRelease != null)
+            {
+                for (int i = 0; i < toRelease.Count; i++)
+                    ReleaseAttack(toRelease[i], "updateTick");
+            }
+        }
+        catch (Exception error)
+        {
+            _log?.LogWarning("WEAPON_DURABILITY_GATE_UPDATE_FAILED " + error.Message);
+        }
+    }
+
+    private static bool TryGetHeroWeapon(Card sourceCard, out int weaponEntityId, out Card weaponCard, out Entity weaponEnt)
+    {
+        weaponEntityId = 0;
+        weaponCard = null;
+        weaponEnt = null;
+        if (sourceCard == null) return false;
+        Entity srcEnt = sourceCard.GetEntity();
+        if (srcEnt == null || !srcEnt.IsHero()) return false;
+        Player controller = sourceCard.GetController();
+        weaponCard = controller != null ? controller.GetWeaponCard() : null;
+        weaponEnt = weaponCard != null ? weaponCard.GetEntity() : null;
+        if (weaponEnt == null || weaponEnt.GetEntityId() <= 0 || weaponEnt.GetZone() != TAG_ZONE.PLAY) return false;
+        weaponEntityId = weaponEnt.GetEntityId();
+        return true;
     }
 
     private static PowerTaskList GetControllerOrigin(AttackSpellController ctrl)
@@ -122,154 +235,24 @@ internal static class NativeWeaponDurabilityGate
         }
     }
 
-    internal static void Update()
+    private static PowerTaskList GetCurrentOrigin()
     {
-        if (_blockingWeapons.Count == 0) return;
         try
         {
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            GameState gs = GameState.Get();
-            PowerProcessor pp = gs != null ? gs.GetPowerProcessor() : null;
-            List<int> toFlush = null;
-            List<KeyValuePair<int, PowerTaskList>> partialReleases = null;
-
-            foreach (int wid in _blockingWeapons)
-            {
-                bool expired = !_blockDeadline.TryGetValue(wid, out float deadline) || now > deadline;
-                Entity wEnt = gs != null ? gs.GetEntity(wid) : null;
-                bool invalid = wEnt == null || wEnt.GetZone() != TAG_ZONE.PLAY;
-                bool allControllersDone = false;
-                if (_controllersByWeapon.TryGetValue(wid, out List<AttackSpellController> boundCtrls) && boundCtrls != null)
-                {
-                    for (int i = boundCtrls.Count - 1; i >= 0; i--)
-                    {
-                        AttackSpellController boundCtrl = boundCtrls[i];
-                        bool finishedOrGone = boundCtrl == null || !boundCtrl || _finishedControllers.Contains(boundCtrl);
-                        if (finishedOrGone && (boundCtrl == null || !_waitingMoveBack.Contains(boundCtrl)))
-                        {
-                            PowerTaskList doneOrigin = GetControllerOrigin(boundCtrl);
-                            if (doneOrigin != null)
-                            {
-                                if (partialReleases == null) partialReleases = new List<KeyValuePair<int, PowerTaskList>>();
-                                partialReleases.Add(new KeyValuePair<int, PowerTaskList>(wid, doneOrigin));
-                            }
-                            boundCtrls.RemoveAt(i);
-                        }
-                    }
-                    if (boundCtrls.Count == 0 && !HasPendingHeroAttack(pp, wid))
-                        allControllersDone = true;
-                }
-                if (expired || invalid || allControllersDone)
-                {
-                    if (toFlush == null) toFlush = new List<int>();
-                    toFlush.Add(wid);
-                }
-            }
-
-            if (partialReleases != null)
-            {
-                for (int i = 0; i < partialReleases.Count; i++)
-                {
-                    var pr = partialReleases[i];
-                    if (toFlush == null || !toFlush.Contains(pr.Key))
-                        FlushDeferred(pr.Key, pr.Value, true);
-                }
-            }
-
-            if (toFlush != null)
-            {
-                for (int i = 0; i < toFlush.Count; i++)
-                    FlushDeferred(toFlush[i]);
-            }
+            PowerTaskList tl = GameState.Get()?.GetPowerProcessor()?.GetCurrentTaskList();
+            return tl != null ? tl.GetOrigin() : null;
         }
         catch
         {
+            return null;
         }
     }
 
-    private static bool TryGetHeroWeaponEntityId(Card sourceCard, out int weaponEntityId, out Card weaponCard)
+    private static Actor SafeGetActor(Card card)
     {
-        weaponEntityId = 0;
-        weaponCard = null;
-        if (sourceCard == null) return false;
-        Entity srcEnt = sourceCard.GetEntity();
-        if (srcEnt == null || !srcEnt.IsHero()) return false;
-        Player controller = sourceCard.GetController();
-        weaponCard = controller != null ? controller.GetWeaponCard() : null;
-        Entity weaponEnt = weaponCard != null ? weaponCard.GetEntity() : null;
-        if (weaponEnt == null || weaponEnt.GetEntityId() <= 0 || weaponEnt.GetZone() != TAG_ZONE.PLAY) return false;
-        weaponEntityId = weaponEnt.GetEntityId();
-        return true;
-    }
-
-    private static void LockWeapon(int weaponId, AttackSpellController ctrl, Card weaponCard)
-    {
-        if (weaponId <= 0) return;
-        _blockingWeapons.Add(weaponId);
-        _blockDeadline[weaponId] = UnityEngine.Time.realtimeSinceStartup + LockTimeoutSeconds;
-        if (ctrl != null)
-        {
-            if (!_controllersByWeapon.TryGetValue(weaponId, out List<AttackSpellController> ctrls))
-            {
-                ctrls = new List<AttackSpellController>();
-                _controllersByWeapon[weaponId] = ctrls;
-            }
-            if (!ctrls.Contains(ctrl))
-                ctrls.Add(ctrl);
-        }
-        try
-        {
-            Actor wActor = weaponCard != null ? weaponCard.GetActor() : null;
-            if (wActor != null && _actorGetSpellMethod != null && _damageSpellType != null)
-                _actorGetSpellMethod.Invoke(wActor, new[] { _damageSpellType });
-        }
-        catch
-        {
-        }
-    }
-
-    private static bool HasPendingHeroAttack(PowerProcessor pp, int weaponId)
-    {
-        if (pp == null || weaponId <= 0) return false;
-        GameState gs = GameState.Get();
-        Entity wEnt = gs != null ? gs.GetEntity(weaponId) : null;
-        if (wEnt == null || !wEnt.IsWeapon() || wEnt.GetZone() != TAG_ZONE.PLAY) return false;
-        Player controller = wEnt.GetController();
-        Entity heroEnt = controller != null ? controller.GetHero() : null;
-        int heroId = heroEnt != null ? heroEnt.GetEntityId() : 0;
-        if (heroId <= 0) return false;
-
-        bool found = false;
-        pp.ForEachTaskList((idx, tl) =>
-        {
-            if (found || tl == null || tl.IsComplete()) return;
-            if (tl.GetBlockType() != PegasusGame.HistoryBlock.Type.ATTACK) return;
-            PowerTaskList origin = tl.GetOrigin();
-            if (origin != null && _completedAttackOrigins.Contains(origin)) return;
-
-            Entity attacker = tl.GetAttacker();
-            Entity srcEnt = tl.GetSourceEntity(false);
-            Network.HistBlockStart bs = tl.GetBlockStart();
-            if ((attacker != null && attacker.GetEntityId() == heroId)
-                || (srcEnt != null && srcEnt.GetEntityId() == heroId)
-                || (bs != null && bs.Entities != null && bs.Entities.Contains(heroId)))
-                found = true;
-        });
-        return found;
-    }
-
-    private static void MarkControllerOriginCompleted(AttackSpellController ctrl)
-    {
-        if (ctrl == null) return;
-        try
-        {
-            PowerTaskList tl = ctrl.GetPowerTaskList();
-            PowerTaskList origin = tl != null ? tl.GetOrigin() : null;
-            if (origin != null) _completedAttackOrigins.Add(origin);
-        }
-        catch
-        {
-        }
+        if (card == null) return null;
+        try { return card.GetActor(); }
+        catch { return null; }
     }
 
     private static void BeforeProcessTaskList(AttackSpellController __instance)
@@ -277,8 +260,8 @@ internal static class NativeWeaponDurabilityGate
         if (__instance == null) return;
         try
         {
-            _finishedControllers.Remove(__instance);
-            if (!TryGetHeroWeaponEntityId(__instance.GetSource(), out int weaponId, out Card weaponCard)) return;
+            if (_attacksByController.ContainsKey(__instance)) return;
+            if (!TryGetHeroWeapon(__instance.GetSource(), out int weaponId, out Card weaponCard, out Entity weaponEnt)) return;
 
             AttackType attackType = AttackType.INVALID;
             if (_attackTypeField != null && _attackTypeField.GetValue(__instance) is AttackType fieldType)
@@ -290,344 +273,236 @@ internal static class NativeWeaponDurabilityGate
             }
 
             if (attackType != AttackType.REGULAR) return;
-            _regularControllers.Add(__instance);
-            _waitingMoveBack.Add(__instance);
-            LockWeapon(weaponId, __instance, weaponCard);
+
+            var attack = new BoundAttack
+            {
+                Controller = __instance,
+                WeaponId = weaponId,
+                WeaponCard = weaponCard,
+                Origin = GetControllerOrigin(__instance),
+                InitialDamage = weaponEnt.GetDamage(),
+                WaitingMoveBack = true,
+                Finished = false,
+                SawDamageMeta = false,
+                ElapsedSeconds = 0f
+            };
+            _attacksByController[__instance] = attack;
+            if (!_attacksByWeapon.TryGetValue(weaponId, out List<BoundAttack> list))
+            {
+                list = new List<BoundAttack>();
+                _attacksByWeapon[weaponId] = list;
+            }
+            list.Add(attack);
+
+            try
+            {
+                Actor wActor = SafeGetActor(weaponCard);
+                if (wActor != null)
+                {
+                    wActor.SetBlockTextComponentUpdate(true);
+                    if (_actorGetSpellMethod != null && _damageSpellType != null)
+                        _actorGetSpellMethod.Invoke(wActor, new[] { _damageSpellType });
+                }
+            }
+            catch (Exception error)
+            {
+                _log?.LogWarning($"WEAPON_DURABILITY_GATE_LOCK_VISUAL_FAILED weapon={weaponId} error={error.Message}");
+            }
         }
-        catch
+        catch (Exception error)
         {
+            _log?.LogWarning("WEAPON_DURABILITY_GATE_BIND_FAILED " + error.Message);
         }
     }
 
-    private static void BeforeMoveSourceHeroBack(AttackSpellController __instance, Card __0)
+    private static void BeforeMoveSourceHeroBack(AttackSpellController __instance)
     {
         if (__instance == null) return;
-        try
-        {
-            Card heroCard = __0 != null ? __0 : __instance.GetSource();
-            Entity heroEnt = heroCard != null ? heroCard.GetEntity() : null;
-            if (heroEnt == null || !heroEnt.IsHero() || !_regularControllers.Contains(__instance)) return;
-
-            _waitingMoveBack.Add(__instance);
-            if (TryGetHeroWeaponEntityId(heroCard, out int weaponId, out Card weaponCard))
-                LockWeapon(weaponId, __instance, weaponCard);
-        }
-        catch
-        {
-        }
+        if (_attacksByController.TryGetValue(__instance, out BoundAttack attack))
+            attack.WaitingMoveBack = true;
     }
 
     private static void AfterHeroMoveBackFinished(AttackSpellController __instance)
     {
         if (__instance == null) return;
-        try
+        if (_attacksByController.TryGetValue(__instance, out BoundAttack attack))
         {
-            if (!_regularControllers.Contains(__instance)) return;
-            _waitingMoveBack.Remove(__instance);
-            _regularControllers.Remove(__instance);
-            MarkControllerOriginCompleted(__instance);
-            TryReleaseLock(__instance);
-        }
-        catch
-        {
+            attack.WaitingMoveBack = false;
+            ReleaseAttack(attack, "moveBackFinished");
         }
     }
 
     private static void AfterFinishEverything(AttackSpellController __instance)
     {
         if (__instance == null) return;
-        try
+        if (_attacksByController.TryGetValue(__instance, out BoundAttack attack))
         {
-            if (!_regularControllers.Contains(__instance)) return;
-            _finishedControllers.Add(__instance);
-            if (_waitingMoveBack.Contains(__instance)) return;
-            _regularControllers.Remove(__instance);
-            MarkControllerOriginCompleted(__instance);
-            TryReleaseLock(__instance);
-        }
-        catch
-        {
+            attack.Finished = true;
+            if (!attack.WaitingMoveBack)
+                ReleaseAttack(attack, "finishEverything");
         }
     }
 
     private static void AfterSpellControllerFinished(SpellController __instance)
     {
-        if (!(__instance is AttackSpellController asc) || !_regularControllers.Contains(asc)) return;
+        if (!(__instance is AttackSpellController asc)) return;
+        if (_attacksByController.TryGetValue(asc, out BoundAttack attack))
+        {
+            attack.Finished = true;
+            if (!attack.WaitingMoveBack)
+                ReleaseAttack(attack, "spellFinished");
+        }
+    }
+
+    private static BoundAttack FindMatchingAttack(int weaponId, Card card, bool allowUnscopedSingle)
+    {
+        if (!_attacksByWeapon.TryGetValue(weaponId, out List<BoundAttack> list) || list == null || list.Count == 0)
+            return null;
+
+        PowerTaskList currentOrigin = GetCurrentOrigin();
+        if (currentOrigin != null)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Origin != null && ReferenceEquals(list[i].Origin, currentOrigin))
+                    return list[i];
+            }
+            return null;
+        }
+
+        if (allowUnscopedSingle && list.Count == 1 && (card == null || ReferenceEquals(list[0].WeaponCard, card)))
+            return list[0];
+
+        return null;
+    }
+
+    private static bool BeforeCardOnMetaData(Card __instance, Network.HistMetaData __0)
+    {
+        if (_inDeferredFlush || __instance == null || __0 == null || _attacksByWeapon.Count == 0)
+            return true;
         try
         {
-            if (_waitingMoveBack.Contains(asc)) return;
-            _regularControllers.Remove(asc);
-            MarkControllerOriginCompleted(asc);
-            TryReleaseLock(asc);
+            if (Convert.ToInt32(__0.MetaType) != 1) return true;
+            Entity ent = __instance.GetEntity();
+            if (ent == null || !ent.IsWeapon()) return true;
+
+            BoundAttack attack = FindMatchingAttack(ent.GetEntityId(), __instance, allowUnscopedSingle: false);
+            if (attack == null) return true;
+
+            attack.SawDamageMeta = true;
+            return false;
         }
-        catch
+        catch (Exception error)
         {
+            _log?.LogWarning("WEAPON_DURABILITY_GATE_METADATA_FAILED " + error.Message);
+            return true;
         }
     }
 
-    private static void TryReleaseLock(AttackSpellController ctrl)
+    private static bool BeforeCardTransitionToZone(Card __instance, Zone __0, ZoneChange __1)
     {
-        if (ctrl == null || _blockingWeapons.Count == 0) return;
-        PowerTaskList ctrlOrigin = GetControllerOrigin(ctrl);
-        List<KeyValuePair<int, bool>> toRelease = null;
-        foreach (var kv in _controllersByWeapon)
-        {
-            List<AttackSpellController> ctrls = kv.Value;
-            if (ctrls == null) continue;
-            bool removed = false;
-            for (int i = ctrls.Count - 1; i >= 0; i--)
-            {
-                if (ctrls[i] == null || !ctrls[i] || ReferenceEquals(ctrls[i], ctrl))
-                {
-                    if (ReferenceEquals(ctrls[i], ctrl)) removed = true;
-                    ctrls.RemoveAt(i);
-                }
-            }
-            if (removed)
-            {
-                if (toRelease == null) toRelease = new List<KeyValuePair<int, bool>>();
-                toRelease.Add(new KeyValuePair<int, bool>(kv.Key, ctrls.Count > 0));
-            }
-        }
-        if (toRelease == null && TryGetHeroWeaponEntityId(ctrl.GetSource(), out int weaponId, out _) && _blockingWeapons.Contains(weaponId))
-        {
-            bool hasOthers = _controllersByWeapon.TryGetValue(weaponId, out List<AttackSpellController> boundCtrls)
-                && boundCtrls != null && boundCtrls.Count > 0;
-            toRelease = new List<KeyValuePair<int, bool>> { new KeyValuePair<int, bool>(weaponId, hasOthers) };
-        }
-        if (toRelease == null)
-        {
-            Card sourceCard = ctrl.GetSource();
-            Player srcCtrl = sourceCard != null ? sourceCard.GetController() : null;
-            GameState gs = GameState.Get();
-            if (srcCtrl != null && gs != null)
-            {
-                foreach (int wid in _blockingWeapons)
-                {
-                    bool hasBound = _controllersByWeapon.TryGetValue(wid, out List<AttackSpellController> boundCtrls)
-                        && boundCtrls != null && boundCtrls.Count > 0;
-                    if (hasBound) continue;
-                    Entity wEnt = gs.GetEntity(wid);
-                    if (wEnt != null && wEnt.GetController() == srcCtrl)
-                    {
-                        if (toRelease == null) toRelease = new List<KeyValuePair<int, bool>>();
-                        toRelease.Add(new KeyValuePair<int, bool>(wid, false));
-                    }
-                }
-            }
-        }
-        if (toRelease != null)
-        {
-            for (int i = 0; i < toRelease.Count; i++)
-            {
-                var item = toRelease[i];
-                FlushDeferred(item.Key, item.Value ? ctrlOrigin : null, item.Value);
-            }
-        }
-    }
-
-    private static bool BeforePowerTaskDoTask(PowerTask __instance)
-    {
-        if (_inDeferredFlush || __instance == null || __instance.IsCompleted()) return true;
+        if (_inDeferredFlush || __instance == null || !(__0 is ZoneGraveyard) || _attacksByWeapon.Count == 0)
+            return true;
         try
         {
-            GameState gs = GameState.Get();
-            if (gs == null) return true;
-            Network.PowerHistory power = __instance.GetPower();
-            if (power == null) return true;
+            Entity ent = __instance.GetEntity();
+            if (ent == null || !ent.IsWeapon()) return true;
 
-            int candWeaponId = 0;
-            bool isZoneGraveyard = false;
-            if (power is Network.HistMetaData heroMd && Convert.ToInt32(heroMd.MetaType) == 1
-                && heroMd.Info != null && heroMd.Info.Count == 1 && IsWeaponEntityId(gs, heroMd.Info[0]))
-            {
-                candWeaponId = heroMd.Info[0];
-            }
-            else if (power is Network.HistTagChange heroTc && IsWeaponEntityId(gs, heroTc.Entity))
-            {
-                if (heroTc.Tag == (int)GAME_TAG.DAMAGE)
-                {
-                    Entity wEnt = gs.GetEntity(heroTc.Entity);
-                    if (wEnt != null && wEnt.GetZone() == TAG_ZONE.PLAY && heroTc.Value > wEnt.GetDamage())
-                        candWeaponId = heroTc.Entity;
-                }
-                else if (heroTc.Tag == (int)GAME_TAG.ZONE && heroTc.Value == (int)TAG_ZONE.GRAVEYARD
-                    && _blockingWeapons.Contains(heroTc.Entity))
-                {
-                    candWeaponId = heroTc.Entity;
-                    isZoneGraveyard = true;
-                }
-            }
+            BoundAttack attack = FindMatchingAttack(ent.GetEntityId(), __instance, allowUnscopedSingle: true);
+            if (attack == null) return true;
 
-            if (candWeaponId > 0)
+            attack.DeferredGraveyard = new DeferredZoneTransition
             {
-                bool alreadyBlocking = _blockingWeapons.Contains(candWeaponId);
-                PowerProcessor pp = gs.GetPowerProcessor();
-                bool pendingAttack = !alreadyBlocking && !isZoneGraveyard && HasPendingHeroAttack(pp, candWeaponId);
-                if (alreadyBlocking || pendingAttack)
-                {
-                    if (pendingAttack)
-                    {
-                        _blockingWeapons.Add(candWeaponId);
-                        _blockDeadline[candWeaponId] = UnityEngine.Time.realtimeSinceStartup + LockTimeoutSeconds;
-                    }
-                    PowerTaskList taskOrigin = FindOwningTaskListOrigin(pp, __instance);
-                    AddDeferredTask(candWeaponId, __instance, taskOrigin);
-                    return false;
-                }
-            }
+                Card = __instance,
+                TargetZone = __0,
+                Change = __1
+            };
+            return false;
         }
-        catch
+        catch (Exception error)
         {
+            _log?.LogWarning("WEAPON_DURABILITY_GATE_ZONE_GATE_FAILED " + error.Message);
+            return true;
         }
-        return true;
     }
 
-    private static bool IsWeaponEntityId(GameState gs, int entityId)
+    private static void ReleaseAttack(BoundAttack attack, string reason)
     {
-        if (entityId <= 0 || gs == null) return false;
-        Entity ent = gs.GetEntity(entityId);
-        return ent != null && ent.IsWeapon();
-    }
+        if (attack == null) return;
+        int weaponId = attack.WeaponId;
 
-    private static void FlushDeferred(int weaponId, PowerTaskList targetOrigin = null, bool keepLockForRemaining = false)
-    {
-        if (weaponId <= 0) return;
-        bool partialFlush = keepLockForRemaining && targetOrigin != null;
-        if (!partialFlush)
+        if (attack.Controller != null)
+            _attacksByController.Remove(attack.Controller);
+
+        bool stillLocked = false;
+        if (_attacksByWeapon.TryGetValue(weaponId, out List<BoundAttack> list))
         {
-            _blockingWeapons.Remove(weaponId);
-            _blockDeadline.Remove(weaponId);
-            _controllersByWeapon.Remove(weaponId);
-        }
-        if (!_deferredTasks.TryGetValue(weaponId, out List<DeferredWeaponTaskEntry> entries) || entries == null || entries.Count == 0)
-        {
-            if (!partialFlush) _deferredTasks.Remove(weaponId);
-            return;
+            list.Remove(attack);
+            if (list.Count == 0)
+                _attacksByWeapon.Remove(weaponId);
+            else
+                stillLocked = true;
         }
 
-        List<PowerTask> tasks = new List<PowerTask>();
-        if (partialFlush)
+        GameState gs = GameState.Get();
+        Entity ent = gs != null ? gs.GetEntity(weaponId) : null;
+        Card wCard = ent != null ? ent.GetCard() : attack.WeaponCard;
+        Actor wActor = SafeGetActor(wCard);
+
+        // Step A: mandatory text unblock when no attacks remain bound to this weapon.
+        if (!stillLocked && wActor != null)
         {
-            for (int i = 0; i < entries.Count; i++)
-            {
-                DeferredWeaponTaskEntry e = entries[i];
-                if (e == null || e.Task == null)
-                {
-                    entries.RemoveAt(i);
-                    i--;
-                    continue;
-                }
-                if (ReferenceEquals(e.Origin, targetOrigin) || e.Origin == null)
-                {
-                    tasks.Add(e.Task);
-                    entries.RemoveAt(i);
-                    i--;
-                }
-            }
-            if (entries.Count == 0) _deferredTasks.Remove(weaponId);
-            if (tasks.Count == 0) return;
-        }
-        else
-        {
-            _deferredTasks.Remove(weaponId);
-            for (int i = 0; i < entries.Count; i++)
-            {
-                if (entries[i]?.Task != null) tasks.Add(entries[i].Task);
-            }
-            if (tasks.Count == 0) return;
-        }
-
-        bool prevFlush = _inDeferredFlush;
-        _inDeferredFlush = true;
-        try
-        {
-            GameState gs = GameState.Get();
-            Entity ent = gs != null ? gs.GetEntity(weaponId) : null;
-            Card wCard = ent != null ? ent.GetCard() : null;
-            Actor wActor = wCard != null ? wCard.GetActor() : null;
-
-            bool didMeta = false;
-            bool didDamageTag = false;
-
-            for (int i = 0; i < tasks.Count; i++)
-            {
-                PowerTask pt = tasks[i];
-                if (pt != null && !pt.IsCompleted() && pt.GetPower() is Network.HistMetaData md && Convert.ToInt32(md.MetaType) == 1)
-                {
-                    pt.DoTask();
-                    didMeta = true;
-                }
-            }
-
-            bool hasDamageTag = false;
-            for (int i = 0; i < tasks.Count; i++)
-            {
-                PowerTask pt = tasks[i];
-                if (pt != null && !pt.IsCompleted() && pt.GetPower() is Network.HistTagChange tc && tc.Tag == (int)GAME_TAG.DAMAGE)
-                {
-                    hasDamageTag = true;
-                    break;
-                }
-            }
-
-            if (!didMeta && hasDamageTag)
-            {
-                PowerProcessor pp = gs != null ? gs.GetPowerProcessor() : null;
-                if (pp != null)
-                {
-                    pp.ForEachTaskList((idx, tl) =>
-                    {
-                        if (tl == null || tl.IsComplete()) return;
-                        List<PowerTask> tlTasks = tl.GetTaskList();
-                        if (tlTasks == null) return;
-                        for (int i = 0; i < tlTasks.Count; i++)
-                        {
-                            PowerTask pt = tlTasks[i];
-                            if (pt != null && !pt.IsCompleted() && pt.GetPower() is Network.HistMetaData md
-                                && Convert.ToInt32(md.MetaType) == 1 && md.Info != null && md.Info.Contains(weaponId))
-                            {
-                                pt.DoTask();
-                                didMeta = true;
-                            }
-                        }
-                    });
-                }
-
-                if (!didMeta && wActor != null && ent != null && ent.GetZone() == TAG_ZONE.PLAY
-                    && _actorActivateBirthMethod != null && _damageSpellType != null)
-                    _actorActivateBirthMethod.Invoke(wActor, new[] { _damageSpellType });
-            }
-
-            for (int i = 0; i < tasks.Count; i++)
-            {
-                PowerTask pt = tasks[i];
-                if (pt != null && !pt.IsCompleted() && pt.GetPower() is Network.HistTagChange tc && tc.Tag == (int)GAME_TAG.DAMAGE)
-                {
-                    pt.DoTask();
-                    didDamageTag = true;
-                }
-            }
-
-            if (didDamageTag && wActor != null)
+            try
             {
                 wActor.SetBlockTextComponentUpdate(false);
-                wActor.UpdateAllComponents(true);
-                wActor.UpdateTextComponents();
             }
-
-            for (int i = 0; i < tasks.Count; i++)
+            catch (Exception error)
             {
-                PowerTask pt = tasks[i];
-                if (pt != null && !pt.IsCompleted()) pt.DoTask();
+                _log?.LogWarning($"WEAPON_DURABILITY_GATE_UNBLOCK_FAILED weapon={weaponId} reason={reason} error={error.Message}");
             }
         }
-        catch
+
+        // Step B: optional durability visual birth and text refresh, isolated from zone transition.
+        bool tookDamage = attack.SawDamageMeta || (ent != null && ent.GetDamage() > attack.InitialDamage);
+        if (tookDamage && wActor != null)
         {
+            try
+            {
+                if ((stillLocked || attack.DeferredGraveyard != null || (ent != null && ent.GetZone() == TAG_ZONE.PLAY))
+                    && _actorActivateBirthMethod != null && _damageSpellType != null)
+                    _actorActivateBirthMethod.Invoke(wActor, new[] { _damageSpellType });
+
+                if (!stillLocked)
+                {
+                    wActor.UpdateAllComponents(true);
+                    wActor.UpdateTextComponents();
+                }
+            }
+            catch (Exception error)
+            {
+                _log?.LogWarning($"WEAPON_DURABILITY_GATE_VISUAL_FAILED weapon={weaponId} reason={reason} error={error.Message}");
+            }
         }
-        finally
+
+        // Step C: mandatory deferred graveyard transition, cleared only after execution completes.
+        DeferredZoneTransition deferred = attack.DeferredGraveyard;
+        if (deferred != null && deferred.Card != null)
         {
-            _inDeferredFlush = prevFlush;
+            bool prevFlush = _inDeferredFlush;
+            _inDeferredFlush = true;
+            try
+            {
+                deferred.Card.TransitionToZone(deferred.TargetZone, deferred.Change);
+                attack.DeferredGraveyard = null;
+            }
+            catch (Exception error)
+            {
+                _log?.LogWarning($"WEAPON_DURABILITY_GATE_TRANSITION_FAILED weapon={weaponId} reason={reason} error={error.Message}");
+            }
+            finally
+            {
+                _inDeferredFlush = prevFlush;
+            }
         }
     }
 }

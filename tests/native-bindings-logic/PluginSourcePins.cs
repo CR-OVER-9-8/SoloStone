@@ -436,17 +436,16 @@ internal static class PluginSourcePins
     {
         string bridge = File.ReadAllText(Path.Combine(root, "plugin/ClientBridge.cs"));
         foreach (string required in new[] {
-            "NativeWeaponDurabilityGate.Initialize(harmony);",
-            "NativeHandZonePositionFix.Initialize(harmony);",
-            "NativeWeaponDurabilityGate.Update();" })
+            "NativeWeaponDurabilityGate.Initialize(harmony, logger);",
+            "NativeWeaponDurabilityGate.Update(OwnsLiveMatch, matchId);",
+            "NativeWeaponDurabilityGate.ResetMatch();" })
             if (!bridge.Contains(required, StringComparison.Ordinal))
-                failures.Add("ClientBridge lost weapon durability gate / hand zone position wiring: " + required);
-        string gate = File.ReadAllText(Path.Combine(root, "plugin/NativeWeaponDurabilityGate.cs"));
+                failures.Add("ClientBridge lost weapon durability gate wiring: " + required);
+        string probe = File.ReadAllText(Path.Combine(root, "plugin/OfflineProbe.cs"));
         foreach (string required in new[] {
-            "class DeferredWeaponTaskEntry",
-            "_controllersByWeapon",
-            "keepLockForRemaining" })
-            if (!gate.Contains(required, StringComparison.Ordinal))
-                failures.Add("NativeWeaponDurabilityGate lost concurrent attack / origin-scoped flush guard: " + required);
+            "NativeWeaponDurabilityGate.ApplicationPause(paused);",
+            "NativeWeaponDurabilityGate.ApplicationFocus(focused);" })
+            if (!probe.Contains(required, StringComparison.Ordinal))
+                failures.Add("OfflineProbe lost weapon durability gate focus forwarding: " + required);
     }
 }

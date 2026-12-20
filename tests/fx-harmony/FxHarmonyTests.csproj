@@ -15,6 +15,7 @@
     <Reference Include="MonoMod.Utils"><HintPath>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))monomod.utils/22.1.29.1/lib/net35/MonoMod.Utils.dll</HintPath></Reference>
     <Reference Include="MonoMod.RuntimeDetour"><HintPath>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))monomod.runtimedetour/22.1.29.1/lib/net35/MonoMod.RuntimeDetour.dll</HintPath></Reference>
     <Compile Include="../../plugin/NativeSpellStartupGuard.cs" Link="NativeSpellStartupGuard.cs" />
+    <Compile Include="../../plugin/NativeWeaponDurabilityGate.cs" Link="NativeWeaponDurabilityGate.cs" />
     <Compile Include="../../plugin/NativeBigCardLoadRecovery.cs" Link="NativeBigCardLoadRecovery.cs" />
     <Compile Include="../../plugin/NativeLocalReconnect.cs" Link="NativeLocalReconnect.cs" />
   </ItemGroup>

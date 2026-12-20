@@ -716,6 +716,11 @@ site NativeBigCardWatchdog.ResolveBindings | Method | HistoryManager.m_finishedC
 site NativeBigCardWatchdog.ResolveBindings | Method | HistoryManager.m_pendingBigCardEntry (not on this type) # the row table splits on row[0], and the scan reads both arms; the real field and method rows are listed under NativeBigCardWatchdog above
 site NativeBigCardWatchdog.ResolveBindings | Method | HistoryManager.m_showingBigCard (not on this type) # the row table splits on row[0], and the scan reads both arms; the real field and method rows are listed under NativeBigCardWatchdog above
 
+# NativeWeaponDurabilityGate.FindActorSpellMethod
+row M Actor GetSpell # reflected single-arg SpellType lookup for weapon damage spell preload
+row M Actor ActivateSpellBirthState # reflected single-arg SpellType lookup for weapon damage visual birth
+site NativeWeaponDurabilityGate.FindActorSpellMethod | Enumerate | Actor.(members chosen at run time) # resolves Actor.GetSpell and Actor.ActivateSpellBirthState without referencing Blizzard.T5.Game
+
 # Code that tolerates a missing target. It must not block players; each line goes stale if the code stops reading the client.
 skip NativeShopTilePrices.Mirror # cosmetic: copies price text style, and skips any field a client lacks (field != null)
 skip NativeCreationPortrait.Install # cosmetic: patches Actor.UpdatePortraitTexture only if it exists (self-adapting, ClientChecks.NoteSelfAdapting); a miss leaves the stock Creation art

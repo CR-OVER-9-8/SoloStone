@@ -178,14 +178,81 @@ internal static class SpellStartupGuardSmoke
 }
 
 // Test doubles model ownership and the callback boundary exercised by the production patch.
-internal sealed class Actor { internal int Deaths; }
+internal sealed class Actor
+{
+    internal int Deaths;
+    internal bool TextBlocked;
+    internal int Preloads;
+    internal int Births;
+    internal int FullUpdates;
+    internal int TextUpdates;
+    internal bool ThrowOnBirth;
+    public void SetBlockTextComponentUpdate(bool value) => TextBlocked = value;
+    public object GetSpell(SpellType type) { Preloads++; return null; }
+    public void ActivateSpellBirthState(SpellType type)
+    {
+        if (ThrowOnBirth) throw new InvalidOperationException("injected visual fault");
+        Births++;
+    }
+    public void UpdateAllComponents(bool value) => FullUpdates++;
+    public void UpdateTextComponents() => TextUpdates++;
+}
+
+internal enum SpellType { NONE, DAMAGE }
+internal enum TAG_ZONE { INVALID, PLAY, GRAVEYARD, HAND }
+internal class Zone { }
+internal sealed class ZoneGraveyard : Zone { }
+internal sealed class ZoneChange { }
+
+internal sealed class Player
+{
+    internal Card WeaponCard;
+    public Card GetWeaponCard() => WeaponCard;
+}
+
+internal sealed class Entity
+{
+    internal int Id;
+    internal bool Hero;
+    internal bool Weapon;
+    internal int Damage;
+    internal Card Card;
+    internal TAG_ZONE Zone = TAG_ZONE.PLAY;
+    public int GetEntityId() => Id;
+    public bool IsHero() => Hero;
+    public bool IsWeapon() => Weapon;
+    public int GetDamage() => Damage;
+    public Card GetCard() => Card;
+    public TAG_ZONE GetZone() => Zone;
+}
+
+internal static class Network
+{
+    internal sealed class HistMetaData { public int MetaType; }
+}
+
+namespace UnityEngine
+{
+    internal static class Time { internal static float Now; public static float realtimeSinceStartup => Now; }
+}
+
 internal sealed class Card
 {
     internal Actor Actor;
+    internal Entity Entity;
+    internal Player Controller;
     internal bool Attacking;
+    internal int MetaCalls;
+    internal int TransitionCalls;
     public void EnableAttacking(bool value) => Attacking = value;
     internal bool TryClick() => !Attacking;
     public Actor GetActor() => Actor;
+    public Entity GetEntity() => Entity;
+    public Player GetController() => Controller;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void OnMetaData(Network.HistMetaData meta) { MetaCalls++; }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void TransitionToZone(Zone zone, ZoneChange change) { TransitionCalls++; }
 }
 
 internal class SpellController
@@ -251,12 +318,33 @@ internal class SpellController
     public bool IsProcessingTaskList() => processing;
     public Card GetSource() => Source;
     public PowerTaskList GetPowerTaskList() => task;
+    internal void SetTaskList(PowerTaskList list) => task = list;
+    public static implicit operator bool(SpellController ctrl) => ctrl != null && !ctrl.Destroyed;
+    internal bool Destroyed;
 }
 
 internal class AttackSpellController : SpellController
 {
+    internal AttackType m_attackType = AttackType.REGULAR;
     internal Action FinishedListener;
     internal void DeathVisual(Card source = null) => ActivateSpellDeathState(source);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    protected void OnProcessTaskList() { }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    protected void MoveSourceHeroBack(Card hero) { }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void OnHeroMoveBackFinished() { }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    protected void FinishEverything() { }
+
+    internal void InvokeProcess() => OnProcessTaskList();
+    internal void InvokeMoveBack(Card hero) => MoveSourceHeroBack(hero);
+    internal void InvokeFinishEverything() => FinishEverything();
+    internal void InvokeOnFinished() => OnFinished();
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void ActivateSpellDeathState(Card source)
@@ -267,7 +355,7 @@ internal class AttackSpellController : SpellController
 }
 
 internal sealed class CutsceneAttackSpellController : AttackSpellController { }
-internal enum AttackType { REGULAR, PROPOSED, CANCELED, ONLY_ATTACKER }
+internal enum AttackType { INVALID, REGULAR, PROPOSED, CANCELED, ONLY_ATTACKER }
 
 internal sealed class PowerTaskList
 {
@@ -275,10 +363,12 @@ internal sealed class PowerTaskList
     internal PegasusGame.HistoryBlock.Type Block;
     internal bool IsSubSpell;
     internal AttackType Attack;
+    internal PowerTaskList Origin;
     public AttackType GetAttackType() => Attack;
     public int GetId() => 524;
     public PegasusGame.HistoryBlock.Type GetBlockType() => Block;
     public bool IsSubSpellTaskList() => IsSubSpell;
+    public PowerTaskList GetOrigin() => Origin ?? this;
 }
 
 internal sealed class PowerProcessor
@@ -296,10 +386,12 @@ internal sealed class PowerProcessor
 internal sealed class GameState
 {
     private readonly PowerProcessor processor;
+    internal readonly Dictionary<int, Entity> Entities = new Dictionary<int, Entity>();
     internal static GameState Instance;
     internal GameState(PowerProcessor processor) { this.processor = processor; }
     public static GameState Get() => Instance;
     public PowerProcessor GetPowerProcessor() => processor;
+    public Entity GetEntity(int id) => Entities.TryGetValue(id, out var ent) ? ent : null;
 }
 
 internal static class ClientBridge
