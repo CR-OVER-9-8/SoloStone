@@ -7777,13 +7777,29 @@ public sealed class NativeMatch
             || tag.Name == (int)GameTag.CREATOR && IsWireOnlySummonCreator(entity.Id, tag.Value, entity.Tags)) && tag.Value != 0))
             if (IsHiddenFromHuman(tag.Value, null, resetEntities)) tag.Value = 0;
         if (!hidden && TagValue(entity.Tags, GameTag.CARDTYPE) == (int)CardType.ENCHANTMENT
-            && !tags.Any(tag => tag.Name == (int)GameTag.CREATOR_DBID))
+            && !tags.Any(tag => tag.Name == (int)GameTag.CREATOR_DBID && tag.Value != 0))
         {
             int creatorId = TagValue(entity.Tags, GameTag.CREATOR);
-            if (creatorId > 0 && !IsHiddenFromHuman(creatorId, null, resetEntities)
-                && Game?.IdEntityDic != null && Game.IdEntityDic.TryGetValue(creatorId, out var creatorEntity)
-                && creatorEntity?.Card?.AssetId > 0)
-                tags.Add(new NativeTag { Name = (int)GameTag.CREATOR_DBID, Value = creatorEntity.Card.AssetId });
+            bool creatorVisible = creatorId > 0
+                && (!IsHiddenFromHuman(creatorId, null, resetEntities)
+                    || (resetEntities == null && revealedEntities.Contains(creatorId)));
+            if (creatorVisible)
+            {
+                EngineHistoryEntity creatorSnapshot = null;
+                if (resetEntities != null) resetEntities.TryGetValue(creatorId, out creatorSnapshot);
+#if ENGINE_SOURCE
+                else creatorSnapshot = IdentityAt(identityPosition, creatorId, true, true, definitionOnly: true);
+#else
+                else if (Game?.IdEntityDic != null && Game.IdEntityDic.TryGetValue(creatorId, out var creatorEntity))
+                    creatorSnapshot = new EngineHistoryEntity { Id = creatorId, Name = creatorEntity.Card?.Id };
+#endif
+                int creatorDbid = LookupCard(creatorSnapshot?.Name)?.AssetId ?? 0;
+                if (creatorDbid > 0)
+                {
+                    tags.RemoveAll(tag => tag.Name == (int)GameTag.CREATOR_DBID);
+                    tags.Add(new NativeTag { Name = (int)GameTag.CREATOR_DBID, Value = creatorDbid });
+                }
+            }
         }
         if (!hidden && (!completeSnapshot || temporaryDiscardVisuals.Contains(entity.Id)))
         {

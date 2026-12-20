@@ -155,6 +155,7 @@ internal static partial class Program
         if (args.Contains("--rewind-settlement-only")) { NativeMatch.ClockFreeBot = true; RewindSettlementNoOp(args.ElementAtOrDefault(1)); return; }
         if (args.Contains("--play-effect-once-only")) { NativeMatch.ClockFreeBot = true; PlayEffectOnceHistory(); return; }
         if (args.Contains("--effect-summon-slot-only")) { NativeMatch.ClockFreeBot = true; EffectSummonSlotHistory(); return; }
+        if (args.Contains("--enchantment-creator-dbid-only")) { NativeMatch.ClockFreeBot = true; EnchantmentCreatorDbidHistory(); return; }
         if (args.Contains("--leave-board-only")) { NativeMatch.ClockFreeBot = true; LeaveBoardHistory(); return; }
         if (args.Contains("--escape-artist-only")) { NativeMatch.ClockFreeBot = true; EscapeArtistLeavesHistory(); return; }
         if (args.Contains("--king-llane-only")) { NativeMatch.ClockFreeBot = true; KingLlanePlayHistory(); return; }
@@ -331,6 +332,7 @@ internal static partial class Program
         KingLlanePlayHistory();
         PlayEffectOnceHistory();
         EffectSummonSlotHistory();
+        EnchantmentCreatorDbidHistory();
         DormantEntryHistory();
         AnnouncerRewindHistory();
         RewindAfterOpposingBurn();
