@@ -1202,7 +1202,7 @@ namespace SabberStoneCore.CardSets.Standard
 				Trigger = TriggerBuilder.Type(TriggerType.TURN_END)
 					.SetTask(ComplexTask.SummonRandomMinionThatDied(Race.UNDEAD, excludeSourceCard: true))
 			}) { Configure = card => {
-				card.Text = "[x]At the end of your turn,\nsummon another friendly Undead\nthat died this game.";
+				card.Text = "[x]At the end of your turn,\nresurrect another friendly\nUndead minion.";
 				card.ConsumesHistory = true;
 				card.SetPrintedCost(7);
 				card.SetPrintedRaces(Race.UNDEAD);

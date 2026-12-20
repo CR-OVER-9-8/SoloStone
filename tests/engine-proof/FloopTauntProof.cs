@@ -1,4 +1,5 @@
 using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -71,12 +72,17 @@ internal static class FloopTauntProof
             Core2026Proof.Check(floop.Card.Id == "CS2_231" && !floop.HasTaunt && !floop.HasStealth && floop.Cost == 4 && floop.AttackDamage == 3 && floop.BaseHealth == 4,
                 "Floop loses previous printed Stealth/Taunt and keeps 4-mana 3/4 stats when copying Wisp");
 
-            // Stale external grant and cost discount are cleared by HandProgressRules.TransformHeld.
+            // Stale external Taunt and an enchantment-bound temporary cost discount are cleared by HandProgressRules.TransformHeld.
             floop.HasTaunt = true;
-            floop.Cost = 1;
+            var discountActor = Enchantment.GetInstance(player, floop, floop, Cards.FromId("EDR_950e"));
+            CostRules.AddModifier(floop, EffectOperator.SUB, 1, game.Turn, discountActor.Id);
+            Core2026Proof.Check(floop.Cost == 3,
+                $"Floop's enchantment-bound cost discount applies while in hand (bounced={bounced}, history={history}, cost={floop.Cost})");
             Play(game, player, "CS2_172");
             Core2026Proof.Check(floop.Card.Id == "CS2_172" && !floop.HasTaunt && floop.Cost == 4 && floop.AttackDamage == 3 && floop.BaseHealth == 4,
                 $"Floop clears stale external Taunt and cost discount on hand transform (bounced={bounced}, history={history})");
+            Core2026Proof.Check(floop.AppliedEnchantments == null || !floop.AppliedEnchantments.Any(e => e.Card?.Id == "EDR_950e"),
+                $"Floop keeps no EDR_950e enchantment after hand transform (bounced={bounced}, history={history})");
 
             int expectedE2 = history ? 1 : 0;
             int e2Count = floop.AppliedEnchantments.Count(e => e.Card?.Id == "BOT_434e2");

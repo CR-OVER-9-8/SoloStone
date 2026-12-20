@@ -30,7 +30,7 @@ internal static class CatrinaMuerteProof
         var catrina1 = Summon(p1, "DAL_721");
         Core2026Proof.Check(catrina1.Card.Cost == 7 && catrina1.IsRace(Race.UNDEAD),
             "Catrina Muerte has cost 7 and Race.UNDEAD");
-        Core2026Proof.Check(catrina1.Card.Text != null && catrina1.Card.Text.Contains("another friendly Undead"),
+        Core2026Proof.Check(catrina1.Card.Text == "[x]At the end of your turn,\nresurrect another friendly\nUndead minion.",
             "Catrina Muerte displays updated Undead rework text");
         End(nonUndeadOnly);
         Core2026Proof.Check(p1.BoardZone.Count == 1 && p1.BoardZone[0].Id == catrina1.Id,
