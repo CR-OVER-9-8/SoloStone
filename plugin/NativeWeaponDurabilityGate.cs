@@ -27,6 +27,7 @@ internal static class NativeWeaponDurabilityGate
         public bool WaitingMoveBack;
         public bool Finished;
         public bool SawDamageMeta;
+        public bool NativeMetaPassedThrough;
         public float ElapsedSeconds;
         public DeferredZoneTransition DeferredGraveyard;
     }
@@ -73,6 +74,8 @@ internal static class NativeWeaponDurabilityGate
     internal static void Initialize(Harmony harmony, ManualLogSource log = null)
     {
         _log = log;
+        Patch(harmony, AccessTools.Method(typeof(AttackSpellController), "AddPowerSourceAndTargets", new[] { typeof(PowerTaskList) }),
+            "AttackSpellController.AddPowerSourceAndTargets", postfix: nameof(AfterAddPowerSourceAndTargets));
         Patch(harmony, AccessTools.Method(typeof(AttackSpellController), "OnProcessTaskList", Type.EmptyTypes),
             "AttackSpellController.OnProcessTaskList", prefix: nameof(BeforeProcessTaskList));
         Patch(harmony, AccessTools.Method(typeof(AttackSpellController), "MoveSourceHeroBack", new[] { typeof(Card) }),
@@ -248,6 +251,39 @@ internal static class NativeWeaponDurabilityGate
         }
     }
 
+    private static PowerTaskList GetPayloadOrigin(object powerPayload)
+    {
+        if (powerPayload == null) return null;
+        try
+        {
+            PowerProcessor pp = GameState.Get()?.GetPowerProcessor();
+            if (pp != null)
+            {
+                PowerTaskList foundOrigin = null;
+                pp.ForEachTaskList((idx, tl) =>
+                {
+                    if (foundOrigin != null || tl == null) return;
+                    List<PowerTask> tlTasks = tl.GetTaskList();
+                    if (tlTasks == null) return;
+                    for (int i = 0; i < tlTasks.Count; i++)
+                    {
+                        PowerTask pt = tlTasks[i];
+                        if (pt != null && ReferenceEquals(pt.GetPower(), powerPayload))
+                        {
+                            foundOrigin = tl.GetOrigin();
+                            return;
+                        }
+                    }
+                });
+                if (foundOrigin != null) return foundOrigin;
+            }
+        }
+        catch
+        {
+        }
+        return GetCurrentOrigin();
+    }
+
     private static Actor SafeGetActor(Card card)
     {
         if (card == null) return null;
@@ -255,38 +291,47 @@ internal static class NativeWeaponDurabilityGate
         catch { return null; }
     }
 
-    private static void BeforeProcessTaskList(AttackSpellController __instance)
+    private static void TryBindAttack(AttackSpellController ctrl, PowerTaskList explicitTaskList = null)
     {
-        if (__instance == null) return;
+        if (ctrl == null) return;
         try
         {
-            if (_attacksByController.ContainsKey(__instance)) return;
-            if (!TryGetHeroWeapon(__instance.GetSource(), out int weaponId, out Card weaponCard, out Entity weaponEnt)) return;
+            if (_attacksByController.ContainsKey(ctrl)) return;
+            if (!TryGetHeroWeapon(ctrl.GetSource(), out int weaponId, out Card weaponCard, out Entity weaponEnt)) return;
 
             AttackType attackType = AttackType.INVALID;
-            if (_attackTypeField != null && _attackTypeField.GetValue(__instance) is AttackType fieldType)
+            if (_attackTypeField != null && _attackTypeField.GetValue(ctrl) is AttackType fieldType)
                 attackType = fieldType;
-            else
+            if (attackType == AttackType.INVALID)
             {
-                PowerTaskList tl = __instance.GetPowerTaskList();
+                PowerTaskList tl = explicitTaskList ?? ctrl.GetPowerTaskList();
                 if (tl != null) attackType = tl.GetAttackType();
             }
 
             if (attackType != AttackType.REGULAR) return;
 
+            PowerTaskList boundOrigin = null;
+            if (explicitTaskList != null)
+            {
+                try { boundOrigin = explicitTaskList.GetOrigin(); } catch { }
+            }
+            if (boundOrigin == null)
+                boundOrigin = GetControllerOrigin(ctrl);
+
             var attack = new BoundAttack
             {
-                Controller = __instance,
+                Controller = ctrl,
                 WeaponId = weaponId,
                 WeaponCard = weaponCard,
-                Origin = GetControllerOrigin(__instance),
+                Origin = boundOrigin,
                 InitialDamage = weaponEnt.GetDamage(),
                 WaitingMoveBack = true,
                 Finished = false,
                 SawDamageMeta = false,
+                NativeMetaPassedThrough = false,
                 ElapsedSeconds = 0f
             };
-            _attacksByController[__instance] = attack;
+            _attacksByController[ctrl] = attack;
             if (!_attacksByWeapon.TryGetValue(weaponId, out List<BoundAttack> list))
             {
                 list = new List<BoundAttack>();
@@ -313,6 +358,17 @@ internal static class NativeWeaponDurabilityGate
         {
             _log?.LogWarning("WEAPON_DURABILITY_GATE_BIND_FAILED " + error.Message);
         }
+    }
+
+    private static void AfterAddPowerSourceAndTargets(AttackSpellController __instance, PowerTaskList __0, bool __result)
+    {
+        if (__result)
+            TryBindAttack(__instance, __0);
+    }
+
+    private static void BeforeProcessTaskList(AttackSpellController __instance)
+    {
+        TryBindAttack(__instance);
     }
 
     private static void BeforeMoveSourceHeroBack(AttackSpellController __instance)
@@ -354,23 +410,24 @@ internal static class NativeWeaponDurabilityGate
         }
     }
 
-    private static BoundAttack FindMatchingAttack(int weaponId, Card card, bool allowUnscopedSingle)
+    private static BoundAttack FindMatchingAttack(int weaponId, Card card, object powerPayload, bool allowUnscopedSingle)
     {
         if (!_attacksByWeapon.TryGetValue(weaponId, out List<BoundAttack> list) || list == null || list.Count == 0)
             return null;
 
-        PowerTaskList currentOrigin = GetCurrentOrigin();
-        if (currentOrigin != null)
+        PowerTaskList taskOrigin = powerPayload != null ? GetPayloadOrigin(powerPayload) : GetCurrentOrigin();
+        if (taskOrigin != null)
         {
             for (int i = 0; i < list.Count; i++)
             {
-                if (list[i].Origin != null && ReferenceEquals(list[i].Origin, currentOrigin))
+                if (list[i].Origin != null && ReferenceEquals(list[i].Origin, taskOrigin))
                     return list[i];
             }
-            return null;
         }
 
-        if (allowUnscopedSingle && list.Count == 1 && (card == null || ReferenceEquals(list[0].WeaponCard, card)))
+        if ((taskOrigin == null || allowUnscopedSingle) && list.Count == 1
+            && (list[0].Origin == null || taskOrigin == null)
+            && (card == null || ReferenceEquals(list[0].WeaponCard, card)))
             return list[0];
 
         return null;
@@ -386,8 +443,17 @@ internal static class NativeWeaponDurabilityGate
             Entity ent = __instance.GetEntity();
             if (ent == null || !ent.IsWeapon()) return true;
 
-            BoundAttack attack = FindMatchingAttack(ent.GetEntityId(), __instance, allowUnscopedSingle: false);
-            if (attack == null) return true;
+            int weaponId = ent.GetEntityId();
+            BoundAttack attack = FindMatchingAttack(weaponId, __instance, __0, allowUnscopedSingle: false);
+            if (attack == null)
+            {
+                if (_attacksByWeapon.TryGetValue(weaponId, out List<BoundAttack> boundList) && boundList != null)
+                {
+                    for (int i = 0; i < boundList.Count; i++)
+                        boundList[i].NativeMetaPassedThrough = true;
+                }
+                return true;
+            }
 
             attack.SawDamageMeta = true;
             return false;
@@ -408,7 +474,7 @@ internal static class NativeWeaponDurabilityGate
             Entity ent = __instance.GetEntity();
             if (ent == null || !ent.IsWeapon()) return true;
 
-            BoundAttack attack = FindMatchingAttack(ent.GetEntityId(), __instance, allowUnscopedSingle: true);
+            BoundAttack attack = FindMatchingAttack(ent.GetEntityId(), __instance, null, allowUnscopedSingle: true);
             if (attack == null) return true;
 
             attack.DeferredGraveyard = new DeferredZoneTransition
@@ -449,12 +515,14 @@ internal static class NativeWeaponDurabilityGate
         Card wCard = ent != null ? ent.GetCard() : attack.WeaponCard;
         Actor wActor = SafeGetActor(wCard);
 
-        // Step A: mandatory text unblock when no attacks remain bound to this weapon.
+        // Step A: unconditionally unblock and refresh weapon text when no attacks remain bound.
         if (!stillLocked && wActor != null)
         {
             try
             {
                 wActor.SetBlockTextComponentUpdate(false);
+                wActor.UpdateAllComponents(true);
+                wActor.UpdateTextComponents();
             }
             catch (Exception error)
             {
@@ -462,21 +530,16 @@ internal static class NativeWeaponDurabilityGate
             }
         }
 
-        // Step B: optional durability visual birth and text refresh, isolated from zone transition.
-        bool tookDamage = attack.SawDamageMeta || (ent != null && ent.GetDamage() > attack.InitialDamage);
-        if (tookDamage && wActor != null)
+        // Step B: play durability visual birth once if we suppressed it (never replay after native pass-through).
+        bool shouldPlayBirth = attack.SawDamageMeta
+            || (!attack.NativeMetaPassedThrough && ent != null && ent.GetDamage() > attack.InitialDamage);
+        if (shouldPlayBirth && wActor != null)
         {
             try
             {
                 if ((stillLocked || attack.DeferredGraveyard != null || (ent != null && ent.GetZone() == TAG_ZONE.PLAY))
                     && _actorActivateBirthMethod != null && _damageSpellType != null)
                     _actorActivateBirthMethod.Invoke(wActor, new[] { _damageSpellType });
-
-                if (!stillLocked)
-                {
-                    wActor.UpdateAllComponents(true);
-                    wActor.UpdateTextComponents();
-                }
             }
             catch (Exception error)
             {

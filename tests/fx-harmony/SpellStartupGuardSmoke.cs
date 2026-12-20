@@ -330,6 +330,9 @@ internal class AttackSpellController : SpellController
     internal void DeathVisual(Card source = null) => ActivateSpellDeathState(source);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
+    protected bool AddPowerSourceAndTargets(PowerTaskList taskList) { return true; }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
     protected void OnProcessTaskList() { }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -341,6 +344,7 @@ internal class AttackSpellController : SpellController
     [MethodImpl(MethodImplOptions.NoInlining)]
     protected void FinishEverything() { }
 
+    internal bool InvokeAddPowerSourceAndTargets(PowerTaskList taskList) => AddPowerSourceAndTargets(taskList);
     internal void InvokeProcess() => OnProcessTaskList();
     internal void InvokeMoveBack(Card hero) => MoveSourceHeroBack(hero);
     internal void InvokeFinishEverything() => FinishEverything();
@@ -357,6 +361,12 @@ internal class AttackSpellController : SpellController
 internal sealed class CutsceneAttackSpellController : AttackSpellController { }
 internal enum AttackType { INVALID, REGULAR, PROPOSED, CANCELED, ONLY_ATTACKER }
 
+internal sealed class PowerTask
+{
+    internal object Power;
+    public object GetPower() => Power;
+}
+
 internal sealed class PowerTaskList
 {
     internal int Applications;
@@ -364,22 +374,29 @@ internal sealed class PowerTaskList
     internal bool IsSubSpell;
     internal AttackType Attack;
     internal PowerTaskList Origin;
+    internal List<PowerTask> Tasks = new List<PowerTask>();
     public AttackType GetAttackType() => Attack;
     public int GetId() => 524;
     public PegasusGame.HistoryBlock.Type GetBlockType() => Block;
     public bool IsSubSpellTaskList() => IsSubSpell;
     public PowerTaskList GetOrigin() => Origin ?? this;
+    public List<PowerTask> GetTaskList() => Tasks;
 }
 
 internal sealed class PowerProcessor
 {
     internal readonly Queue<PowerTaskList> Queue = new Queue<PowerTaskList>();
+    internal readonly List<PowerTaskList> AllTaskLists = new List<PowerTaskList>();
     internal PowerTaskList Current;
     internal bool HistoryBlocking;
     internal int HistoryFinishes;
     public PowerTaskList GetCurrentTaskList() => Current;
     public bool IsHistoryBlocking() => HistoryBlocking;
     public void ForceStopHistoryBlocking() => HistoryBlocking = false;
+    public void ForEachTaskList(Action<int, PowerTaskList> action)
+    {
+        for (int i = 0; i < AllTaskLists.Count; i++) action(i, AllTaskLists[i]);
+    }
     internal void OnBigCardFinished() { HistoryBlocking = false; HistoryFinishes++; }
 }
 

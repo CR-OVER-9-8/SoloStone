@@ -977,6 +977,7 @@ M	Assembly-CSharp	AssetLoader	LoadAsset	*
 M	Assembly-CSharp	AssetLoader	LoadGameObject	*
 M	Assembly-CSharp	AssetLoader	LoadMaterial	*
 M	Assembly-CSharp	AttackSpellController	ActivateSpellDeathState	(Card)
+M	Assembly-CSharp	AttackSpellController	AddPowerSourceAndTargets	(PowerTaskList)
 M	Assembly-CSharp	AttackSpellController	FinishEverything	()
 M	Assembly-CSharp	AttackSpellController	LaunchAttack	()
 M	Assembly-CSharp	AttackSpellController	LaunchAttack	*
@@ -2717,6 +2718,7 @@ M	Assembly-CSharp	PowerProcessor	DoCurrentTaskList	()
 M	Assembly-CSharp	PowerProcessor	DoTaskListWithSpellController	(GameState,PowerTaskList,Entity)
 M	Assembly-CSharp	PowerProcessor	EndCurrentTaskList	()
 M	Assembly-CSharp	PowerProcessor	ForceStopHistoryBlocking	System.Void()
+M	Assembly-CSharp	PowerProcessor	ForEachTaskList	System.Void(PowerProcessor+TaskListCallback)
 M	Assembly-CSharp	PowerProcessor	GetCurrentTaskList	PowerTaskList()
 M	Assembly-CSharp	PowerProcessor	GetPowerQueue	PowerQueue()
 M	Assembly-CSharp	PowerProcessor	HasTaskList	System.Boolean(PowerTaskList)

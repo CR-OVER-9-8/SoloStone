@@ -43,6 +43,7 @@ internal static class WeaponDurabilityGateSmoke
             OverlappingAndDetachedOrigin();
             VisualFaultIsolation(log);
             UnrelatedDamageAndNonRegularAttack();
+            EarlyBindAndNoDoubleAnimation();
             FocusPauseAndMatchReset();
         }
         finally
@@ -132,6 +133,51 @@ internal static class WeaponDurabilityGateSmoke
         regular.InvokeMoveBack(hero);
         Check(!replacementActor.TextBlocked, "MoveSourceHeroBack does not rebind a replacement weapon");
         regular.OnHeroMoveBackFinished();
+    }
+
+    private static void EarlyBindAndNoDoubleAnimation()
+    {
+        // Early binding via AddPowerSourceAndTargets gates damage meta before OnProcessTaskList.
+        var (_, pp, hero, weapon, actor, weaponEnt) = Setup();
+        var origin = new PowerTaskList { Attack = AttackType.REGULAR };
+        var meta = new Network.HistMetaData { MetaType = 1 };
+        origin.Tasks.Add(new PowerTask { Power = meta });
+        pp.AllTaskLists.Add(origin);
+        pp.Current = new PowerTaskList { Attack = AttackType.INVALID }; // different current list
+
+        var ctrl = new AttackSpellController { Source = hero, m_attackType = AttackType.REGULAR };
+        ctrl.InvokeAddPowerSourceAndTargets(origin);
+        Check(actor.TextBlocked, "AddPowerSourceAndTargets locks weapon text before OnProcessTaskList");
+
+        weapon.OnMetaData(meta);
+        Check(weapon.MetaCalls == 0, "payload-origin match suppresses damage meta even when CurrentTaskList differs");
+
+        weaponEnt.Damage = 1;
+        ctrl.OnHeroMoveBackFinished();
+        Check(!actor.TextBlocked && actor.FullUpdates == 1 && actor.TextUpdates == 1,
+            "weapon text unblocks and refreshes after attack finishes");
+        Check(actor.Births == 1, "suppressed durability visual plays exactly once on release");
+
+        // Native pass-through must not trigger a second birth animation on release.
+        var (_, pp2, hero2, weapon2, actor2, weaponEnt2) = Setup();
+        var origin2 = new PowerTaskList { Attack = AttackType.REGULAR };
+        var otherOrigin = new PowerTaskList { Attack = AttackType.INVALID };
+        var otherMeta = new Network.HistMetaData { MetaType = 1 };
+        otherOrigin.Tasks.Add(new PowerTask { Power = otherMeta });
+        pp2.AllTaskLists.Add(origin2);
+        pp2.AllTaskLists.Add(otherOrigin);
+        pp2.Current = otherOrigin;
+
+        var ctrl2 = new AttackSpellController { Source = hero2, m_attackType = AttackType.REGULAR };
+        ctrl2.InvokeAddPowerSourceAndTargets(origin2);
+        weapon2.OnMetaData(otherMeta);
+        Check(weapon2.MetaCalls == 1, "unrelated damage meta passes through natively");
+
+        weaponEnt2.Damage = 1;
+        ctrl2.OnHeroMoveBackFinished();
+        Check(actor2.Births == 0, "release never replays durability animation after native pass-through");
+        Check(!actor2.TextBlocked && actor2.FullUpdates == 1 && actor2.TextUpdates == 1,
+            "weapon text still unblocks and refreshes after native pass-through");
     }
 
     private static void FocusPauseAndMatchReset()
